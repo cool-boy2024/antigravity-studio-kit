@@ -66,6 +66,7 @@ function createControlCenterHarness({
     ignorePreview: { visible: false, diff: "", addedCount: 0, workspacePath: "/tmp/ws", userEdited: false, loading: false },
     handoffPreview: { visible: false, text: "", copied: false, loading: false },
     cacheBustPromptPreview: { visible: false, text: "", copied: false },
+    loopHandoffPreview: { visible: false, text: "", copied: false, loading: false },
     truncatorInput: "",
     truncatorOutput: "",
     autoEco: { enabled: false, longConvThreshold: 100000, terminalTruncator: true }
@@ -225,12 +226,13 @@ describe("Control Center UI interactions for WASTE_CACHE_BUST & WASTE_AGENT_LOOP
     assert.ok(html2.includes("生成避坑交接摘要"));
   });
 
-  it("WASTE_CACHE_BUST click copies prompt with audit evidence, shows inline preview, handles copy failure & close", async () => {
+  it("WASTE_CACHE_BUST click copies prompt with audit evidence (incl. TTL vs prefix cause), shows inline preview, handles copy failure & close", async () => {
+    const baseTs = 1700000000000;
     const audit = runWasteAudit({
       snapshot: {
         turns: [
-          { conversationId: "c1", stepIndex: 1, freshInputTokens: 1000, cacheReadTokens: 9000 },
-          { conversationId: "c1", stepIndex: 3, freshInputTokens: 9500, cacheReadTokens: 500 }
+          { conversationId: "c1", stepIndex: 1, timestampMs: baseTs, freshInputTokens: 1000, cacheReadTokens: 9000 },
+          { conversationId: "c1", stepIndex: 3, timestampMs: baseTs + 900 * 1000, freshInputTokens: 9500, cacheReadTokens: 500 }
         ]
       }
     });
@@ -256,6 +258,7 @@ describe("Control Center UI interactions for WASTE_CACHE_BUST & WASTE_AGENT_LOOP
     const copied = h.copiedTexts[0];
     assert.ok(copied.includes("Prompt Cache 前缀缓存击穿"));
     assert.ok(copied.includes("90% → 5%"));
+    assert.ok(copied.includes("疑似空闲超 5 分钟 TTL 过期"));
     assert.ok(copied.includes("github[eager]"));
     assert.ok(!copied.includes("disabled-one"));
     assert.ok(copied.includes("theme-canvas(SessionStart)"));
@@ -293,7 +296,7 @@ describe("Control Center UI interactions for WASTE_CACHE_BUST & WASTE_AGENT_LOOP
     assert.ok(!h.sandbox.renderOverviewHtml(h.vmModel).includes('id="agy-cc-cache-bust-preview"'));
   });
 
-  it("WASTE_AGENT_LOOP click switches to toolbox, passes active convId, appends guardrails, scrolls card & recovers from fetch error", async () => {
+  it("WASTE_AGENT_LOOP click stays on overview tab, expands inline preview with top guardrails, passes active convId & recovers from fetch error", async () => {
     const baseTs = 1700000000000;
     const audit = runWasteAudit({
       snapshot: {
@@ -325,46 +328,51 @@ describe("Control Center UI interactions for WASTE_CACHE_BUST & WASTE_AGENT_LOOP
 
     await h.sandbox.handleFindingFix(finding);
 
-    assert.equal(h.ccState.activeTab, "toolbox");
-    assert.equal(h.ccState.handoffPreview.loading, false);
-    assert.equal(h.ccState.handoffPreview.visible, true);
-    assert.equal(h.ccState.handoffPreview.copied, true);
+    // Must remain on overview tab (no surprise jump to toolbox)
+    assert.equal(h.ccState.activeTab, "overview");
+    assert.equal(h.ccState.loopHandoffPreview.loading, false);
+    assert.equal(h.ccState.loopHandoffPreview.visible, true);
+    assert.equal(h.ccState.loopHandoffPreview.copied, true);
     assert.equal(h.fetchCalls.length, 1);
     assert.equal(h.fetchCalls[0].opts.body.convId, "conv-exact-42");
-    assert.equal(h.scrolledIds.at(-1)?.id, "agy-cc-handoff-card");
+    assert.equal(h.scrolledIds.at(-1)?.id, "agy-cc-loop-handoff-preview");
 
-    const text = h.ccState.handoffPreview.text;
-    assert.ok(text.includes('# 基础交接摘要'));
-    assert.ok(text.includes("## 避坑约束（来自 Token 体检仪死循环审计，请严格遵守）"));
+    const text = h.ccState.loopHandoffPreview.text;
+    assert.ok(text.startsWith("## 避坑约束（来自 Token 体检仪死循环审计，请优先遵守）"));
+    assert.ok(text.includes("# 基础交接摘要"));
     assert.ok(text.includes("router.mjs"));
     assert.ok(text.includes("npm test"));
     assert.ok(text.includes("高频触发 1 次自动上下文压缩"));
 
-    const toolboxHtml = h.sandbox.renderToolboxHtml(h.vmModel);
-    assert.ok(toolboxHtml.includes('id="agy-cc-handoff-card"'));
-    assert.ok(toolboxHtml.includes('data-cc-act="copy-handoff-preview"'));
-    assert.ok(!toolboxHtml.includes('data-copy-val="# 基础交接摘要'));
-    assert.ok(toolboxHtml.includes("✓ 已写入剪贴板"));
+    const overviewHtml = h.sandbox.renderOverviewHtml(h.vmModel);
+    assert.ok(overviewHtml.includes('id="agy-cc-loop-handoff-preview"'));
+    assert.ok(overviewHtml.includes('data-cc-act="copy-loop-handoff-preview"'));
+    assert.ok(overviewHtml.includes('data-cc-act="close-loop-handoff-preview"'));
+    assert.ok(overviewHtml.includes("✓ 已复制到剪贴板"));
 
     // Verify fetch throw + clipboard fail still clears loading, falls back cleanly, and stays honest
     shouldThrow = true;
     allowCopy = false;
     await h.sandbox.handleFindingFix(finding);
-    assert.equal(h.ccState.handoffPreview.loading, false);
-    assert.equal(h.ccState.handoffPreview.visible, true);
-    assert.equal(h.ccState.handoffPreview.copied, false);
-    assert.ok(h.ccState.handoffPreview.text.includes("# 新对话交接摘要"));
-    assert.ok(h.ccState.handoffPreview.text.includes("## 避坑约束"));
+    assert.equal(h.ccState.loopHandoffPreview.loading, false);
+    assert.equal(h.ccState.loopHandoffPreview.visible, true);
+    assert.equal(h.ccState.loopHandoffPreview.copied, false);
+    assert.ok(h.ccState.loopHandoffPreview.text.includes("# 新对话交接摘要"));
+    assert.ok(h.ccState.loopHandoffPreview.text.startsWith("## 避坑约束"));
 
-    const toolboxFailHtml = h.sandbox.renderToolboxHtml(h.vmModel);
-    assert.ok(!toolboxFailHtml.includes("✓ 已写入剪贴板"));
-    assert.ok(toolboxFailHtml.includes("已生成交接摘要，请点击右侧按钮或手动全选复制"));
+    const overviewFailHtml = h.sandbox.renderOverviewHtml(h.vmModel);
+    assert.ok(!overviewFailHtml.includes("✓ 已复制到剪贴板"));
+    assert.ok(overviewFailHtml.includes("已生成避坑交接摘要，请点击右侧按钮或手动全选复制"));
 
-    // Re-copy via safe state-backed action
+    // Re-copy & collapse via inline actions
     allowCopy = true;
-    await h.sandbox.handleControlCenterAction({ dataset: { ccAct: "copy-handoff-preview" } }, {});
-    assert.equal(h.ccState.handoffPreview.copied, true);
-    assert.ok(h.toasts.at(-1).includes("已再次复制交接摘要"));
+    await h.sandbox.handleControlCenterAction({ dataset: { ccAct: "copy-loop-handoff-preview" } }, {});
+    assert.equal(h.ccState.loopHandoffPreview.copied, true);
+    assert.ok(h.toasts.at(-1).includes("已再次复制避坑交接摘要"));
+
+    await h.sandbox.handleControlCenterAction({ dataset: { ccAct: "close-loop-handoff-preview" } }, {});
+    assert.equal(h.ccState.loopHandoffPreview.visible, false);
+    assert.ok(!h.sandbox.renderOverviewHtml(h.vmModel).includes('id="agy-cc-loop-handoff-preview"'));
   });
 
   it("dist/renderer.js stays in sync with renderer.template.js for new preview & copy actions", () => {
@@ -373,9 +381,12 @@ describe("Control Center UI interactions for WASTE_CACHE_BUST & WASTE_AGENT_LOOP
       "copy_cache_bust_prompt",
       "copy_loop_escape_handoff",
       "agy-cc-cache-bust-preview",
+      "agy-cc-loop-handoff-preview",
       "agy-cc-handoff-card",
       "copy-cache-bust-prompt",
       "close-cache-bust-prompt",
+      "copy-loop-handoff-preview",
+      "close-loop-handoff-preview",
       "copy-handoff-preview"
     ]) {
       assert.ok(dist.includes(marker), `dist/renderer.js missing marker: ${marker}`);

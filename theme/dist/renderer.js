@@ -13044,6 +13044,7 @@ const ccState = {
   ignorePreview: { visible: false, diff: '', addedCount: 0, workspacePath: '', userEdited: false, loading: false },
   handoffPreview: { visible: false, text: '', copied: false, loading: false },
   cacheBustPromptPreview: { visible: false, text: '', copied: false },
+  loopHandoffPreview: { visible: false, text: '', copied: false, loading: false },
   truncatorInput: '',
   truncatorOutput: '',
   autoEco: {
@@ -14018,6 +14019,17 @@ function renderOverviewHtml(vm) {
         ccState.cacheBustPromptPreview.visible &&
         ccState.cacheBustPromptPreview.text
       );
+      const isLoopHandoffLoading = Boolean(
+        ruleId === 'WASTE_AGENT_LOOP' &&
+        ccState.loopHandoffPreview &&
+        ccState.loopHandoffPreview.loading
+      );
+      const showLoopHandoffPreview = Boolean(
+        ruleId === 'WASTE_AGENT_LOOP' &&
+        ccState.loopHandoffPreview &&
+        ccState.loopHandoffPreview.visible &&
+        ccState.loopHandoffPreview.text
+      );
       const gr = vm.guardrails || {};
       let appliedBadge = '';
       let appliedBtnText = '';
@@ -14046,7 +14058,7 @@ function renderOverviewHtml(vm) {
               : '') +
           '</div>' +
           (hasFix
-            ? '<div class="agy-cc-finding-actions"><button type="button" class="agy-cc-btn ' + (appliedBadge ? '' : 'primary') + '" data-cc-act="fix-finding" data-finding-idx="' + idx + '"' + (isAppliedLocked ? ' disabled' : '') + '>' + escHtml(appliedBtnText || fixLabel) + '</button></div>'
+            ? '<div class="agy-cc-finding-actions"><button type="button" class="agy-cc-btn ' + (appliedBadge ? '' : 'primary') + '" data-cc-act="fix-finding" data-finding-idx="' + idx + '"' + ((isAppliedLocked || isLoopHandoffLoading) ? ' disabled' : '') + '>' + escHtml(isLoopHandoffLoading ? '生成中…' : (appliedBtnText || fixLabel)) + '</button></div>'
             : '') +
           (showCacheBustPreview
             ? '<div id="agy-cc-cache-bust-preview" style="margin-top:4px;">' +
@@ -14056,6 +14068,18 @@ function renderOverviewHtml(vm) {
                   '<div style="display:flex;gap:6px;">' +
                     '<button type="button" class="agy-cc-btn" data-cc-act="copy-cache-bust-prompt">再次复制</button>' +
                     '<button type="button" class="agy-cc-btn" data-cc-act="close-cache-bust-prompt">收起</button>' +
+                  '</div>' +
+                '</div>' +
+              '</div>'
+            : '') +
+          (showLoopHandoffPreview
+            ? '<div id="agy-cc-loop-handoff-preview" style="margin-top:4px;">' +
+                '<pre class="agy-cc-diff-box">' + escHtml(ccState.loopHandoffPreview.text) + '</pre>' +
+                '<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:' + (ccState.loopHandoffPreview.copied ? '#059669' : '#d97706') + ';">' +
+                  '<span>' + (ccState.loopHandoffPreview.copied ? '✓ 已复制到剪贴板，点顶部「+ 新建对话」粘贴即可跳出死循环。' : '已生成避坑交接摘要，请点击右侧按钮或手动全选复制。') + '</span>' +
+                  '<div style="display:flex;gap:6px;">' +
+                    '<button type="button" class="agy-cc-btn" data-cc-act="copy-loop-handoff-preview">再次复制</button>' +
+                    '<button type="button" class="agy-cc-btn" data-cc-act="close-loop-handoff-preview">收起</button>' +
                   '</div>' +
                 '</div>' +
               '</div>'
@@ -14627,22 +14651,39 @@ async function handleFindingFix(finding) {
   if (ftype === 'copy_cache_bust_prompt' || finding.ruleId === 'WASTE_CACHE_BUST') {
     const p = act.payload || {};
     const bustCount = Number(p.bustCount || finding.occurrences || 0);
+    const ttlCnt = Number(p.ttlExpiredCount || 0);
+    const mutCnt = Number(p.prefixMutatedCount || 0);
+    const fmtGap = (sec) => {
+      if (sec === null || sec === undefined || !Number.isFinite(Number(sec))) return '';
+      const n = Math.round(Number(sec));
+      return n >= 60 ? ((n / 60).toFixed(1) + ' 分钟') : (n + ' 秒');
+    };
     const sampleLines = Array.isArray(p.sampleTurns) && p.sampleTurns.length
-      ? p.sampleTurns.map((s) => '  - 第 ' + s.turnIndex + ' 轮：缓存命中率 ' + s.prevPct + '% → ' + s.currPct + '%（重算 Fresh ' + fmtCompact(s.fresh) + ' tok）').join('\n')
+      ? p.sampleTurns.map((s) => {
+          const gapText = fmtGap(s.gapSec);
+          const causeTag = s.cause === 'ttl_idle_expired'
+            ? '疑似空闲超 5 分钟 TTL 过期'
+            : (s.cause === 'prefix_mutated' ? '短间隔疑似前缀变动击穿' : '');
+          const meta = [gapText ? ('间隔 ' + gapText) : '', causeTag].filter(Boolean).join(' · ');
+          return '  - 第 ' + s.turnIndex + ' 轮：缓存命中率 ' + s.prevPct + '% → ' + s.currPct + '%（重算 Fresh ' + fmtCompact(s.fresh) + ' tok' + (meta ? ('，' + meta) : '') + '）';
+        }).join('\n')
       : '  - 多次出现连续轮次命中率由 >=70% 骤降至 <15%';
+    const causeSummary = (ttlCnt > 0 || mutCnt > 0)
+      ? ('（其中前缀变动击穿 ' + mutCnt + ' 次，空闲超时过期 ' + ttlCnt + ' 次）')
+      : '';
     const activeMcps = (vm.mcpServers || []).filter((s) => !s.disabled).map((s) => s.name + (s.eager ? '[eager]' : '[lazy]'));
     const hookedPlugins = (vm.plugins || []).filter((pl) => pl.enabled !== false && Array.isArray(pl.hooks) && pl.hooks.length).map((pl) => pl.name + '(' + pl.hooks.join('/') + ')');
     const promptText =
       '请帮我排查当前 Antigravity 环境中的「Prompt Cache 前缀缓存击穿」问题（只读排查，先给结论和修复方案再改文件）：\n\n' +
       '## 审计证据\n' +
-      '- 历史检测到缓存击穿：' + bustCount + ' 次，累计多烧约 ~' + fmtCompact(Number(finding.wastedTokens || 0)) + ' Tokens\n' +
+      '- 历史检测到缓存失效：' + bustCount + ' 次' + causeSummary + '，累计多烧约 ~' + fmtCompact(Number(finding.wastedTokens || 0)) + ' Tokens\n' +
       '- 最近击穿样本：\n' + sampleLines + '\n' +
       '- 当前启用 MCP：' + (activeMcps.length ? activeMcps.join('、') : '无') + '\n' +
       '- 带生命周期 Hooks 插件：' + (hookedPlugins.length ? hookedPlugins.join('、') : '无') + '\n\n' +
       '## 请逐项帮我核查\n' +
       '1. 检查我的 Rules（AGENTS.md / GEMINI.md / rules/*.md）与插件 hooks.json 是否向系统提示词注入了动态时间戳、随机值或易变状态；\n' +
       '2. 检查是否有频繁重连或工具列表顺序抖动的 MCP Server；\n' +
-      '3. 给出最小改动优化方案，确保后续长对话 Prompt Cache 命中率稳定保持在 85%+。';
+      '3. 区分「空闲超时导致云端 TTL 过期」与「短间隔前缀变动」，给出最小改动优化方案，确保后续长对话 Prompt Cache 命中率稳定保持在 85%+。';
     const ok = await ccCopyText(promptText);
     ccState.cacheBustPromptPreview = { visible: true, text: promptText, copied: ok };
     renderControlCenter();
@@ -14658,8 +14699,7 @@ async function handleFindingFix(finding) {
     const compCnt = Number(p.compactionEvents || 0);
     const activeConvId = (ccState.serverState && ccState.serverState.activeConversationId) || 'auto';
 
-    ccState.handoffPreview.loading = true;
-    setControlCenterTab('toolbox');
+    ccState.loopHandoffPreview.loading = true;
     renderControlCenter();
     let hRes = { ok: false, data: null };
     try {
@@ -14670,15 +14710,14 @@ async function handleFindingFix(finding) {
     } catch (_) {
       hRes = { ok: false, data: null };
     } finally {
-      ccState.handoffPreview.loading = false;
+      ccState.loopHandoffPreview.loading = false;
     }
     const baseText = (hRes.ok && hRes.data && (hRes.data.prompt || hRes.data.summary || hRes.data.text))
       ? (hRes.data.prompt || hRes.data.summary || hRes.data.text)
       : ('# 新对话交接摘要\n- 原会话：' + (vm.activeTitle || '当前任务') + '\n- 当前窗口上下文：' + fmtCompact(vm.ctxTokens) + ' Tokens');
 
     const guardLines = [
-      '',
-      '## 避坑约束（来自 Token 体检仪死循环审计，请严格遵守）',
+      '## 避坑约束（来自 Token 体检仪死循环审计，请优先遵守）',
       '- 上一会话已触发 ' + Number(p.loopCount || finding.occurrences || 1) + ' 处死循环/异常重试信号（累计浪费 ~' + fmtCompact(Number(finding.wastedTokens || 0)) + ' Tokens）。'
     ];
     if (repFiles.length) guardLines.push('- 禁止无意义重复整文件读取：' + repFiles.join('、') + '（请先定位行号再精确读取）。');
@@ -14686,13 +14725,13 @@ async function handleFindingFix(finding) {
     if (compCnt > 0) guardLines.push('- 此前高频触发 ' + compCnt + ' 次自动上下文压缩，请小步拆分任务并只输出关键结果。');
     guardLines.push('- 请先用 3 句话确认当前目标与全新排查路径，再动手执行。');
 
-    const fullHandoff = baseText + '\n' + guardLines.join('\n');
-    ccState.handoffPreview.visible = true;
-    ccState.handoffPreview.text = fullHandoff;
-    ccState.handoffPreview.copied = await ccCopyText(fullHandoff);
+    const fullHandoff = guardLines.join('\n') + '\n\n---\n\n' + baseText;
+    const copied = await ccCopyText(fullHandoff);
+    ccState.loopHandoffPreview = { visible: true, text: fullHandoff, copied, loading: false };
+    ccState.handoffPreview = { visible: true, text: fullHandoff, copied, loading: false };
     renderControlCenter();
-    document.getElementById('agy-cc-handoff-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    showControlCenterToast(ccState.handoffPreview.copied ? '已生成并复制避坑交接摘要，点「+ 新建对话」粘贴即可跳出死循环' : '已生成避坑交接摘要，请在下方点击复制');
+    document.getElementById('agy-cc-loop-handoff-preview')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    showControlCenterToast(copied ? '已生成并复制避坑交接摘要，点「+ 新建对话」粘贴即可跳出死循环' : '已生成避坑交接摘要，请在卡片下方点击复制');
     return;
   }
 
@@ -14822,6 +14861,18 @@ async function handleControlCenterAction(actEl, event) {
   }
   if (act === 'close-cache-bust-prompt') {
     ccState.cacheBustPromptPreview.visible = false;
+    renderControlCenter();
+    return;
+  }
+  if (act === 'copy-loop-handoff-preview') {
+    const ok = await ccCopyText(ccState.loopHandoffPreview.text || '');
+    ccState.loopHandoffPreview.copied = ok;
+    renderControlCenter();
+    showControlCenterToast(ok ? '已再次复制避坑交接摘要' : '复制失败，请手动全选文本框内容复制');
+    return;
+  }
+  if (act === 'close-loop-handoff-preview') {
+    ccState.loopHandoffPreview.visible = false;
     renderControlCenter();
     return;
   }

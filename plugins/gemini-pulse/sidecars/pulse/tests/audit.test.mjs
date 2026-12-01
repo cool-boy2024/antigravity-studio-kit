@@ -297,8 +297,29 @@ describe("wasteDetector - 7 red-light rules (positives & boundary negatives)", (
     assert.equal(finding.fixAction.payload.sampleTurns[0].prevPct, 90);
     assert.equal(finding.fixAction.payload.sampleTurns[0].currPct, 5);
     assert.equal(finding.fixAction.payload.sampleTurns[0].fresh, 9500);
+    assert.equal(finding.fixAction.payload.prefixMutatedCount, 1);
+    assert.equal(finding.fixAction.payload.ttlExpiredCount, 0);
     assert.equal(res.hakimiAlert.shouldAlert, true);
     assert.ok(res.hakimiAlert.rules.includes("WASTE_CACHE_BUST"));
+
+    // Distinguish idle TTL expiry (> 5 min gap) from short-interval prefix mutation
+    const baseTs = 1700000000000;
+    const ttlRes = runWasteAudit({
+      snapshot: {
+        turns: [
+          { conversationId: "c1", stepIndex: 1, timestampMs: baseTs, freshInputTokens: 2000, cacheReadTokens: 148000 },
+          { conversationId: "c1", stepIndex: 2, timestampMs: baseTs + 900 * 1000, freshInputTokens: 150000, cacheReadTokens: 0 }
+        ]
+      }
+    });
+    const ttlFinding = ttlRes.findings.find((f) => f.ruleId === "WASTE_CACHE_BUST");
+    assert.ok(ttlFinding);
+    assert.equal(ttlFinding.severity, "high");
+    assert.equal(ttlFinding.fixAction.payload.ttlExpiredCount, 1);
+    assert.equal(ttlFinding.fixAction.payload.prefixMutatedCount, 0);
+    assert.equal(ttlFinding.fixAction.payload.sampleTurns[0].cause, "ttl_idle_expired");
+    assert.equal(ttlFinding.fixAction.payload.sampleTurns[0].gapSec, 900);
+    assert.ok(ttlFinding.message.includes("空闲超时导致云端缓存过期"));
   });
 
   it("Rule 1 (WASTE_CACHE_BUST): does NOT trigger after compaction reset or across different sessions", () => {

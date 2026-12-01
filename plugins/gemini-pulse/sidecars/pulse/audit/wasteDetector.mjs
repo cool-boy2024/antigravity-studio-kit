@@ -7,6 +7,7 @@ export const DEFAULT_AUDIT_THRESHOLDS = Object.freeze({
   cacheBustMinInputTokens: 4000,
   cacheBustDropToPct: 15,
   cacheBustWasteFactor: 0.9,
+  cacheBustTtlSec: 300,
 
   // Rule 2: WASTE_EAGER_MCP
   mcpRecentTurnsWindow: 10,
@@ -208,39 +209,70 @@ function detectCacheBust(turns, compactionEvents, t) {
     ) {
       const wasted = Math.round(currFreshIn * t.cacheBustWasteFactor);
       wastedTokens += wasted;
+      const prevTs = Number(prev.timestampMs || 0);
+      const currTs = Number(curr.timestampMs || 0);
+      const gapSec = (prevTs > 0 && currTs >= prevTs) ? Math.round((currTs - prevTs) / 1000) : null;
+      const cause = (gapSec !== null && gapSec > t.cacheBustTtlSec) ? "ttl_idle_expired" : "prefix_mutated";
       evidence.push({
         stepIndex: curr.stepIndex ?? i,
         turnIndex: curr.turnIndex ?? i + 1,
         prevCacheHitPct: Number(prevHitPct.toFixed(1)),
         currCacheHitPct: Number(currHitPct.toFixed(1)),
         freshInputTokens: currFreshIn,
-        wastedTokens: wasted
+        wastedTokens: wasted,
+        gapSec,
+        cause
       });
     }
   }
 
   if (evidence.length === 0) return null;
 
+  const ttlExpiredCount = evidence.filter((e) => e.cause === "ttl_idle_expired").length;
+  const prefixMutatedCount = evidence.length - ttlExpiredCount;
+  const ttlMins = Math.max(1, Math.round(t.cacheBustTtlSec / 60));
+
+  let message;
+  let suggestion;
+  let fixLabel;
+  if (prefixMutatedCount === 0 && ttlExpiredCount > 0) {
+    message = `检测到 ${ttlExpiredCount} 次长对话空闲超时导致云端缓存过期（相邻间隔 > ${ttlMins} 分钟），命中率骤降至 <${t.cacheBustDropToPct}%，被迫全价重算约 ${wastedTokens.toLocaleString()} tokens。`;
+    suggestion = `高上下文会话暂离超过 ${ttlMins} 分钟后云端缓存会自动过期，建议回来后先生成交接摘要再开新对话，避免为整段历史付全价 Fresh。`;
+    fixLabel = "复制排障指令交给 AI";
+  } else if (ttlExpiredCount > 0 && prefixMutatedCount > 0) {
+    message = `检测到 ${evidence.length} 次缓存失效（${prefixMutatedCount} 次为 ${ttlMins} 分钟内疑似前缀变动击穿，${ttlExpiredCount} 次为空闲超时过期），白烧约 ${wastedTokens.toLocaleString()} tokens（12.5 倍价差）。`;
+    suggestion = `短间隔击穿请排查 Rules/Hooks/MCP 动态注入或中途切工具；长对话暂离超 ${ttlMins} 分钟回来建议直接用交接摘要开新会话。`;
+    fixLabel = "复制排障指令交给 AI";
+  } else {
+    message = `检测到 ${evidence.length} 次前缀缓存击穿，命中率自 >=${t.cacheBustPrevHitPct}% 骤降至 <${t.cacheBustDropToPct}%，白烧约 ${wastedTokens.toLocaleString()} tokens（12.5 倍价差）。`;
+    suggestion = "避免在对话中途动态改动系统提示词、切换工具列表顺序或修改 MCP 定义，保持前缀稳定以维持 Prompt Cache 命中。";
+    fixLabel = "复制排障指令交给 AI";
+  }
+
   return {
     ruleId: "WASTE_CACHE_BUST",
     title: RULE_TITLES.WASTE_CACHE_BUST,
-    severity: "critical",
+    severity: prefixMutatedCount > 0 ? "critical" : "high",
     wastedTokens,
     occurrences: evidence.length,
-    message: `检测到 ${evidence.length} 次前缀缓存击穿，命中率自 >=${t.cacheBustPrevHitPct}% 骤降至 <${t.cacheBustDropToPct}%，白烧约 ${wastedTokens.toLocaleString()} tokens（12.5 倍价差）。`,
+    message,
     evidence,
-    suggestion: "避免在对话中途动态改动系统提示词、切换工具列表顺序或修改 MCP 定义，保持前缀稳定以维持 Prompt Cache 命中。",
+    suggestion,
     fixAction: {
       type: "copy_cache_bust_prompt",
-      label: "复制排障指令交给 AI",
+      label: fixLabel,
       payload: {
         bustCount: evidence.length,
+        ttlExpiredCount,
+        prefixMutatedCount,
         wastedTokens,
         sampleTurns: evidence.slice(-5).map((e) => ({
           turnIndex: e.turnIndex,
           prevPct: e.prevCacheHitPct,
           currPct: e.currCacheHitPct,
-          fresh: e.freshInputTokens
+          fresh: e.freshInputTokens,
+          gapSec: e.gapSec,
+          cause: e.cause
         }))
       }
     }
