@@ -586,11 +586,42 @@ function isCommandTool(name) {
   return n === "run_command" || n === "execute_command" || n === "bash" || n === "shell";
 }
 
+function unwrapQuotedStr(val) {
+  let s = String(val ?? "").trim();
+  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
+    try {
+      const parsed = JSON.parse(s);
+      if (typeof parsed === "string") s = parsed.trim();
+    } catch {
+      s = s.slice(1, -1).trim();
+    }
+  }
+  return s;
+}
+
+function extractReadRange(args) {
+  const a = args && typeof args === "object" ? args : {};
+  const startLine = Number(a.StartLine ?? a.startLine ?? a.start_line ?? 0) || 0;
+  const endLine = Number(a.EndLine ?? a.endLine ?? a.end_line ?? 0) || 0;
+  const byteOffset = Number(a.ByteOffset ?? a.byteOffset ?? a.byte_offset ?? 0) || 0;
+  const isFull = startLine <= 0 && endLine <= 0 && byteOffset <= 0;
+  const effectiveStart = startLine > 0 ? startLine : 1;
+  const effectiveEnd = endLine > 0 ? endLine : (startLine > 0 ? startLine + 800 : Infinity);
+  return { isFull, startLine: effectiveStart, endLine: effectiveEnd, byteOffset };
+}
+
+function rangesOverlap(a, b) {
+  if (a.isFull || b.isFull) return true;
+  if (a.byteOffset !== b.byteOffset) return false;
+  return Math.min(a.endLine, b.endLine) >= Math.max(a.startLine, b.startLine);
+}
+
 function detectAgentLoop(turns, compactionEvents, t) {
   const evidence = [];
   let wastedTokens = 0;
 
-  // 5a: Repeated read_file on same path >= 3 times within 3 minutes
+  // 5a: Repeated redundant read_file on same path (full-file or overlapping line ranges) >= 3 times within 3 minutes.
+  // Disjoint paginated reads (e.g. lines 1-200, 500-600, 900-1000) are normal large-file inspection, NOT loops.
   const readsByConvPath = new Map();
   for (let i = 0; i < turns.length; i++) {
     const turn = turns[i];
@@ -598,14 +629,15 @@ function detectAgentLoop(turns, compactionEvents, t) {
     const ts = Number(turn?.timestampMs || 0);
     for (const tc of turn?.toolCalls || []) {
       if (!isReadFileTool(tc?.name)) continue;
-      const fp = String(
+      const fp = unwrapQuotedStr(
         tc.filePath || tc.args?.Path || tc.args?.path || tc.args?.file_path || tc.args?.filePath || tc.args?.TargetFile || ""
-      ).trim();
+      );
       if (!fp) continue;
       const key = `${convId}\0${fp}`;
       if (!readsByConvPath.has(key)) readsByConvPath.set(key, []);
       readsByConvPath.get(key).push({
         filePath: fp,
+        range: extractReadRange(tc.args),
         ts,
         turnIdx: i,
         stepIndex: turn.stepIndex ?? i,
@@ -632,20 +664,22 @@ function detectAgentLoop(turns, compactionEvents, t) {
         }
         break;
       }
-      const windowCount = end - start + 1;
-      if (windowCount >= t.loopReadRepeatCount) {
-        const slice = list.slice(start, end + 1);
-        const spanMs = slice[slice.length - 1].ts > 0 && slice[0].ts > 0
-          ? slice[slice.length - 1].ts - slice[0].ts
+      const windowSlice = list.slice(start, end + 1);
+      if (windowSlice.length < t.loopReadRepeatCount) continue;
+      const anchor = windowSlice[windowSlice.length - 1];
+      const overlapping = windowSlice.filter((item) => rangesOverlap(item.range, anchor.range));
+      if (overlapping.length >= t.loopReadRepeatCount) {
+        const spanMs = overlapping[overlapping.length - 1].ts > 0 && overlapping[0].ts > 0
+          ? overlapping[overlapping.length - 1].ts - overlapping[0].ts
           : 0;
-        const repeatWaste = slice.slice(1).reduce((s, r) => s + Math.max(400, Math.round(r.turnTokens * 0.5)), 0);
+        const repeatWaste = overlapping.slice(1).reduce((s, r) => s + Math.max(400, Math.round(r.turnTokens * 0.5)), 0);
         wastedTokens += repeatWaste;
         evidence.push({
           kind: "repeated_read_file",
-          filePath: slice[0].filePath,
-          count: windowCount,
+          filePath: overlapping[0].filePath,
+          count: overlapping.length,
           spanMs,
-          stepIndices: slice.map((s) => s.stepIndex)
+          stepIndices: overlapping.map((s) => s.stepIndex)
         });
         break;
       }
@@ -683,7 +717,7 @@ function detectAgentLoop(turns, compactionEvents, t) {
       );
 
       for (const tc of cmdCalls) {
-        const cmd = String(tc.command || tc.args?.CommandLine || tc.args?.command || tc.args?.cmd || "").trim();
+        const cmd = unwrapQuotedStr(tc.command || tc.args?.CommandLine || tc.args?.command || tc.args?.cmd || "");
         if (!cmd || !hasErr || !turnErrOutput) {
           streak = [];
           continue;

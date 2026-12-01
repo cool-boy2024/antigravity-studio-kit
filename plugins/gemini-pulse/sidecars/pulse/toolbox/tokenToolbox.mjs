@@ -355,6 +355,37 @@ function resolveTranscriptPath({ convId = "auto", agyDir, brainDir, snapshot }) 
   return { convId: targetId || null, logPath: "" };
 }
 
+function unwrapQuotedPath(val) {
+  let s = String(val ?? "").trim();
+  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
+    try {
+      const parsed = JSON.parse(s);
+      if (typeof parsed === "string") s = parsed.trim();
+    } catch {
+      s = s.slice(1, -1).trim();
+    }
+  }
+  return s;
+}
+
+function summarizeGoalSnippet(rawText, maxLen) {
+  let s = String(rawText || "").replace(/\r\n/g, "\n").trim();
+  if (!s) return "";
+  // Unwrap nested handoff summaries so repeated handoffs never embed recursive headings
+  if (/^#\s*新对话(?:无缝)?交接摘要/.test(s)) {
+    const focusMatch = s.match(/^\s*-\s*最新追问焦点：([^\n]+)/m);
+    const goalMatch = s.match(/^\s*-\s*初始目标：([^\n]+)/m);
+    const extracted = (focusMatch && focusMatch[1].trim()) || (goalMatch && goalMatch[1].trim()) || "";
+    if (extracted && !/^#\s*新对话(?:无缝)?交接摘要/.test(extracted)) {
+      s = `承接上轮交接：${extracted}`;
+    } else {
+      s = "承接上一会话的交接任务";
+    }
+  }
+  const singleLine = s.replace(/\s*\n+\s*/g, " ⏎ ").replace(/\s{2,}/g, " ").trim();
+  return clipText(singleLine, maxLen);
+}
+
 function extractFilePathFromToolArgs(argsRaw) {
   let obj = argsRaw;
   if (typeof argsRaw === "string") {
@@ -365,7 +396,7 @@ function extractFilePathFromToolArgs(argsRaw) {
     }
   }
   if (!obj || typeof obj !== "object") return "";
-  return String(
+  return unwrapQuotedPath(
     obj.Path ||
       obj.path ||
       obj.TargetFile ||
@@ -375,7 +406,7 @@ function extractFilePathFromToolArgs(argsRaw) {
       obj.absolute_path ||
       obj.File ||
       ""
-  ).trim();
+  );
 }
 
 export function buildHandoffSummary({ convId = "auto", agyDir, brainDir, snapshot } = {}) {
@@ -449,8 +480,9 @@ export function buildHandoffSummary({ convId = "auto", agyDir, brainDir, snapsho
       const txt = cleanUserText(ev.content);
       if (txt) {
         messageChars += txt.length;
-        if (!initialGoal) initialGoal = clipText(txt, 500);
-        latestUserGoal = clipText(txt, 400);
+        const cleanSnippet = summarizeGoalSnippet(txt, 260);
+        if (!initialGoal) initialGoal = cleanSnippet;
+        latestUserGoal = cleanSnippet;
       }
       continue;
     }

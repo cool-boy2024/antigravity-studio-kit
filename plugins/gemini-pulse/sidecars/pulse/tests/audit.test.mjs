@@ -16,6 +16,7 @@ import {
   DEFAULT_AUDIT_THRESHOLDS,
   runWasteAudit
 } from "../audit/wasteDetector.mjs";
+import { buildHandoffSummary } from "../toolbox/tokenToolbox.mjs";
 
 // Minimal Protobuf binary encoder for constructing exact wire-format test fixtures
 function encodeVarint(val) {
@@ -448,6 +449,32 @@ describe("wasteDetector - 7 red-light rules (positives & boundary negatives)", (
       }
     });
     assert.equal(miss.rulesSummary.WASTE_AGENT_LOOP.triggered, false);
+
+    // Disjoint paginated reads of a large file must NOT trigger false-positive death loop
+    const paginated = runWasteAudit({
+      snapshot: {
+        turns: [
+          { conversationId: "c1", stepIndex: 1, timestampMs: baseTs, toolCalls: [{ name: "read_file", args: { Path: '"/app/renderer.template.js"', StartLine: 100, EndLine: 200 } }] },
+          { conversationId: "c1", stepIndex: 2, timestampMs: baseTs + 15000, toolCalls: [{ name: "read_file", args: { Path: '"/app/renderer.template.js"', StartLine: 500, EndLine: 600 } }] },
+          { conversationId: "c1", stepIndex: 3, timestampMs: baseTs + 30000, toolCalls: [{ name: "read_file", args: { Path: '"/app/renderer.template.js"', StartLine: 900, EndLine: 1000 } }] }
+        ]
+      }
+    });
+    assert.equal(paginated.rulesSummary.WASTE_AGENT_LOOP.triggered, false);
+
+    // Overlapping reads with JSON-quoted Path MUST trigger and strip surrounding quotes from basename
+    const overlappingQuoted = runWasteAudit({
+      snapshot: {
+        turns: [
+          { conversationId: "c1", stepIndex: 1, timestampMs: baseTs, toolCalls: [{ name: "read_file", args: { Path: '"/app/renderer.template.js"', StartLine: 100, EndLine: 200 } }] },
+          { conversationId: "c1", stepIndex: 2, timestampMs: baseTs + 15000, toolCalls: [{ name: "read_file", args: { Path: '"/app/renderer.template.js"', StartLine: 120, EndLine: 220 } }] },
+          { conversationId: "c1", stepIndex: 3, timestampMs: baseTs + 30000, toolCalls: [{ name: "read_file", args: { Path: '"/app/renderer.template.js"', StartLine: 110, EndLine: 190 } }] }
+        ]
+      }
+    });
+    assert.equal(overlappingQuoted.rulesSummary.WASTE_AGENT_LOOP.triggered, true);
+    const overlapFinding = overlappingQuoted.findings.find((f) => f.ruleId === "WASTE_AGENT_LOOP");
+    assert.deepEqual(overlapFinding?.fixAction?.payload?.repeatedFiles, ["renderer.template.js"]);
   });
 
   it("Rule 5 (WASTE_AGENT_LOOP): triggers on >=3 consecutive failing commands with >85% similarity, and on >=2 rapid compactions", () => {
@@ -584,6 +611,44 @@ describe("wasteDetector - 7 red-light rules (positives & boundary negatives)", (
     assert.ok(multiBad.healthScore < 40);
     assert.equal(multiBad.grade, "危");
     assert.equal(multiBad.hakimiAlert.shouldAlert, true);
+  });
+
+  it("buildHandoffSummary unwraps recursive handoff headers and strips quoted file paths", () => {
+    const root = makeTempDir("pulse-handoff-");
+    const brainDir = join(root, "brain");
+    const convId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const logsDir = join(brainDir, convId, ".system_generated", "logs");
+    mkdirSync(logsDir, { recursive: true });
+
+    const nestedHandoff = [
+      "# 新对话无缝交接摘要（由 Antigravity Studio Kit 生成）",
+      "",
+      "## 1. 核心任务目标",
+      "- 原会话 ID：`old-123`",
+      "- 初始目标：旧目标",
+      "- 最新追问焦点：给两个按钮补上自动化断言"
+    ].join("\n");
+
+    const lines = [
+      JSON.stringify({ step_index: 0, type: "USER_INPUT", source: "USER_EXPLICIT", content: `<USER_REQUEST>${nestedHandoff}</USER_REQUEST>` }),
+      JSON.stringify({
+        step_index: 1,
+        type: "PLANNER_RESPONSE",
+        model: "gemini-4-neon",
+        response: "已完成优化与测试",
+        tool_calls: [
+          { name: "edit_file", args: { Path: '"/app/theme/renderer.template.js"' } }
+        ]
+      })
+    ].join("\n");
+    writeFileSync(join(logsDir, "transcript.jsonl"), lines, "utf8");
+
+    const res = buildHandoffSummary({ convId, brainDir });
+    assert.equal(res.ok, true);
+    assert.equal((res.prompt.match(/## 1\. 核心任务目标/g) || []).length, 1);
+    assert.ok(res.prompt.includes("承接上轮交接：给两个按钮补上自动化断言"));
+    assert.ok(res.prompt.includes("`/app/theme/renderer.template.js`"));
+    assert.ok(!res.prompt.includes('`"/app/theme/renderer.template.js"`'));
   });
 });
 

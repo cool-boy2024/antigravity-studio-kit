@@ -585,19 +585,32 @@ function readTranscriptEvents(transcriptPath) {
   return events;
 }
 
+function unwrapQuotedScalar(val) {
+  let s = String(val ?? "").trim();
+  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
+    try {
+      const parsed = JSON.parse(s);
+      if (typeof parsed === "string") s = parsed.trim();
+    } catch {
+      s = s.slice(1, -1).trim();
+    }
+  }
+  return s;
+}
+
 function normalizeToolCall(tc) {
   if (!tc || typeof tc !== "object") return null;
   const name = String(tc.name || tc.tool || "").trim();
   const args = tc.args && typeof tc.args === "object" ? tc.args : {};
-  const filePath = String(
+  const filePath = unwrapQuotedScalar(
     args.Path ?? args.path ?? args.filePath ?? args.file_path ?? args.TargetFile ?? args.AbsolutePath ?? ""
-  ).trim();
-  const command = String(
+  );
+  const command = unwrapQuotedScalar(
     args.CommandLine ?? args.command ?? args.cmd ?? ""
-  ).trim();
-  const serverName = String(
+  );
+  const serverName = unwrapQuotedScalar(
     args.ServerName ?? args.serverName ?? args.server ?? ""
-  ).trim();
+  );
   return {
     name,
     args,
