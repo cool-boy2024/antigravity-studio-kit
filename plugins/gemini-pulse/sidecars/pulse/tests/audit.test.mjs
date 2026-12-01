@@ -287,6 +287,15 @@ describe("wasteDetector - 7 red-light rules (positives & boundary negatives)", (
     assert.ok(finding);
     assert.equal(finding.severity, "critical");
     assert.equal(finding.wastedTokens, Math.round(9500 * DEFAULT_AUDIT_THRESHOLDS.cacheBustWasteFactor));
+    assert.ok(finding.fixAction);
+    assert.equal(finding.fixAction.type, "copy_cache_bust_prompt");
+    assert.equal(finding.fixAction.label, "复制排障指令交给 AI");
+    assert.equal(finding.fixAction.payload.bustCount, 1);
+    assert.equal(finding.fixAction.payload.wastedTokens, finding.wastedTokens);
+    assert.equal(finding.fixAction.payload.sampleTurns.length, 1);
+    assert.equal(finding.fixAction.payload.sampleTurns[0].prevPct, 90);
+    assert.equal(finding.fixAction.payload.sampleTurns[0].currPct, 5);
+    assert.equal(finding.fixAction.payload.sampleTurns[0].fresh, 9500);
     assert.equal(res.hakimiAlert.shouldAlert, true);
     assert.ok(res.hakimiAlert.rules.includes("WASTE_CACHE_BUST"));
   });
@@ -420,6 +429,14 @@ describe("wasteDetector - 7 red-light rules (positives & boundary negatives)", (
     });
     assert.equal(hit.rulesSummary.WASTE_AGENT_LOOP.triggered, true);
     assert.equal(hit.hakimiAlert.shouldAlert, true);
+    const readLoopFinding = hit.findings.find((f) => f.ruleId === "WASTE_AGENT_LOOP");
+    assert.ok(readLoopFinding?.fixAction);
+    assert.equal(readLoopFinding.fixAction.type, "copy_loop_escape_handoff");
+    assert.equal(readLoopFinding.fixAction.label, "生成避坑交接摘要");
+    assert.equal(readLoopFinding.fixAction.payload.loopCount, 1);
+    assert.deepEqual(readLoopFinding.fixAction.payload.repeatedFiles, ["index.js"]);
+    assert.deepEqual(readLoopFinding.fixAction.payload.repeatedCommands, []);
+    assert.equal(readLoopFinding.fixAction.payload.compactionEvents, 0);
 
     const miss = runWasteAudit({
       snapshot: {
@@ -446,6 +463,9 @@ describe("wasteDetector - 7 red-light rules (positives & boundary negatives)", (
       }
     });
     assert.equal(cmdLoop.rulesSummary.WASTE_AGENT_LOOP.triggered, true);
+    const cmdLoopFinding = cmdLoop.findings.find((f) => f.ruleId === "WASTE_AGENT_LOOP");
+    assert.equal(cmdLoopFinding?.fixAction?.type, "copy_loop_escape_handoff");
+    assert.deepEqual(cmdLoopFinding?.fixAction?.payload?.repeatedCommands, ["npm test"]);
 
     const baseTs = 1700000000000;
     const rapidCompaction = runWasteAudit({
@@ -458,6 +478,9 @@ describe("wasteDetector - 7 red-light rules (positives & boundary negatives)", (
       }
     });
     assert.equal(rapidCompaction.rulesSummary.WASTE_AGENT_LOOP.triggered, true);
+    const compLoopFinding = rapidCompaction.findings.find((f) => f.ruleId === "WASTE_AGENT_LOOP");
+    assert.equal(compLoopFinding?.fixAction?.type, "copy_loop_escape_handoff");
+    assert.equal(compLoopFinding?.fixAction?.payload?.compactionEvents, 1);
 
     const slowCompaction = runWasteAudit({
       snapshot: {

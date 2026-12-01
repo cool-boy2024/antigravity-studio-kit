@@ -13043,6 +13043,7 @@ const ccState = {
   settingsLoaded: false,
   ignorePreview: { visible: false, diff: '', addedCount: 0, workspacePath: '', userEdited: false, loading: false },
   handoffPreview: { visible: false, text: '', copied: false, loading: false },
+  cacheBustPromptPreview: { visible: false, text: '', copied: false },
   truncatorInput: '',
   truncatorOutput: '',
   autoEco: {
@@ -14004,10 +14005,19 @@ function renderOverviewHtml(vm) {
       const sev = fmtSeverityZh(f.severity);
       const waste = Number(f.wastedTokens ?? f.wasteTokens ?? f.tokens ?? 0);
       const ruleId = String(f.ruleId || f.id || ('rule_' + idx));
-      const fixLabel = f.fixLabel || (f.fixAction && f.fixAction.label) || '一键修复';
+      const fallbackFixLabel = ruleId === 'WASTE_CACHE_BUST'
+        ? '复制排障指令交给 AI'
+        : (ruleId === 'WASTE_AGENT_LOOP' ? '生成避坑交接摘要' : '一键修复');
+      const fixLabel = f.fixLabel || (f.fixAction && f.fixAction.label) || fallbackFixLabel;
       const desc = f.message || f.description || f.detail || f.reason || '检测到潜在常驻或上下文冗余开销。';
       const sug = f.suggestion ? (' · 建议：' + f.suggestion) : '';
-      const hasFix = Boolean(f.fixAction || /MCP|RULE|BG|DIRTY|OVERTHINK/i.test(ruleId));
+      const hasFix = Boolean(f.fixAction || /CACHE_BUST|AGENT_LOOP|MCP|RULE|BG|DIRTY|OVERTHINK/i.test(ruleId));
+      const showCacheBustPreview = Boolean(
+        ruleId === 'WASTE_CACHE_BUST' &&
+        ccState.cacheBustPromptPreview &&
+        ccState.cacheBustPromptPreview.visible &&
+        ccState.cacheBustPromptPreview.text
+      );
       const gr = vm.guardrails || {};
       let appliedBadge = '';
       let appliedBtnText = '';
@@ -14037,6 +14047,18 @@ function renderOverviewHtml(vm) {
           '</div>' +
           (hasFix
             ? '<div class="agy-cc-finding-actions"><button type="button" class="agy-cc-btn ' + (appliedBadge ? '' : 'primary') + '" data-cc-act="fix-finding" data-finding-idx="' + idx + '"' + (isAppliedLocked ? ' disabled' : '') + '>' + escHtml(appliedBtnText || fixLabel) + '</button></div>'
+            : '') +
+          (showCacheBustPreview
+            ? '<div id="agy-cc-cache-bust-preview" style="margin-top:4px;">' +
+                '<pre class="agy-cc-diff-box">' + escHtml(ccState.cacheBustPromptPreview.text) + '</pre>' +
+                '<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:' + (ccState.cacheBustPromptPreview.copied ? '#059669' : '#d97706') + ';">' +
+                  '<span>' + (ccState.cacheBustPromptPreview.copied ? '✓ 已复制到剪贴板，直接粘贴发给 AI 即可开始只读排查。' : '已生成排障指令，请点击右侧按钮或手动全选复制。') + '</span>' +
+                  '<div style="display:flex;gap:6px;">' +
+                    '<button type="button" class="agy-cc-btn" data-cc-act="copy-cache-bust-prompt">再次复制</button>' +
+                    '<button type="button" class="agy-cc-btn" data-cc-act="close-cache-bust-prompt">收起</button>' +
+                  '</div>' +
+                '</div>' +
+              '</div>'
             : '') +
         '</div>'
       );
@@ -14473,7 +14495,7 @@ function renderToolboxHtml(vm) {
     '</div>' +
 
     // 3. Long conversation diet reminder
-    '<div class="agy-cc-card">' +
+    '<div class="agy-cc-card" id="agy-cc-handoff-card">' +
       '<div class="agy-cc-card-head">' +
         '<span class="agy-cc-card-title">3. 长对话减肥提醒与交接摘要</span>' +
         '<div class="agy-cc-seg-group">' +
@@ -14490,9 +14512,9 @@ function renderToolboxHtml(vm) {
       '</div>' +
       (ccState.handoffPreview.visible
         ? '<pre class="agy-cc-diff-box">' + escHtml(ccState.handoffPreview.text) + '</pre>' +
-          '<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#059669;">' +
-            '<span>✓ 已写入剪贴板，点击顶部「+ 新建对话」即可无缝粘贴继续。</span>' +
-            '<button type="button" class="agy-cc-btn" data-cc-act="copy-text" data-copy-val="' + escHtml(ccState.handoffPreview.text) + '">再次复制</button>' +
+          '<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:' + (ccState.handoffPreview.copied ? '#059669' : '#d97706') + ';">' +
+            '<span>' + (ccState.handoffPreview.copied ? '✓ 已写入剪贴板，点击顶部「+ 新建对话」即可无缝粘贴继续。' : '已生成交接摘要，请点击右侧按钮或手动全选复制。') + '</span>' +
+            '<button type="button" class="agy-cc-btn" data-cc-act="copy-handoff-preview">再次复制</button>' +
           '</div>'
         : '') +
     '</div>' +
@@ -14622,7 +14644,10 @@ async function handleFindingFix(finding) {
       '2. 检查是否有频繁重连或工具列表顺序抖动的 MCP Server；\n' +
       '3. 给出最小改动优化方案，确保后续长对话 Prompt Cache 命中率稳定保持在 85%+。';
     const ok = await ccCopyText(promptText);
-    showControlCenterToast(ok ? '已复制排障指令，直接粘贴发给 AI 即可自动排查缓存击穿原因' : '排障指令生成成功，请手动复制');
+    ccState.cacheBustPromptPreview = { visible: true, text: promptText, copied: ok };
+    renderControlCenter();
+    document.getElementById('agy-cc-cache-bust-preview')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    showControlCenterToast(ok ? '已复制排障指令，直接粘贴发给 AI 即可自动排查缓存击穿原因' : '排障指令已生成，请在卡片下方点击复制');
     return;
   }
 
@@ -14631,14 +14656,22 @@ async function handleFindingFix(finding) {
     const repFiles = Array.isArray(p.repeatedFiles) ? p.repeatedFiles : [];
     const repCmds = Array.isArray(p.repeatedCommands) ? p.repeatedCommands : [];
     const compCnt = Number(p.compactionEvents || 0);
+    const activeConvId = (ccState.serverState && ccState.serverState.activeConversationId) || 'auto';
 
     ccState.handoffPreview.loading = true;
     setControlCenterTab('toolbox');
     renderControlCenter();
-    const hRes = await ccFetchJson('/api/control-center/toolbox/handoff', {
-      method: 'POST',
-      body: { convId: 'auto' }
-    });
+    let hRes = { ok: false, data: null };
+    try {
+      hRes = await ccFetchJson('/api/control-center/toolbox/handoff', {
+        method: 'POST',
+        body: { convId: activeConvId }
+      });
+    } catch (_) {
+      hRes = { ok: false, data: null };
+    } finally {
+      ccState.handoffPreview.loading = false;
+    }
     const baseText = (hRes.ok && hRes.data && (hRes.data.prompt || hRes.data.summary || hRes.data.text))
       ? (hRes.data.prompt || hRes.data.summary || hRes.data.text)
       : ('# 新对话交接摘要\n- 原会话：' + (vm.activeTitle || '当前任务') + '\n- 当前窗口上下文：' + fmtCompact(vm.ctxTokens) + ' Tokens');
@@ -14654,12 +14687,12 @@ async function handleFindingFix(finding) {
     guardLines.push('- 请先用 3 句话确认当前目标与全新排查路径，再动手执行。');
 
     const fullHandoff = baseText + '\n' + guardLines.join('\n');
-    ccState.handoffPreview.loading = false;
     ccState.handoffPreview.visible = true;
     ccState.handoffPreview.text = fullHandoff;
     ccState.handoffPreview.copied = await ccCopyText(fullHandoff);
     renderControlCenter();
-    showControlCenterToast(ccState.handoffPreview.copied ? '已生成并复制避坑交接摘要，点「+ 新建对话」粘贴即可跳出死循环' : '已生成避坑交接摘要，请在下方复制');
+    document.getElementById('agy-cc-handoff-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    showControlCenterToast(ccState.handoffPreview.copied ? '已生成并复制避坑交接摘要，点「+ 新建对话」粘贴即可跳出死循环' : '已生成避坑交接摘要，请在下方点击复制');
     return;
   }
 
@@ -14778,6 +14811,25 @@ async function handleControlCenterAction(actEl, event) {
     const val = actEl.dataset.copyVal || '';
     const ok = await ccCopyText(val);
     showControlCenterToast(ok ? '已复制：' + val.slice(0, 28) : '复制失败');
+    return;
+  }
+  if (act === 'copy-cache-bust-prompt') {
+    const ok = await ccCopyText(ccState.cacheBustPromptPreview.text || '');
+    ccState.cacheBustPromptPreview.copied = ok;
+    renderControlCenter();
+    showControlCenterToast(ok ? '已再次复制排障指令' : '复制失败，请手动全选文本框内容复制');
+    return;
+  }
+  if (act === 'close-cache-bust-prompt') {
+    ccState.cacheBustPromptPreview.visible = false;
+    renderControlCenter();
+    return;
+  }
+  if (act === 'copy-handoff-preview') {
+    const ok = await ccCopyText(ccState.handoffPreview.text || '');
+    ccState.handoffPreview.copied = ok;
+    renderControlCenter();
+    showControlCenterToast(ok ? '已再次复制交接摘要' : '复制失败，请手动全选文本框内容复制');
     return;
   }
   if (act === 'fix-finding') {
@@ -15024,13 +15076,20 @@ async function handleControlCenterAction(actEl, event) {
     return;
   }
   if (act === 'generate-handoff') {
+    const activeConvId = (ccState.serverState && ccState.serverState.activeConversationId) || 'auto';
     ccState.handoffPreview.loading = true;
     renderControlCenter();
-    const res = await ccFetchJson('/api/control-center/toolbox/handoff', {
-      method: 'POST',
-      body: { convId: 'auto' }
-    });
-    ccState.handoffPreview.loading = false;
+    let res = { ok: false, data: null };
+    try {
+      res = await ccFetchJson('/api/control-center/toolbox/handoff', {
+        method: 'POST',
+        body: { convId: activeConvId }
+      });
+    } catch (_) {
+      res = { ok: false, data: null };
+    } finally {
+      ccState.handoffPreview.loading = false;
+    }
     ccState.handoffPreview.visible = true;
     if (res.ok && res.data && (res.data.prompt || res.data.summary || res.data.text)) {
       ccState.handoffPreview.text = res.data.prompt || res.data.summary || res.data.text;
@@ -15043,7 +15102,7 @@ async function handleControlCenterAction(actEl, event) {
     }
     ccState.handoffPreview.copied = await ccCopyText(ccState.handoffPreview.text);
     renderControlCenter();
-    showControlCenterToast(ccState.handoffPreview.copied ? '交接摘要已生成并复制到剪贴板' : '交接摘要已生成');
+    showControlCenterToast(ccState.handoffPreview.copied ? '交接摘要已生成并复制到剪贴板' : '交接摘要已生成，请在下方点击复制');
     return;
   }
   if (act === 'toggle-truncator') {
