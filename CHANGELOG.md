@@ -2,6 +2,26 @@
 
 本项目遵循 [语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/) 规范。
 
+## [v1.4.0] - 2026-12-01
+
+推出全新 **「Token 体检仪与全量控制中心（Token Control Center）」**，打通真实只读 SQLite 账单采集、7 大红灯浪费检测、MCP/Rules/Plugins/Skills 精细化无损开关、主动省流工具箱，以及与 ✦ 哈基米桌宠和 Gemini 思考深度滑块的 120Hz 实时联动。
+
+### ✨ 核心新增（Added）
+- **三 Tab 120fps 磨砂玻璃「Token 体检与控制中心」**：
+  - 底栏状态区新增极简微标（健康度圆点 + `缓存命中率% · 配额%` + 省流/长对话提醒标识），点击一键呼出单弹窗三 Tab 磨砂面板（原生适配 4 套主题与暗色模式，零 `:has(`、零 `background-attachment: fixed`）。
+  - **Tab 1 体检总览**：0–100 Token 健康度环形评分（优/良/警/危）、今日已省 Token 实时统计、官方 5 小时/每周配额池进度条（显式标注「官方实时配额 / 本地估算降级」）、四色 Token 构成条（首次输入 Fresh / 缓存命中 Cache / 思考推理 Thinking / 生成输出 Output）与 7 大红灯浪费账单（附一键修复动作）。
+  - **Tab 2 开关控制**：内置「极致省流 / 专注写码 / 全量火力」预设胶囊与自定义预设管理（切换触发 120fps 滚动省流数字动画）；支持 MCP **Server 级原生 `disabled` 开关**、**Tool 级细粒度 `enabledTools` 白名单折叠勾选**与 **`eager` 预加载红标预警一键切回 `lazy`**；支持 Rules 开关（`.agents/rules.json` `exclude` 无损启停）与 **`@[label](path)` 全文内联炸弹扫描**（标出行号与 `@filename` 降级建议）；支持 Plugins（展示常驻 Rules 开销、生命周期 Hooks 徽章与按需 Skills）及独立 Skills 目录隔离启停。
+  - **Tab 3 省流工具箱**：一键预览并智能合并生成项目 `.antigravityignore`、联动现有 Gemini 思考深度滑块的 **自动省流档位开关**、长对话减肥阈值（`60k` / `100k` / `200k`）与交接摘要 Prompt 一键生成复制、终端超长报错堆栈智能截断器（头 30 行 + 尾 50 行），以及 `useAiCredits` / `useG1Credits` 付费额度保护锁。
+- **只读不可变 SQLite 四色采集器与 7 大红灯审计引擎**：
+  - `audit/sqliteReader.mjs` 严格采用 `?mode=ro&immutable=1` + `PRAGMA query_only = ON` 打开 `conversations/*.db`（绝对零写锁、绝不改写磁盘），内置零依赖 Protobuf 解码器精准拆分四色 Token，并与 `transcript.jsonl` 按 `step_index` 融合。
+  - `audit/wasteDetector.mjs` 实现全部 7 条真实机制检测规则：`WASTE_CACHE_BUST`（前缀缓存击穿）、`WASTE_EAGER_MCP`（MCP 预加载/空载税）、`WASTE_RULE_INLINE`（Rule 内联炸弹）、`WASTE_BG_AUTOMATION`（后台自动化偷跑/付费兜底风险）、`WASTE_AGENT_LOOP`（死循环与异常重试/高频压缩）、`WASTE_DIRTY_CTX`（脏上下文与超长堆栈）、`WASTE_OVERTHINK`（简单任务重度思考）。
+- **跨平台配置 Adapter 抽象层**：新增 `adapters/platformAdapter.mjs`（`IPlatformConfigAdapter`），完整实现 `AntigravityAdapter`（所有配置写入均先自动生成 `.bak` 备份与原子替换），同时内置 `ClaudeCodeAdapter`、`CodexAdapter`、`CursorAdapter`、`DeepSeekHarnessAdapter` 路径探测与影子配置扩展骨架。
+- **✦ 哈基米事件总线与思考滑块省流联动**：暴露 `window.__AGY_HAKIMI__` 与 `CustomEvent('agy:hakimi')`，命中缓存击穿/死循环/后台偷跑红灯时哈基米切换警报光晕并弹可点击警报气泡；关掉吃灰 MCP 或切换省流预设时触发转圈庆祝与 `+每轮省下 X.Xk Tokens` 上浮飘字。
+
+### 🛡️ 测试与质量保障（Tests & Security）
+- 新增零依赖单元测试与沙箱化 Sidecar E2E 联调测试（`audit.test.mjs` + `controlCenter.e2e.test.mjs`，24/24 全部通过），验证只读无锁、无损 `.bak` 修改、7 大规则正反例边界与完整 `/api/control-center/*` 链路。
+- 严格遵守零代理劫持、不触碰 TUN 路由原则，与 Clash Verge TUN 模式全程零冲突；扩展 `scripts/verify_kit.py` 覆盖全部新增 ESM 模块语法、120Hz CSS 门禁、回环鉴权与开源脱敏扫描。
+
 ## [v1.3.0] - 2026-11-27
 
 全面升级三套主题（极简工作台 / 暖纸书房 / 晨光画布）的模型选择弹窗与底部输入栏视觉体验，保持 120Hz 零重排与暗黑模式自动联动。

@@ -1484,7 +1484,8 @@ const OWN_IDS = new Set([
   'agy-wallpaper-layer', 'agy-wallpaper-img', 'agy-wallpaper-img-alt', 'agy-wallpaper-veil', 'agy-ambient-canvas', 'agy-wp-file-input',
   'agy-composer-sprint-bar', 'hakimi-wuhun-overlay', 'hakimi-shatter-canvas',
   'hakimi-comfort-card', 'hakimi-clones-layer', 'agy-real-effort-box',
-  'agy-supervise-fx-layer', 'agy-sup-demo-dummy'
+  'agy-supervise-fx-layer', 'agy-sup-demo-dummy',
+  'agy-cc-status-btn', 'agy-cc-drawer', 'agy-eco-slider-bar'
 ]);
 
 function isExcludedElement(el) {
@@ -1502,7 +1503,8 @@ function isExcludedElement(el) {
       cl.contains('notranslate') ||
       cl.contains('monaco-editor') ||
       cl.contains('cm-content') ||
-      cl.contains('hljs')
+      cl.contains('hljs') ||
+      cl.contains('hakimi-savings-float')
     )) {
       return true;
     }
@@ -1515,6 +1517,7 @@ function isOwnControlElement(el) {
   let cur = el;
   while (cur && cur.nodeType === 1) {
     if ((cur.id && OWN_IDS.has(cur.id)) || cur.hasAttribute('data-agy-own')) return true;
+    if (cur.classList && cur.classList.contains('hakimi-savings-float')) return true;
     cur = cur.parentElement;
   }
   return false;
@@ -2465,6 +2468,184 @@ html[data-agy-dark="1"] #hakimi-muse-pill {
 @keyframes hakimi-say-pop {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+/* Hakimi Alert Aura Pulse & Clickable Alert Bubble & Floating Savings Badge */
+#hakimi-muse-sprite[data-alert="1"] #hakimi-muse-aura {
+  background: radial-gradient(ellipse at center, rgba(239, 68, 68, 0.48) 0%, rgba(245, 158, 11, 0.28) 52%, transparent 76%);
+  opacity: 1;
+  animation: hakimi-alert-pulse 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes hakimi-alert-pulse {
+  0%, 100% { opacity: 0.72; transform: translate3d(0, 0, 0) scale(1.04); }
+  50%      { opacity: 1; transform: translate3d(0, 0, 0) scale(1.22); }
+}
+html.agy-page-hidden #hakimi-muse-sprite[data-alert="1"] #hakimi-muse-aura {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #hakimi-muse-sprite[data-alert="1"] #hakimi-muse-aura { animation: none !important; }
+}
+#hakimi-say[data-alert="1"] {
+  pointer-events: auto;
+  cursor: pointer;
+  border-color: rgba(239, 68, 68, 0.55);
+  box-shadow: 0 8px 22px rgba(220, 38, 38, 0.18), 0 2px 6px rgba(15, 23, 42, 0.08);
+  padding: 6px 12px;
+  max-width: 268px;
+}
+html[data-agy-dark="1"] #hakimi-say[data-alert="1"] {
+  border-color: rgba(248, 113, 113, 0.52);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.46);
+}
+#hakimi-say[data-alert="1"] .hakimi-say-cta {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #dc2626;
+}
+html[data-agy-dark="1"] #hakimi-say[data-alert="1"] .hakimi-say-cta {
+  color: #fca5a5;
+}
+.hakimi-savings-float {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 45;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.94);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.30);
+  contain: layout style;
+  will-change: transform, opacity;
+  animation: hakimi-savings-rise 1.65s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes hakimi-savings-rise {
+  0%   { opacity: 0; transform: translate3d(-50%, 6px, 0) scale(0.88); }
+  18%  { opacity: 1; transform: translate3d(-50%, -8px, 0) scale(1); }
+  75%  { opacity: 1; transform: translate3d(-50%, -34px, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(-50%, -50px, 0) scale(0.96); }
+}
+
+/* --- Bottom Bar Control Center Minimal Status Pill --- */
+#agy-cc-status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  margin-right: 4px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--gs-ink-2, #5f6368);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+  white-space: nowrap;
+  transition: background-color 0.11s ease, color 0.11s ease, border-color 0.11s ease;
+}
+#agy-cc-status-btn:hover,
+#agy-cc-status-btn.open {
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.08));
+  color: var(--gs-ink, #1f1f1f);
+  border-color: var(--gs-line, rgba(128, 138, 155, 0.22));
+}
+#agy-cc-status-btn .agy-cc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+#agy-cc-status-btn .agy-cc-dot[data-grade="fair"] { background: #3b82f6; }
+#agy-cc-status-btn .agy-cc-dot[data-grade="warn"] { background: #f59e0b; }
+#agy-cc-status-btn .agy-cc-dot[data-grade="danger"] { background: #ef4444; }
+#agy-cc-status-btn .agy-cc-sep {
+  opacity: 0.55;
+}
+#agy-cc-status-btn .agy-cc-eco-pill,
+#agy-cc-status-btn .agy-cc-diet-pill {
+  padding: 1.5px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+#agy-cc-status-btn .agy-cc-eco-pill {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+html[data-agy-dark="1"] #agy-cc-status-btn .agy-cc-eco-pill {
+  color: #6ee7b7;
+}
+#agy-cc-status-btn .agy-cc-diet-pill {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+html[data-agy-dark="1"] #agy-cc-status-btn .agy-cc-diet-pill {
+  color: #fcd34d;
+}
+#agy-cc-status-btn .is-hidden {
+  display: none;
+}
+
+/* Auto-Eco Thinking Indicator inside Model Popover */
+#agy-eco-slider-bar {
+  margin-top: 6px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.11);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #047857;
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+html[data-agy-dark="1"] #agy-eco-slider-bar {
+  background: rgba(16, 185, 129, 0.15);
+  color: #6ee7b7;
+}
+#agy-eco-slider-bar button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+.surface-composer .agy-composer-model-btn[data-agy-eco-active="1"]::after {
+  content: "省流建议:低/中";
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+html[data-agy-dark="1"] .surface-composer .agy-composer-model-btn[data-agy-eco-active="1"]::after {
+  background: rgba(16, 185, 129, 0.20);
+  color: #6ee7b7;
 }
 
 /* --- Bottom Bar Tri-Metric Telemetry Strip (Context / 5h Quota / Weekly Quota) --- */
@@ -4253,6 +4434,1193 @@ html[data-agy-dark="1"] .agy-mb-act-btn.praise:hover { color: #6ee7b7; }
   justify-content: center;
   pointer-events: auto;
 }
+
+/* --- Docked Side Pane Drawer for Token Health & Control Center v1.4 (416px Author Origin, zero Tailwind reset loss) --- */
+#agy-cc-drawer {
+  position: fixed;
+  top: 35px;
+  right: 0;
+  bottom: 0;
+  width: 416px;
+  max-width: calc(100vw - 16px);
+  z-index: 999992;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  contain: layout style;
+  will-change: transform;
+  transform: translate3d(102%, 0, 0);
+  transition: transform 0.20s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.20s step-end;
+  visibility: hidden;
+  pointer-events: none;
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  color: var(--gs-ink, #1b1f24);
+  font-size: 12.5px;
+  line-height: 1.48;
+  font-variant-numeric: tabular-nums;
+}
+#agy-cc-drawer.open {
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.20s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s step-start;
+  visibility: visible;
+  pointer-events: auto;
+}
+html:not([data-agy-theme]):not([data-agy-dark="1"]) #agy-cc-drawer,
+html[data-agy-theme="google"]:not([data-agy-dark="1"]) #agy-cc-drawer,
+html[data-agy-theme="codex"]:not([data-agy-dark="1"]) #agy-cc-drawer,
+html[data-agy-theme="off"]:not([data-agy-dark="1"]) #agy-cc-drawer {
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 247, 252, 0.84) 100%);
+  border-left: 1px solid rgba(15, 23, 42, 0.10);
+  box-shadow:
+    -12px 0 36px rgba(15, 23, 42, 0.12),
+    -2px 0 8px rgba(15, 23, 42, 0.05),
+    inset 1px 0 0 rgba(255, 255, 255, 0.88);
+}
+html[data-agy-theme="claude"]:not([data-agy-dark="1"]) #agy-cc-drawer {
+  background: linear-gradient(165deg, rgba(253, 250, 245, 0.90) 0%, rgba(245, 240, 232, 0.86) 100%);
+  border-left: 1px solid rgba(96, 74, 52, 0.14);
+  box-shadow:
+    -12px 0 36px rgba(48, 34, 20, 0.12),
+    -2px 0 8px rgba(48, 34, 20, 0.05),
+    inset 1px 0 0 rgba(255, 255, 255, 0.86);
+}
+html:not([data-agy-theme])[data-agy-dark="1"] #agy-cc-drawer,
+html[data-agy-theme="google"][data-agy-dark="1"] #agy-cc-drawer,
+html[data-agy-theme="codex"][data-agy-dark="1"] #agy-cc-drawer,
+html[data-agy-theme="off"][data-agy-dark="1"] #agy-cc-drawer {
+  background: linear-gradient(165deg, rgba(28, 30, 38, 0.88) 0%, rgba(19, 20, 26, 0.84) 100%);
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--gs-ink, #eef1f6);
+  box-shadow:
+    -14px 0 40px rgba(0, 0, 0, 0.50),
+    -2px 0 10px rgba(0, 0, 0, 0.28),
+    inset 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+html[data-agy-theme="claude"][data-agy-dark="1"] #agy-cc-drawer {
+  background: linear-gradient(165deg, rgba(36, 33, 29, 0.90) 0%, rgba(25, 23, 20, 0.86) 100%);
+  border-left: 1px solid rgba(240, 226, 208, 0.13);
+  color: var(--gs-ink, #f2ede4);
+  box-shadow:
+    -14px 0 40px rgba(0, 0, 0, 0.52),
+    -2px 0 10px rgba(0, 0, 0, 0.30),
+    inset 1px 0 0 rgba(255, 245, 232, 0.08);
+}
+#agy-cc-drawer * {
+  box-sizing: border-box;
+}
+
+.agy-cc-head {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--gs-line-soft, rgba(15, 23, 42, 0.08));
+}
+.agy-cc-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.agy-cc-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.agy-cc-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.12));
+  color: var(--gs-accent, #1a73e8);
+  flex-shrink: 0;
+}
+.agy-cc-title-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.agy-cc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.agy-cc-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--gs-ink, #1b1f24);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agy-cc-ver-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.12));
+  color: var(--gs-accent, #1a73e8);
+}
+.agy-cc-sub {
+  font-size: 11px;
+  color: var(--gs-ink-3, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agy-cc-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.agy-cc-icon-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--gs-line, rgba(15, 23, 42, 0.13));
+  background: rgba(255, 255, 255, 0.50);
+  color: var(--gs-ink, #1b1f24);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.agy-cc-icon-btn.refresh-only {
+  width: 26px;
+  padding: 0;
+  font-size: 13px;
+}
+html[data-agy-dark="1"] .agy-cc-icon-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--gs-ink, #eef1f6);
+}
+.agy-cc-icon-btn:hover {
+  border-color: var(--gs-accent, #1a73e8);
+  color: var(--gs-accent, #1a73e8);
+}
+.agy-cc-icon-btn.close:hover {
+  border-color: rgba(220, 38, 38, 0.45);
+  background: rgba(239, 68, 68, 0.11);
+  color: #dc2626;
+}
+html[data-agy-dark="1"] .agy-cc-icon-btn.close:hover {
+  color: #fca5a5;
+}
+.agy-cc-savings-ticker {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.11);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #047857;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+html[data-agy-dark="1"] .agy-cc-savings-ticker {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(52, 211, 153, 0.34);
+  color: #6ee7b7;
+}
+.agy-cc-save-num {
+  font-size: 13.5px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.agy-cc-savings-ticker.is-collapsed {
+  display: none;
+}
+
+.agy-cc-diet-banner {
+  flex: 0 0 auto;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px;
+  background: rgba(245, 158, 11, 0.12);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.28);
+  color: #92400e;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+html[data-agy-dark="1"] .agy-cc-diet-banner {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+}
+.agy-cc-diet-banner.visible {
+  display: flex;
+}
+.agy-cc-diet-text {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.agy-cc-nav-bar {
+  flex: 0 0 auto;
+  padding: 8px 14px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border-bottom: 1px solid var(--gs-line-soft, rgba(15, 23, 42, 0.07));
+}
+.agy-cc-tabs {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  contain: layout style;
+}
+html[data-agy-dark="1"] .agy-cc-tabs {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+.agy-cc-tab-indicator {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 3);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.10), 0 0 0 0.5px rgba(15, 23, 42, 0.06);
+  transform: translate3d(calc(var(--agy-cc-tab-idx, 0) * 100%), 0, 0);
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+  pointer-events: none;
+}
+html[data-agy-dark="1"] .agy-cc-tab-indicator {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.agy-cc-tab-btn {
+  position: relative;
+  z-index: 1;
+  height: 28px;
+  padding: 0 6px;
+  border: none;
+  background: transparent;
+  color: var(--gs-ink-2, #525d6d);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 999px;
+  white-space: nowrap;
+  min-width: 0;
+  transition: color 0.15s ease;
+}
+.agy-cc-tab-btn.active {
+  color: var(--gs-ink, #1b1f24);
+}
+html[data-agy-dark="1"] .agy-cc-tab-btn.active {
+  color: #ffffff;
+}
+.agy-cc-tab-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 5px;
+  min-width: 16px;
+  height: 15px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.14);
+  color: #dc2626;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+html[data-agy-dark="1"] .agy-cc-tab-badge {
+  background: rgba(248, 113, 113, 0.22);
+  color: #fca5a5;
+}
+.agy-cc-nav-status {
+  font-size: 10.5px;
+  color: var(--gs-ink-3, #64748b);
+  text-align: right;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agy-cc-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px 20px;
+}
+.agy-cc-body::-webkit-scrollbar {
+  width: 6px;
+}
+.agy-cc-body::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(128, 138, 155, 0.28);
+}
+.agy-cc-tab-panel {
+  display: none;
+  contain: layout style;
+}
+.agy-cc-tab-panel.active {
+  display: block;
+  animation: agy-cc-panel-in 0.16s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes agy-cc-panel-in {
+  from { opacity: 0; transform: translate3d(0, 5px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.agy-cc-card {
+  border-radius: 12px;
+  padding: 12px 13px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  margin-bottom: 10px;
+}
+html[data-agy-theme="claude"]:not([data-agy-dark="1"]) .agy-cc-card {
+  background: rgba(255, 253, 249, 0.70);
+  border-color: rgba(130, 102, 72, 0.13);
+}
+html[data-agy-dark="1"] .agy-cc-card {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: none;
+}
+.agy-cc-notice-card {
+  padding: 10px 12px;
+  background: rgba(245, 158, 11, 0.10);
+  border-color: rgba(245, 158, 11, 0.34);
+  color: #92400e;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+html[data-agy-dark="1"] .agy-cc-notice-card {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.32);
+  color: #fcd34d;
+}
+.agy-cc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.agy-cc-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--gs-ink, #1b1f24);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agy-cc-health-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 10px;
+}
+.agy-cc-health-info {
+  min-width: 0;
+  flex: 1;
+}
+.agy-cc-ring-wrap {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  flex-shrink: 0;
+}
+.agy-cc-ring-svg {
+  width: 66px;
+  height: 66px;
+  transform: rotate(-90deg);
+}
+.agy-cc-ring-bg {
+  fill: none;
+  stroke: rgba(128, 138, 155, 0.18);
+  stroke-width: 7.5;
+}
+.agy-cc-ring-fg {
+  fill: none;
+  stroke-width: 7.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), stroke 0.2s ease;
+}
+.agy-cc-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+.agy-cc-ring-score {
+  font-size: 17.5px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.agy-cc-ring-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  opacity: 0.84;
+}
+.agy-cc-kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.agy-cc-kpi-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 11px 12px;
+  margin-bottom: 0;
+}
+.agy-cc-kpi-num {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--gs-ink, #1b1f24);
+  margin: 4px 0;
+}
+.agy-cc-kpi-meta {
+  font-size: 11px;
+  line-height: 1.42;
+  color: var(--gs-ink-3, #64748b);
+}
+.agy-cc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.agy-cc-badge.good { background: rgba(16, 185, 129, 0.13); color: #059669; }
+.agy-cc-badge.fair { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+.agy-cc-badge.warn { background: rgba(245, 158, 11, 0.14); color: #b45309; }
+.agy-cc-badge.danger { background: rgba(220, 38, 38, 0.13); color: #dc2626; }
+.agy-cc-badge.neutral { background: rgba(100, 116, 139, 0.13); color: var(--gs-ink-2, #525d6d); }
+html[data-agy-dark="1"] .agy-cc-badge.good { color: #6ee7b7; }
+html[data-agy-dark="1"] .agy-cc-badge.fair { color: #93c5fd; }
+html[data-agy-dark="1"] .agy-cc-badge.warn { color: #fcd34d; }
+html[data-agy-dark="1"] .agy-cc-badge.danger { color: #fca5a5; }
+
+.agy-cc-quota-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.agy-cc-quota-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.agy-cc-quota-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.agy-cc-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(128, 138, 155, 0.16);
+  overflow: hidden;
+  display: flex;
+}
+.agy-cc-bar-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  transform-origin: left center;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.agy-cc-stack-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(128, 138, 155, 0.14);
+  overflow: hidden;
+  display: flex;
+  gap: 1.5px;
+  margin-bottom: 10px;
+}
+.agy-cc-stack-seg {
+  height: 100%;
+  min-width: 2px;
+  transition: width 0.24s ease;
+}
+.agy-cc-legend-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.agy-cc-legend-item {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(128, 138, 155, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.agy-cc-legend-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--gs-ink-2, #525d6d);
+}
+.agy-cc-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2.5px;
+  flex-shrink: 0;
+}
+.agy-cc-legend-val {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gs-ink, #1b1f24);
+}
+
+.agy-cc-finding-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.agy-cc-finding-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.50);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+html[data-agy-dark="1"] .agy-cc-finding-item {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+.agy-cc-finding-info {
+  min-width: 0;
+  flex: 1;
+}
+.agy-cc-finding-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.agy-cc-finding-title {
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.agy-cc-finding-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--gs-ink-2, #525d6d);
+}
+.agy-cc-finding-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.agy-cc-ok-banner {
+  padding: 14px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.10);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  color: #047857;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html[data-agy-dark="1"] .agy-cc-ok-banner {
+  color: #6ee7b7;
+}
+
+.agy-cc-btn {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--gs-line, rgba(15, 23, 42, 0.14));
+  background: rgba(255, 255, 255, 0.65);
+  color: var(--gs-ink, #1b1f24);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+}
+html[data-agy-dark="1"] .agy-cc-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--gs-ink, #eef1f6);
+}
+.agy-cc-btn:hover:not(:disabled) {
+  border-color: var(--gs-accent, #1a73e8);
+  color: var(--gs-accent, #1a73e8);
+}
+.agy-cc-btn.primary {
+  background: var(--gs-accent, #1a73e8);
+  border-color: transparent;
+  color: #ffffff;
+}
+html[data-agy-theme="codex"]:not([data-agy-dark="1"]) .agy-cc-btn.primary {
+  background: #111113;
+  color: #ffffff;
+}
+html[data-agy-theme="codex"][data-agy-dark="1"] .agy-cc-btn.primary,
+html[data-agy-theme="off"][data-agy-dark="1"] .agy-cc-btn.primary {
+  background: #f3f3f6;
+  color: #111113;
+}
+.agy-cc-btn.primary:hover:not(:disabled) {
+  opacity: 0.90;
+  color: #ffffff;
+}
+html[data-agy-theme="codex"][data-agy-dark="1"] .agy-cc-btn.primary:hover:not(:disabled),
+html[data-agy-theme="off"][data-agy-dark="1"] .agy-cc-btn.primary:hover:not(:disabled) {
+  color: #111113;
+}
+.agy-cc-btn.danger-soft {
+  background: rgba(220, 38, 38, 0.11);
+  border-color: rgba(220, 38, 38, 0.28);
+  color: #dc2626;
+}
+html[data-agy-dark="1"] .agy-cc-btn.danger-soft {
+  color: #fca5a5;
+}
+.agy-cc-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.agy-cc-switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(128, 138, 155, 0.30);
+  background: rgba(128, 138, 155, 0.24);
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+.agy-cc-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.agy-cc-switch[aria-checked="true"] {
+  background: var(--gs-accent, #1a73e8);
+  border-color: transparent;
+}
+html[data-agy-theme="codex"][data-agy-dark="1"] .agy-cc-switch[aria-checked="true"],
+html[data-agy-theme="off"][data-agy-dark="1"] .agy-cc-switch[aria-checked="true"] {
+  background: #10b981;
+}
+.agy-cc-switch[aria-checked="true"]::after {
+  transform: translate3d(16px, 0, 0);
+}
+
+.agy-cc-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.agy-cc-preset-pill {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--gs-line, rgba(15, 23, 42, 0.13));
+  background: rgba(255, 255, 255, 0.56);
+  color: var(--gs-ink, #1b1f24);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+html[data-agy-dark="1"] .agy-cc-preset-pill {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--gs-ink, #eef1f6);
+}
+.agy-cc-preset-pill.active {
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.13));
+  border-color: var(--gs-accent, #1a73e8);
+  color: var(--gs-accent, #1a73e8);
+}
+.agy-cc-preset-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  font-size: 11px;
+  opacity: 0.6;
+}
+.agy-cc-preset-del:hover {
+  opacity: 1;
+  background: rgba(220, 38, 38, 0.16);
+  color: #dc2626;
+}
+.agy-cc-preset-save-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.agy-cc-row-card {
+  border-radius: 10px;
+  padding: 10px 11px;
+  background: rgba(255, 255, 255, 0.44);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  margin-bottom: 8px;
+}
+.agy-cc-row-card:last-child {
+  margin-bottom: 0;
+}
+.agy-cc-row-card.is-highlighted {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18);
+}
+html[data-agy-dark="1"] .agy-cc-row-card {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.agy-cc-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.agy-cc-row-left {
+  min-width: 0;
+  flex: 1 1 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.agy-cc-row-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.agy-cc-row-name {
+  font-weight: 700;
+  font-size: 12.5px;
+  word-break: break-word;
+}
+.agy-cc-row-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+  max-width: 100%;
+}
+.agy-cc-tools-drawer {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(128, 138, 155, 0.25);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.agy-cc-tool-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(128, 138, 155, 0.07);
+  font-size: 11.5px;
+  cursor: pointer;
+  min-width: 0;
+}
+.agy-cc-tool-item label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.agy-cc-tool-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agy-cc-bomb-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(220, 38, 38, 0.09);
+  border: 1px solid rgba(220, 38, 38, 0.26);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  font-size: 11.5px;
+  color: #b91c1c;
+  word-break: break-word;
+}
+.agy-cc-bomb-box .agy-cc-btn {
+  align-self: flex-end;
+}
+html[data-agy-dark="1"] .agy-cc-bomb-box {
+  color: #fca5a5;
+}
+.agy-cc-platform-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(128, 138, 155, 0.07);
+  font-size: 11.5px;
+  color: var(--gs-ink-2, #525d6d);
+}
+.agy-cc-platform-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.agy-cc-plat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+.agy-cc-plat-dot.active { background: #10b981; }
+.agy-cc-plat-dot.detected { background: #3b82f6; }
+.agy-cc-notice-card code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(146, 64, 14, 0.10);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  word-break: break-all;
+}
+html[data-agy-dark="1"] .agy-cc-notice-card code {
+  background: rgba(252, 211, 77, 0.14);
+}
+.agy-cc-diag-box {
+  margin-top: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  background: rgba(128, 138, 155, 0.06);
+  font-size: 11.5px;
+  color: var(--gs-ink-2, #525d6d);
+}
+html[data-agy-dark="1"] .agy-cc-diag-box {
+  border-color: rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.035);
+}
+.agy-cc-diag-summary {
+  padding: 8px 11px;
+  cursor: pointer;
+  user-select: none;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+.agy-cc-diag-summary::-webkit-details-marker {
+  display: none;
+}
+.agy-cc-diag-summary::before {
+  content: "▸";
+  font-size: 10px;
+  opacity: 0.7;
+  transition: transform 0.14s ease;
+}
+.agy-cc-diag-box[open] > .agy-cc-diag-summary::before {
+  transform: rotate(90deg);
+}
+.agy-cc-diag-err-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.13);
+  color: #dc2626;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+html[data-agy-dark="1"] .agy-cc-diag-err-badge {
+  background: rgba(248, 113, 113, 0.20);
+  color: #fca5a5;
+}
+.agy-cc-diag-body {
+  padding: 0 11px 10px;
+  border-top: 1px dashed rgba(128, 138, 155, 0.22);
+}
+.agy-cc-diag-sub {
+  margin: 8px 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gs-ink, #1b1f24);
+}
+.agy-cc-diag-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.agy-cc-diag-path,
+.agy-cc-diag-err {
+  font-size: 11px;
+  line-height: 1.4;
+  word-break: break-all;
+}
+.agy-cc-diag-path code,
+.agy-cc-diag-err code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+}
+.agy-cc-diag-err {
+  color: #dc2626;
+}
+html[data-agy-dark="1"] .agy-cc-diag-err {
+  color: #fca5a5;
+}
+
+.agy-cc-ws-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.agy-cc-ws-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.agy-cc-input {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--gs-line, rgba(15, 23, 42, 0.14));
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--gs-ink, #1b1f24);
+  font-size: 12px;
+  outline: none;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+.agy-cc-input.full {
+  width: 100%;
+  flex: 0 0 auto;
+}
+html[data-agy-dark="1"] .agy-cc-input {
+  background: rgba(15, 18, 26, 0.65);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--gs-ink, #eef1f6);
+}
+.agy-cc-input:focus {
+  border-color: var(--gs-accent, #1a73e8);
+}
+.agy-cc-ws-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.agy-cc-ws-picker-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gs-ink-2, #525d6d);
+  white-space: nowrap;
+}
+.agy-cc-select {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--gs-line, rgba(15, 23, 42, 0.14));
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--gs-ink, #1b1f24);
+  font-size: 11.5px;
+  outline: none;
+  min-width: 0;
+  flex: 1 1 180px;
+  cursor: pointer;
+}
+html[data-agy-dark="1"] .agy-cc-select {
+  background: rgba(15, 18, 26, 0.65);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--gs-ink, #eef1f6);
+}
+.agy-cc-select:focus {
+  border-color: var(--gs-accent, #1a73e8);
+}
+.agy-cc-textarea {
+  width: 100%;
+  min-height: 84px;
+  max-height: 180px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--gs-line, rgba(15, 23, 42, 0.14));
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--gs-ink, #1b1f24);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+html[data-agy-dark="1"] .agy-cc-textarea {
+  background: rgba(15, 18, 26, 0.65);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--gs-ink, #eef1f6);
+}
+.agy-cc-diff-box {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 160px;
+  overflow-y: auto;
+  color: var(--gs-ink, #1b1f24);
+}
+html[data-agy-dark="1"] .agy-cc-diff-box {
+  background: rgba(0, 0, 0, 0.34);
+  border-color: rgba(255, 255, 255, 0.10);
+  color: var(--gs-ink, #eef1f6);
+}
+.agy-cc-seg-group {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(128, 138, 155, 0.12);
+  gap: 2px;
+}
+.agy-cc-seg-btn {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--gs-ink-2, #525d6d);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.agy-cc-seg-btn.active {
+  background: var(--gs-accent, #1a73e8);
+  color: #ffffff;
+}
+html[data-agy-theme="codex"][data-agy-dark="1"] .agy-cc-seg-btn.active,
+html[data-agy-theme="off"][data-agy-dark="1"] .agy-cc-seg-btn.active {
+  background: #f3f3f6;
+  color: #111113;
+}
+.agy-cc-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 5;
+  max-width: calc(100% - 28px);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.92);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-50%, 8px, 0);
+  transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.agy-cc-toast.show {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0);
+}
 `;
 
 // ==================== Part 3: 120Hz Pure-GPU Full-Border Desk Companion + Dual-Source Live Speed ====================
@@ -4782,9 +6150,44 @@ function updateSayBubbleFromCache() {
   sayEl.style.transform = 'translate3d(' + Math.round(left) + 'px,' + Math.round(top) + 'px,0)';
 }
 
-function say(text, ms) {
+let alertClearTimer = 0;
+const hakimiAlertCooldown = new Map();
+
+function clearHakimiAlert() {
+  window.clearTimeout(alertClearTimer);
+  alertClearTimer = 0;
+  if (spriteEl) spriteEl.removeAttribute('data-alert');
+  if (stageEl) stageEl.removeAttribute('data-alert');
+  if (sayEl && sayEl.getAttribute('data-alert') === '1') {
+    sayEl.removeAttribute('data-alert');
+    sayEl.style.pointerEvents = 'none';
+    sayEl.onclick = null;
+    sayVisible = false;
+    sayEl.style.display = 'none';
+  }
+}
+
+function say(text, ms, opts) {
   if (!sayEl || !stageEl) return;
-  sayEl.textContent = text;
+  const isAlert = Boolean(opts && opts.isAlert);
+  if (isAlert) {
+    sayEl.setAttribute('data-alert', '1');
+    sayEl.style.pointerEvents = 'auto';
+    sayEl.innerHTML =
+      '<span class="hakimi-say-txt">' + escHtml(text) + '</span>' +
+      '<span class="hakimi-say-cta">' + escHtml((opts && opts.cta) || '点我看账单 →') + '</span>';
+    sayEl.onclick = (e) => {
+      e.stopPropagation();
+      const targetTab = (opts && opts.tab) || 'overview';
+      clearHakimiAlert();
+      if (typeof openControlCenter === 'function') openControlCenter(targetTab);
+    };
+  } else {
+    sayEl.removeAttribute('data-alert');
+    sayEl.style.pointerEvents = 'none';
+    sayEl.onclick = null;
+    sayEl.textContent = text;
+  }
   sayEl.style.display = 'block';
   sayVisible = true;
   // Measure once right when text changes (outside rAF!)
@@ -4794,8 +6197,95 @@ function say(text, ms) {
   window.clearTimeout(sayTimer);
   sayTimer = window.setTimeout(() => {
     sayVisible = false;
-    if (sayEl) sayEl.style.display = 'none';
+    if (sayEl) {
+      sayEl.style.display = 'none';
+      sayEl.removeAttribute('data-alert');
+      sayEl.style.pointerEvents = 'none';
+      sayEl.onclick = null;
+    }
   }, ms || 2500);
+}
+
+function triggerHakimiAlert(message, opts) {
+  const options = opts && typeof opts === 'object' ? opts : {};
+  const msg = String(message || '抓到官方/插件在偷烧 Token！点我看账单').trim();
+  const ruleKey = String(options.ruleId || msg);
+  const now = Date.now();
+  const lastAt = hakimiAlertCooldown.get(ruleKey) || 0;
+  if (!options.force && (now - lastAt) < 60000) return false;
+  hakimiAlertCooldown.set(ruleKey, now);
+
+  const ms = Number(options.ms) > 0 ? Number(options.ms) : 6800;
+  if (spriteEl) spriteEl.setAttribute('data-alert', '1');
+  if (stageEl) stageEl.setAttribute('data-alert', '1');
+  window.clearTimeout(alertClearTimer);
+  alertClearTimer = window.setTimeout(() => {
+    if (spriteEl) spriteEl.removeAttribute('data-alert');
+    if (stageEl) stageEl.removeAttribute('data-alert');
+  }, ms);
+
+  say(msg, ms, { isAlert: true, tab: options.tab || 'overview', cta: options.cta || '点我看账单 →' });
+  return true;
+}
+
+function formatSavingsFloatLabel(savedTokens) {
+  const n = Math.max(0, Math.round(Number(savedTokens) || 0));
+  if (n >= 1000) {
+    return '+每轮省下 ' + (n / 1000).toFixed(1) + 'k Tokens';
+  }
+  return '+每轮省下 ' + n + ' Tokens';
+}
+
+function triggerHakimiSavings(savedTokens, label) {
+  const n = Math.max(0, Math.round(Number(savedTokens) || 0));
+  const speakLine = label
+    ? ('已切「' + String(label) + '」，' + (n > 0 ? ('每轮省下 ' + fmtCompact(n) + ' Tokens！') : '状态已更新！'))
+    : (n > 0 ? ('每轮省下 ' + fmtCompact(n) + ' Tokens！') : '');
+  triggerHakimiCelebration('spin', speakLine);
+
+  if (n <= 0 || !stageEl || !museGeom.visible) return;
+  const cx = Math.max(60, Math.min(window.innerWidth - 60, museMotion.x + museGeom.stageW / 2));
+  const curBaseY = museMotion.hasY ? museMotion.y : museGeom.baseY;
+  const cy = Math.max(44, curBaseY - 12);
+  const badge = document.createElement('div');
+  badge.className = 'hakimi-savings-float notranslate';
+  badge.dataset.agyOwn = '1';
+  badge.textContent = formatSavingsFloatLabel(n);
+  badge.style.left = Math.round(cx) + 'px';
+  badge.style.top = Math.round(cy) + 'px';
+  document.body.appendChild(badge);
+  const cleanup = () => {
+    if (badge.parentNode) badge.remove();
+  };
+  badge.addEventListener('animationend', cleanup, { once: true });
+  window.setTimeout(cleanup, 1850);
+}
+
+window.__AGY_HAKIMI__ = {
+  alert: (message, opts) => triggerHakimiAlert(message, opts),
+  celebrateSavings: (savedTokens, label) => triggerHakimiSavings(savedTokens, label),
+  celebrate: (kind, speakLine) => triggerHakimiCelebration(kind, speakLine),
+  say: (text, ms) => say(text, ms),
+  clearAlert: () => clearHakimiAlert(),
+};
+
+if (!window.__AGY_HAKIMI_BUS__) {
+  window.__AGY_HAKIMI_BUS__ = true;
+  window.addEventListener('agy:hakimi', (evt) => {
+    const d = evt && evt.detail;
+    if (!d || typeof d !== 'object') return;
+    if (d.type === 'alert') {
+      triggerHakimiAlert(d.message, d);
+    } else if (d.type === 'celebrateSavings' || d.type === 'savings') {
+      triggerHakimiSavings(d.savedTokens, d.label);
+    } else if (d.type === 'celebrate') {
+      triggerHakimiCelebration(d.kind, d.message || d.speakLine);
+    } else if (d.type === 'say') {
+      say(d.message || d.text || '', d.ms);
+    } else if (d.type === 'clearAlert') {
+      clearHakimiAlert();
+    }
+  });
 }
 
 function ensureChatScrollPaddingOnce(composer) {
@@ -7827,6 +9317,11 @@ function dismissPulseOutside(event) {
       closePulseViews(false, false);
       return;
     }
+    if (target.closest('#agy-cc-drawer, #agy-cc-status-btn')) {
+      closeThemeMenu();
+      closeUpdatePopover();
+      return;
+    }
     if (target.closest('#agy-pulse-drawer, #agy-codex-ctx-popover, #agy-codex-ctx-btn')) {
       closeThemeMenu();
       closeUpdatePopover();
@@ -7851,6 +9346,11 @@ if (!window.__AGY_GLOBAL_LISTENERS__) {
       }
       if (wuhunState.active) {
         healShatterScreen('quiet');
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (typeof closeControlCenter === 'function' && closeControlCenter(true)) {
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -7889,6 +9389,7 @@ function togglePulseSidePanel() {
     closePulseViews(true);
     return;
   }
+  if (typeof closeControlCenter === 'function') closeControlCenter(false);
   document.getElementById('agy-codex-ctx-popover')?.classList.remove('open');
   const port = normalizeTelemetryPort(window.__agyTelemetryPort);
   if (!port) {
@@ -8083,6 +9584,20 @@ function updateTelemetryUI(payload) {
   onSupervisionTelemetryUpdate(payload);
   syncHakimiStateThrottled(false);
   syncInlineAskHeaderMeta();
+
+  if (typeof updateControlCenterStatusButton === 'function') {
+    updateControlCenterStatusButton(payload);
+  }
+  const ccAlert = payload.controlCenter && payload.controlCenter.hakimiAlert;
+  if (ccAlert && ccAlert.shouldAlert && window.__AGY_HAKIMI__) {
+    window.__AGY_HAKIMI__.alert(
+      ccAlert.message || '抓到官方/插件在偷烧 Token！点我看账单',
+      { ruleId: ccAlert.ruleId || ccAlert.id || 'sse-cc-alert', ms: ccAlert.ms || 6800, tab: ccAlert.tab || 'overview' }
+    );
+  }
+  if (typeof syncControlCenterFromTelemetry === 'function') {
+    syncControlCenterFromTelemetry(payload);
+  }
 }
 
 function normalizeTelemetryPort(p) {
@@ -8138,6 +9653,7 @@ window.__agySetTelemetry = function(nextPort, nextToken) {
   window.__agyTelemetryToken = tok;
   if (changed || !window.__agyTelemetryES) {
     connectTelemetryStream();
+    if (typeof loadToolboxSettingsOnce === 'function') loadToolboxSettingsOnce(true);
   }
   const drawer = document.getElementById('agy-pulse-drawer');
   const frame = document.getElementById('agy-pulse-iframe');
@@ -11298,6 +12814,7 @@ function decorateSingleModelPopover(pop) {
   const structuralSig = matchedRows.length + ':' + (orchestratorBtn ? 1 : 0) + ':' + pop.querySelectorAll('input[type="range"], [role="slider"]').length;
   const alreadyMounted = Boolean(pop.querySelector('#agy-real-effort-box'));
   if (pop.classList.contains('agy-model-popover') && pop.dataset.agyModelSig === structuralSig && alreadyMounted) {
+    if (typeof syncAutoEcoToModelPopover === 'function') syncAutoEcoToModelPopover(pop);
     return;
   }
   pop.dataset.agyModelSig = structuralSig;
@@ -11372,6 +12889,9 @@ function decorateSingleModelPopover(pop) {
     syncNativeRangeProgress(inp);
     if (!inp.dataset.agyRangeBound) {
       inp.dataset.agyRangeBound = '1';
+      inp.addEventListener('pointerdown', () => {
+        if (typeof markAutoEcoManualOverride === 'function') markAutoEcoManualOverride();
+      }, { passive: true });
       inp.addEventListener('input', () => syncNativeRangeProgress(inp));
       inp.addEventListener('change', () => syncNativeRangeProgress(inp));
     }
@@ -11381,6 +12901,12 @@ function decorateSingleModelPopover(pop) {
   for (let i = 0; i < ariaSliders.length; i++) {
     const thumb = ariaSliders[i];
     if (!thumb.classList.contains('agy-thinking-thumb')) thumb.classList.add('agy-thinking-thumb');
+    if (!thumb.dataset.agyEcoThumbBound) {
+      thumb.dataset.agyEcoThumbBound = '1';
+      thumb.addEventListener('pointerdown', () => {
+        if (typeof markAutoEcoManualOverride === 'function') markAutoEcoManualOverride();
+      }, { passive: true });
+    }
     const root = thumb.closest('[data-orientation="horizontal"], [data-radix-slider-root]') || thumb.parentElement?.parentElement;
     if (!root || !pop.contains(root)) continue;
     if (!root.classList.contains('agy-thinking-slider')) root.classList.add('agy-thinking-slider');
@@ -11397,6 +12923,10 @@ function decorateSingleModelPopover(pop) {
   // Paths 2–5: Mount REAL-bound Wukong-Cape + Lan-FMVP Thinking Effort Slider
   const hasNativeSlider = nativeRanges.length > 0 || ariaSliders.length > 0;
   mountRealThinkingEffortSlider(pop, matchedRows, hasNativeSlider);
+
+  if (typeof syncAutoEcoToModelPopover === 'function') {
+    syncAutoEcoToModelPopover(pop);
+  }
 }
 
 function findFloatingCardAncestor(node) {
@@ -11463,6 +12993,2310 @@ function decorateModelPopovers() {
     decorateSingleModelPopover(tightest[i]);
   }
 }
+
+// ==================== Part 4.8: Token Health & Control Center + Auto-Eco Thinking ====================
+
+const CC_LOCAL_STORE = 'agy-cc-toolbox:v1';
+const DEEP_THINK_KW_RX = /(?:架构|重构|原理|证明|推导|设计方案|深入分析|全量|architecture|refactor|derive|proof)/i;
+const CC_TABS = ['overview', 'controls', 'toolbox'];
+
+function readLocalToolboxPrefs() {
+  try {
+    const raw = localStorage.getItem(CC_LOCAL_STORE);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return {
+      autoEcoThinking: Boolean(parsed.autoEcoThinking),
+      longConvThreshold: [60000, 100000, 200000].includes(Number(parsed.longConvThreshold)) ? Number(parsed.longConvThreshold) : 100000,
+      terminalTruncator: parsed.terminalTruncator !== false
+    };
+  } catch (_) {
+    return { autoEcoThinking: false, longConvThreshold: 100000, terminalTruncator: true };
+  }
+}
+
+function writeLocalToolboxPrefs(prefs) {
+  try {
+    localStorage.setItem(CC_LOCAL_STORE, JSON.stringify({
+      autoEcoThinking: Boolean(prefs.autoEcoThinking),
+      longConvThreshold: Number(prefs.longConvThreshold) || 100000,
+      terminalTruncator: Boolean(prefs.terminalTruncator)
+    }));
+  } catch (_) {}
+}
+
+const initPrefs = readLocalToolboxPrefs();
+const ccState = {
+  isOpen: false,
+  activeTab: 'overview',
+  loading: false,
+  sidecarV14Ready: false,
+  offlineNotice: '',
+  lastFetchedAt: 0,
+  serverState: null,
+  expandedServers: new Set(),
+  highlightKey: '',
+  savingPreset: false,
+  rollingTarget: 0,
+  rollingCurrent: 0,
+  rollingRafId: 0,
+  toastTimer: 0,
+  settingsLoaded: false,
+  ignorePreview: { visible: false, diff: '', addedCount: 0, workspacePath: '', userEdited: false, loading: false },
+  handoffPreview: { visible: false, text: '', copied: false, loading: false },
+  truncatorInput: '',
+  truncatorOutput: '',
+  autoEco: {
+    enabled: initPrefs.autoEcoThinking,
+    longConvThreshold: initPrefs.longConvThreshold,
+    terminalTruncator: initPrefs.terminalTruncator,
+    suggestion: 'normal', // 'normal' | 'eco' | 'deep'
+    savedRangeVal: null,
+    autoLowered: false,
+    manualOverride: false,
+    debounceTimer: 0,
+    lastTextLen: 0
+  }
+};
+
+function fmtScopeZh(scope, item) {
+  if (item && typeof item.scopeLabel === 'string' && item.scopeLabel.trim()) {
+    return item.scopeLabel.trim();
+  }
+  const s = String(scope || '').toLowerCase();
+  if (s === 'sandbox' || s === 'preview' || s === 'preview_sandbox') return '预览版沙盒';
+  if (s === 'workspace' || s === 'project') return '当前项目';
+  if (s === 'global' || s === 'user' || s === 'system_global') return '系统全局';
+  if (s === 'plugin' || s === 'extension') return '插件';
+  return scope ? String(scope) : '系统全局';
+}
+
+function fmtSeverityZh(sev) {
+  const s = String(sev || '').toLowerCase();
+  if (s === 'critical' || s === 'high' || s === 'danger') return { label: '高危', cls: 'danger' };
+  if (s === 'medium' || s === 'warn' || s === 'warning') return { label: '警告', cls: 'warn' };
+  return { label: '提示', cls: 'fair' };
+}
+
+function gradeFromScore(score) {
+  const n = Math.max(0, Math.min(100, Number(score) || 0));
+  if (n >= 85) return { code: 'good', label: '优', color: '#10b981' };
+  if (n >= 70) return { code: 'fair', label: '良', color: '#3b82f6' };
+  if (n >= 50) return { code: 'warn', label: '警', color: '#f59e0b' };
+  return { code: 'danger', label: '危', color: '#ef4444' };
+}
+
+async function ccCopyText(text) {
+  const s = String(text || '');
+  if (!s) return false;
+  try {
+    await navigator.clipboard.writeText(s);
+    return true;
+  } catch (_) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = s;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return Boolean(ok);
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+async function ccFetchJson(pathAndQuery, opts) {
+  const url = buildPulseUrl(pathAndQuery);
+  if (!url) return { ok: false, error: 'telemetry_port_unavailable', status: 0 };
+  const method = (opts && opts.method) || 'GET';
+  const headers = {};
+  if (window.__agyTelemetryToken) headers['X-Gemini-Pulse-Token'] = window.__agyTelemetryToken;
+  let bodyStr;
+  if (opts && opts.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    bodyStr = JSON.stringify(opts.body);
+  }
+  try {
+    const res = await fetch(url, { method, headers, body: bodyStr });
+    const ctype = (res.headers.get('content-type') || '').toLowerCase();
+    if (!ctype.includes('application/json')) {
+      return { ok: false, error: 'endpoint_not_json', status: res.status };
+    }
+    const json = await res.json();
+    if (!res.ok) {
+      return { ok: false, error: (json && json.error) || ('HTTP ' + res.status), status: res.status, data: json };
+    }
+    return { ok: true, status: res.status, data: json };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || 'network_error'), status: 0 };
+  }
+}
+
+function showControlCenterToast(msg) {
+  const drawer = document.getElementById('agy-cc-drawer');
+  if (!drawer) return;
+  let toast = drawer.querySelector('.agy-cc-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.className = 'agy-cc-toast';
+    drawer.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.classList.add('show');
+  window.clearTimeout(ccState.toastTimer);
+  ccState.toastTimer = window.setTimeout(() => {
+    toast.classList.remove('show');
+  }, 2400);
+}
+
+function syncSavingsTickerVisibility(vm) {
+  const drawer = document.getElementById('agy-cc-drawer');
+  if (!drawer) return;
+  const ticker = drawer.querySelector('.agy-cc-savings-ticker');
+  if (!ticker) return;
+  const model = vm || getControlCenterViewModel();
+  const savedNum = Math.max(
+    Number(ccState.rollingTarget || 0),
+    Number(model.estimatedPerTurnSavings || 0)
+  );
+  const shouldShow = ccState.activeTab === 'controls' || savedNum > 0;
+  ticker.classList.toggle('is-collapsed', !shouldShow);
+}
+
+function animateRollingSavings(targetTokens) {
+  const nextTarget = Math.max(0, Math.round(Number(targetTokens) || 0));
+  ccState.rollingTarget = nextTarget;
+  syncSavingsTickerVisibility();
+  const numEl = document.getElementById('agy-cc-save-num');
+  if (!numEl) {
+    ccState.rollingCurrent = nextTarget;
+    return;
+  }
+  const startVal = ccState.rollingCurrent;
+  if (startVal === nextTarget) {
+    const formatted = nextTarget.toLocaleString('zh-CN');
+    if (numEl.textContent !== formatted) numEl.textContent = formatted;
+    return;
+  }
+  if (ccState.rollingRafId) {
+    window.cancelAnimationFrame(ccState.rollingRafId);
+    ccState.rollingRafId = 0;
+  }
+  const t0 = performance.now();
+  const dur = 420;
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    const cur = Math.round(startVal + (nextTarget - startVal) * eased);
+    ccState.rollingCurrent = cur;
+    const formatted = cur.toLocaleString('zh-CN');
+    if (numEl.textContent !== formatted) numEl.textContent = formatted;
+    if (p < 1) {
+      ccState.rollingRafId = window.requestAnimationFrame(step);
+    } else {
+      ccState.rollingRafId = 0;
+      ccState.rollingCurrent = nextTarget;
+    }
+  };
+  ccState.rollingRafId = window.requestAnimationFrame(step);
+}
+
+/**
+ * 统一归一化 Token 明细，保证：
+ * 1. fresh + cached 永远等于 totalInput，不会把 totalInput 误当 fresh
+ * 2. cacheHitRate 严格由最终展示的 fresh 与 cached 反算，绝不出现界面数据自相矛盾
+ */
+function normalizeTokenBreakdown(raw = {}) {
+  const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0);
+
+  const thinking = num(raw.thinkingTokens ?? raw.reasoningTokens ?? raw.thoughtsTokenCount);
+  const output = num(raw.outputTokens ?? raw.completionTokens ?? raw.candidatesTokenCount);
+  const cached = num(raw.cachedTokens ?? raw.cacheReadInputTokens ?? raw.cachedContentTokenCount);
+
+  // 兼容两种底层口径：
+  // A: totalInput 已包含 cached（如 Gemini promptTokenCount / OpenAI prompt_tokens）
+  // B: 只给了 freshInput（未包含 cached，如 Anthropic input_tokens）
+  const explicitFresh = raw.freshInputTokens != null ? num(raw.freshInputTokens) : null;
+  const totalInputRaw = num(raw.totalInputTokens ?? raw.promptTokens ?? raw.promptTokenCount);
+
+  let fresh = 0;
+  let totalInput = 0;
+
+  if (explicitFresh !== null) {
+    fresh = explicitFresh;
+    totalInput = fresh + cached;
+  } else if (totalInputRaw > 0) {
+    // 若底层把 cached 算在 totalInput 内，则 fresh = max(0, totalInput - cached)
+    totalInput = Math.max(totalInputRaw, cached);
+    fresh = Math.max(0, totalInput - cached);
+  } else {
+    totalInput = cached;
+    fresh = 0;
+  }
+
+  // 防御检查：若上游流式摘要只给了 cachedPct + totalInput，没有给拆分值
+  if (cached === 0 && totalInput > 0 && Number.isFinite(Number(raw.reportedCacheHitRatio))) {
+    const ratio = Math.min(1, Math.max(0, Number(raw.reportedCacheHitRatio)));
+    const inferredCached = Math.round(totalInput * ratio);
+    return {
+      fresh: Math.max(0, totalInput - inferredCached),
+      cached: inferredCached,
+      thinking,
+      output,
+      totalInput,
+      totalContext: totalInput + thinking + output,
+      cacheHitRate: Math.round(ratio * 100),
+      isEstimated: true,
+    };
+  }
+
+  const cacheHitRate = totalInput > 0 ? Math.round((cached / totalInput) * 100) : 0;
+
+  return {
+    fresh,
+    cached,
+    thinking,
+    output,
+    totalInput,
+    totalContext: totalInput + thinking + output,
+    cacheHitRate,
+    isEstimated: Boolean(raw.isEstimated),
+  };
+}
+
+/**
+ * 根据 sidecar v1.4 接口连通状态，统一输出面板安全展示态
+ * 严禁在后端未就绪/降级状态下渲染「100分全绿」或「已安全锁定」
+ */
+function resolvePanelViewState({ sidecarV14Ready, auditData, billingLockData }) {
+  if (!sidecarV14Ready) {
+    return {
+      mode: 'degraded',
+      scoreText: '--',
+      scoreBadge: '待重启激活完整体检',
+      scoreTone: 'warn',
+      rulesSummary: '旧版后台运行中，完全退出 (Cmd+Q) 重开后将自动启用 7 项只读账本检测。',
+      billingLock: {
+        verified: false,
+        statusLabel: '待重启验证',
+        buttonLabel: '未连接后台',
+        tone: 'warn',
+        disabled: true,
+        description: '需重启激活新版后台后，才能读取并验证 settings.json 中的 useG1Credits 真实状态。',
+      },
+    };
+  }
+
+  const rawList = Array.isArray(auditData?.findings)
+    ? auditData.findings
+    : (Array.isArray(auditData?.alerts) ? auditData.alerts : []);
+  const failedCount = rawList.filter((a) => a && a.triggered !== false).length;
+  const rawScore = Number.isFinite(auditData?.score)
+    ? auditData.score
+    : (Number.isFinite(auditData?.healthScore) ? auditData.healthScore : null);
+  const score = rawScore !== null ? Math.max(0, Math.min(100, Math.round(rawScore))) : 100;
+  const locked = Boolean(billingLockData?.locked);
+
+  return {
+    mode: 'live',
+    scoreText: String(score),
+    scoreBadge: failedCount === 0 ? '7 项体检全绿' : `发现 ${failedCount} 项浪费风险`,
+    scoreTone: failedCount === 0 ? 'ok' : score >= 70 ? 'warn' : 'danger',
+    rulesSummary:
+      failedCount === 0
+        ? '全部 7 项检测通过，当前上下文非常健康，暂无明显 Token 浪费项。'
+        : `命中 ${failedCount} 项 Token 浪费规则，请查看下方逐条账单与一键修复建议。`,
+    billingLock: {
+      verified: true,
+      statusLabel: locked ? '已安全锁定' : '存在超额扣费风险',
+      buttonLabel: locked ? '已锁定 ✓' : '一键锁定保护',
+      tone: locked ? 'ok' : 'danger',
+      disabled: false,
+      description: locked
+        ? '已验证关闭超额付费兜底，仅使用套餐周期配额，避免意外扣费。'
+        : '当前允许在基础配额耗尽后自动扣取付费额度，建议一键锁定。',
+    },
+  };
+}
+
+function cleanDomConversationTitle(rawText) {
+  let txt = String(rawText || '').replace(/\s+/g, ' ').trim();
+  if (!txt) return '';
+  txt = txt
+    .replace(/\s+\d+\s*(?:秒|分钟|小时|天|周|个月|年)前(?:\s.*)?$/, '')
+    .replace(/\s+\d+\s*[smhdwy]\s*ago(?:\s.*)?$/i, '')
+    .replace(/\s+(?:刚才|刚刚|just now)$/i, '')
+    .trim();
+  if (!txt || txt.length < 2) return '';
+  const genericRx = /^(?:Antigravity(?:\s+Community\s+Preview)?|Open\s*Editor|打开编辑器|New\s*Conversation|新建对话|收件箱|Inbox|Playground|Settings|设置|Files|文件|Agent|Editor|Agents|工作区|Workspace)$/i;
+  if (genericRx.test(txt)) return '';
+  return txt.length > 96 ? txt.slice(0, 96) : txt;
+}
+
+function detectActiveConversationTitleFromDom() {
+  try {
+    const directSelectors = [
+      '[data-testid="conversation-title"]',
+      '[data-testid="chat-title"]',
+      '[data-testid="thread-title"]',
+      '[data-testid="active-conversation-title"]',
+    ];
+    for (let i = 0; i < directSelectors.length; i++) {
+      const el = document.querySelector(directSelectors[i]);
+      if (!el || isOwnControlElement(el)) continue;
+      const t = cleanDomConversationTitle(el.textContent);
+      if (t) return t;
+    }
+
+    const sidebarActiveSelectors = [
+      'div[data-testid="conversation-row-sidebar"][data-selected="true"]',
+      'div[data-testid="conversation-row-sidebar"].bg-sidebar-secondary',
+      'div[data-testid="conversation-row-sidebar"][aria-selected="true"]',
+      'div[data-testid="conversation-row-sidebar"][aria-current="page"]',
+      'div[data-testid="conversation-row-sidebar"][data-active="true"]',
+    ];
+    for (let i = 0; i < sidebarActiveSelectors.length; i++) {
+      const row = document.querySelector(sidebarActiveSelectors[i]);
+      if (!row || isOwnControlElement(row)) continue;
+      const titleNode = row.querySelector('[data-testid*="title"], .truncate, [class*="truncate"]');
+      const raw = titleNode ? titleNode.textContent : (row.innerText ? row.innerText.split('\n')[0] : row.textContent);
+      const t = cleanDomConversationTitle(raw);
+      if (t) return t;
+      const fallbackT = cleanDomConversationTitle(row.textContent);
+      if (fallbackT) return fallbackT;
+    }
+
+    const sidebar = document.querySelector('div[role="navigation"].bg-sidebar, div[role="navigation"][aria-label="Sidebar"]');
+    const sidebarRight = sidebar ? sidebar.getBoundingClientRect().right : 0;
+    const paneToolbar = document.querySelector(
+      '[data-testid="pane-titlebar-toolbar"], [data-testid="open-editor-empty"], [data-testid="open-editor-single"], [data-testid="open-editor-multi"]'
+    );
+    const headerHost = paneToolbar ? paneToolbar.parentElement : document.querySelector('header, [role="banner"]');
+    if (headerHost && !isOwnControlElement(headerHost)) {
+      const toolbarLeft = paneToolbar ? paneToolbar.getBoundingClientRect().left : window.innerWidth;
+      const candidates = headerHost.querySelectorAll('h1, h2, [role="heading"], [class*="truncate"], span, div');
+      for (let i = 0; i < candidates.length; i++) {
+        const el = candidates[i];
+        if (isOwnControlElement(el)) continue;
+        if (el.closest('button, [role="button"], [data-testid="pane-titlebar-toolbar"]')) continue;
+        if (el.querySelector('button, [role="button"], input')) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 12 || r.height < 10 || r.height > 48 || r.top < 0 || r.top > 76) continue;
+        if (r.left < sidebarRight - 8 || r.right > toolbarLeft + 8) continue;
+        const t = cleanDomConversationTitle(el.textContent);
+        if (t) return t;
+      }
+    }
+
+    if (sidebar && !isOwnControlElement(sidebar)) {
+      const activeItems = sidebar.querySelectorAll('[aria-current="page"], [aria-selected="true"], [data-active="true"], [data-selected="true"]');
+      for (let i = 0; i < activeItems.length; i++) {
+        const el = activeItems[i];
+        if (isOwnControlElement(el)) continue;
+        const titleNode = el.querySelector('[data-testid*="title"], [class*="truncate"]');
+        const raw = titleNode ? titleNode.textContent : (el.innerText ? el.innerText.split('\n')[0] : el.textContent);
+        const t = cleanDomConversationTitle(raw);
+        if (t) return t;
+      }
+    }
+  } catch (_) {}
+  return '';
+}
+
+function withTokenBreakdownMeta(norm, extra) {
+  const ex = extra || {};
+  return {
+    ...norm,
+    cache: norm.cached,
+    cacheHitPct: norm.cacheHitRate,
+    compactions: Number(ex.compactions ?? 0),
+    subagents: Number(ex.subagents ?? 0),
+  };
+}
+
+function normalizeTokenBreakdownObject(src, extra) {
+  const ex = extra || {};
+  const norm = normalizeTokenBreakdown({
+    freshInputTokens: src.freshInputTokens ?? src.fresh ?? src.freshInput,
+    cachedTokens: src.cachedTokens ?? src.cached ?? src.cache ?? src.cacheReadTokens ?? src.cacheHit,
+    thinkingTokens: src.thinkingTokens ?? src.thinking ?? src.reasoning,
+    outputTokens: src.outputTokens ?? src.output ?? src.completion,
+    totalInputTokens: src.totalInputTokens ?? src.totalInput,
+    reportedCacheHitRatio: src.reportedCacheHitRatio,
+    isEstimated: src.isEstimated,
+  });
+  return withTokenBreakdownMeta(norm, {
+    compactions: src.compactions ?? src.compactionCount ?? ex.compactions ?? 0,
+    subagents: src.subagents ?? src.subagentCount ?? ex.subagents ?? 0,
+  });
+}
+
+function buildFallbackTokenBreakdown(metrics) {
+  if (!metrics) {
+    return withTokenBreakdownMeta(normalizeTokenBreakdown({ isEstimated: true }), { compactions: 0, subagents: 0 });
+  }
+  if (metrics.tokenBreakdown && typeof metrics.tokenBreakdown === 'object') {
+    return normalizeTokenBreakdownObject(metrics.tokenBreakdown, {
+      compactions: metrics.compactions ?? 0,
+      subagents: metrics.subagentCalls ?? 0,
+    });
+  }
+  const bMap = {};
+  const list = Array.isArray(metrics.breakdown) ? metrics.breakdown : [];
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i];
+    if (b && b.key) bMap[b.key] = Number(b.tokens || 0);
+  }
+
+  const totalIn = Number(metrics.totalInput);
+  const latestIn = Number(metrics.latestInputTokens);
+  const hasExplicitFresh = (Number.isFinite(totalIn) && totalIn > 0) || (Number.isFinite(latestIn) && latestIn > 0);
+  const cachedVal = metrics.totalCacheRead ?? metrics.latestCacheTokens ?? 0;
+  const cachedNum = Number.isFinite(Number(cachedVal)) ? Number(cachedVal) : 0;
+  const ratioRaw = metrics.latestCacheHitPct ?? metrics.avgCacheHitPct;
+  const ratioNum = Number.isFinite(Number(ratioRaw)) ? Number(ratioRaw) / 100 : undefined;
+
+  const rawInput = {
+    cachedTokens: cachedNum,
+    thinkingTokens: metrics.thinkingTokens ?? bMap.thinking ?? 0,
+    outputTokens: metrics.totalOutput ?? metrics.latestOutputTokens ?? 0,
+    isEstimated: true,
+  };
+
+  if (hasExplicitFresh) {
+    rawInput.freshInputTokens = Number.isFinite(totalIn) && totalIn > 0 ? totalIn : latestIn;
+  } else if (cachedNum === 0 && Number(metrics.latestContextTokens) > 0) {
+    rawInput.totalInputTokens = metrics.latestContextTokens;
+    if (ratioNum !== undefined) rawInput.reportedCacheHitRatio = ratioNum;
+  }
+
+  return withTokenBreakdownMeta(normalizeTokenBreakdown(rawInput), {
+    compactions: metrics.compactions ?? 0,
+    subagents: metrics.subagentCalls ?? 0,
+  });
+}
+
+function resolveControlCenterTokenBreakdown(srv, ccTel, metrics) {
+  const s = srv || {};
+  const cc = ccTel || {};
+  const m = metrics || null;
+  const snapTotals = s.snapshot && s.snapshot.totals ? s.snapshot.totals : null;
+
+  if (s.tokenBreakdown && typeof s.tokenBreakdown === 'object') {
+    return normalizeTokenBreakdownObject(s.tokenBreakdown, {
+      compactions: snapTotals?.compactionCount ?? m?.compactions ?? 0,
+      subagents: snapTotals?.subagentCount ?? m?.subagentCalls ?? 0,
+    });
+  }
+  if (snapTotals) {
+    const norm = normalizeTokenBreakdown({
+      freshInputTokens: snapTotals.freshInputTokens,
+      cachedTokens: snapTotals.cacheReadTokens ?? snapTotals.cachedTokens,
+      thinkingTokens: snapTotals.thinkingTokens,
+      outputTokens: snapTotals.outputTokens ?? snapTotals.totalOutputTokens,
+    });
+    return withTokenBreakdownMeta(norm, {
+      compactions: snapTotals.compactionCount || 0,
+      subagents: snapTotals.subagentCount ?? m?.subagentCalls ?? 0,
+    });
+  }
+  if (cc.tokenBreakdown && typeof cc.tokenBreakdown === 'object') {
+    return normalizeTokenBreakdownObject(cc.tokenBreakdown, {
+      compactions: m?.compactions ?? 0,
+      subagents: m?.subagentCalls ?? 0,
+    });
+  }
+  return buildFallbackTokenBreakdown(m);
+}
+
+function resolveControlsDiagnostics(srv) {
+  const s = srv || {};
+  const rawDiag = (s.diagnostics && typeof s.diagnostics === 'object') ? s.diagnostics : null;
+  const rawRoots = Array.isArray(s.scannedRoots) ? s.scannedRoots : [];
+
+  let scannedPaths = [];
+  if (rawDiag && Array.isArray(rawDiag.scannedPaths)) {
+    scannedPaths = rawDiag.scannedPaths.map((item) => {
+      if (typeof item === 'string') return item;
+      if (item && typeof item === 'object') {
+        const p = item.path || item.rootHint || item.dir || item.name || '';
+        const tags = [];
+        if (item.scopeLabel || item.scope) tags.push(item.scopeLabel || item.scope);
+        if (item.exists === false) tags.push('不存在');
+        return tags.length ? (p + ' (' + tags.join(' · ') + ')') : p;
+      }
+      return '';
+    }).filter(Boolean);
+  } else if (rawRoots.length) {
+    scannedPaths = rawRoots.map((r) => {
+      if (!r || typeof r !== 'object') return String(r || '');
+      const hint = r.rootHint || r.path || r.scope || '';
+      const flags = [];
+      if (r.scopeLabel || r.scope) flags.push(r.scopeLabel || r.scope);
+      if (r.exists === false) {
+        flags.push('未创建');
+      } else {
+        const hits = [];
+        if (r.hasMcpConfig) hits.push('mcp');
+        if (r.hasConfigJson) hits.push('config');
+        if (r.hasRulesDir) hits.push('rules');
+        if (r.hasPluginsDir) hits.push('plugins');
+        if (r.hasSkillsDir) hits.push('skills');
+        flags.push(hits.length ? ('命中: ' + hits.join('/')) : '空目录');
+      }
+      return hint + ' [' + flags.join(' · ') + ']';
+    }).filter(Boolean);
+  }
+
+  const rawCount = rawDiag && Number.isFinite(Number(rawDiag.scannedDirCount))
+    ? Number(rawDiag.scannedDirCount)
+    : (rawRoots.length || scannedPaths.length);
+
+  const rawErrors = (rawDiag && Array.isArray(rawDiag.parseErrors))
+    ? rawDiag.parseErrors
+    : (Array.isArray(s.parseErrors) ? s.parseErrors : []);
+
+  const parseErrors = rawErrors.map((err) => {
+    if (typeof err === 'string') return { file: '未知文件', message: err };
+    if (err && typeof err === 'object') {
+      return {
+        file: String(err.file || err.filename || err.path || err.target || '未知文件'),
+        message: String(err.message || err.error || err.reason || JSON.stringify(err))
+      };
+    }
+    return { file: '未知文件', message: String(err || '') };
+  }).filter((e) => e.message);
+
+  return {
+    scannedDirCount: Math.max(0, Math.round(rawCount)),
+    scannedPaths,
+    parseErrors
+  };
+}
+
+function getControlCenterViewModel() {
+  const srv = ccState.serverState || {};
+  const tel = window.__agyLastTelemetry || {};
+  const ccTel = tel.controlCenter || {};
+  const m = srv.metrics || tel.metrics || null;
+  const quota = srv.quota || tel.quota || {};
+  const activePool = quota.activePool || null;
+  const audit = srv.audit || ccTel.audit || {};
+  const findings = Array.isArray(audit.findings)
+    ? audit.findings
+    : (Array.isArray(audit.alerts)
+        ? audit.alerts.filter((a) => a && a.triggered)
+        : (Array.isArray(srv.findings) ? srv.findings : []));
+
+  const creditsSt = srv.creditsStatus || {};
+  const useAiCredits = Boolean(creditsSt.useAiCredits);
+  const useG1Credits = Boolean(creditsSt.useG1Credits);
+  const creditsRisk = Boolean(creditsSt.usePaidCreditsRisk ?? ccTel.usePaidCreditsRisk ?? (useAiCredits || useG1Credits));
+  const billingLockData = srv.billingLock && typeof srv.billingLock === 'object'
+    ? srv.billingLock
+    : { locked: !creditsRisk };
+
+  const viewState = resolvePanelViewState({
+    sidecarV14Ready: Boolean(ccState.sidecarV14Ready),
+    auditData: audit,
+    billingLockData,
+  });
+
+  const rawScore = Number.isFinite(Number(audit.healthScore ?? audit.score ?? srv.healthScore))
+    ? Number(audit.healthScore ?? audit.score ?? srv.healthScore)
+    : Number(viewState.scoreText);
+  const healthScore = viewState.mode === 'live' && Number.isFinite(rawScore)
+    ? Math.max(0, Math.min(100, Math.round(rawScore)))
+    : null;
+
+  const todaySavedTokens = Number(srv.todaySavedTokens ?? srv.savedTodayTokens ?? ccTel.todaySavedTokens ?? 0);
+  const ctrlTotals = srv.totals || srv.controlsSummary || {};
+  const residentToolsTokens = Number(
+    ctrlTotals.estimatedResidentContextTokens ??
+    srv.residentToolsTokens ??
+    srv.residentOverheadTokens ??
+    ccTel.residentToolsTokens ??
+    0
+  );
+  const estimatedPerTurnSavings = Number(srv.estimatedPerTurnSavings ?? srv.perTurnSavedTokens ?? ccState.rollingTarget ?? 0);
+
+  const settingsObj = srv.settings || srv.toolbox || ccTel.toolbox || {};
+  const autoEcoThinking = typeof settingsObj.autoEcoThinking === 'boolean' ? settingsObj.autoEcoThinking : ccState.autoEco.enabled;
+  const longConvThreshold = Number(settingsObj.longConvThreshold) || ccState.autoEco.longConvThreshold || 100000;
+  const terminalTruncator = typeof settingsObj.terminalTruncator === 'boolean' ? settingsObj.terminalTruncator : ccState.autoEco.terminalTruncator;
+
+  const tb = resolveControlCenterTokenBreakdown(srv, ccTel, m);
+
+  const ctxTokens = Number(m?.latestContextTokens ?? ccTel.contextTokens ?? 0);
+  const cumulativeTokens = Number(m?.cumulativeTokens ?? 0);
+  const longConvWarning = Boolean(
+    ctxTokens > 0 && (
+      ctxTokens >= longConvThreshold ||
+      srv.longConvWarning ||
+      ccTel.longConvWarning
+    )
+  );
+  const diagnostics = resolveControlsDiagnostics(srv);
+
+  const mcpServers = Array.isArray(srv.mcpServers) ? srv.mcpServers : [];
+  const rules = Array.isArray(srv.rules) ? srv.rules : [];
+  const plugins = Array.isArray(srv.plugins) ? srv.plugins : [];
+  const skills = Array.isArray(srv.standaloneSkills) ? srv.standaloneSkills : (Array.isArray(srv.skills) ? srv.skills : []);
+  const presets = Array.isArray(srv.presets) && srv.presets.length ? srv.presets : [
+    { id: 'ultra_eco', name: '极致省流', builtin: true, description: '仅保留核心能力，全部 MCP 切回按需/停用' },
+    { id: 'code_focus', name: '专注写码', builtin: true, description: '保留代码与常用工程工具，关闭非核心服务' },
+    { id: 'full_power', name: '全量火力', builtin: true, description: '全量开启 MCP / Rules / Skills' }
+  ];
+
+  const rawPlats = Array.isArray(srv.platforms) ? srv.platforms : [];
+  const platforms = rawPlats.length ? rawPlats.map((pl) => ({
+    id: pl.id || pl.name,
+    name: pl.name || pl.id,
+    status: pl.active ? 'active' : (pl.detected ? 'detected' : 'reserved'),
+    label: pl.active ? '已接入' : (pl.detected ? '已探测' : (pl.reserved ? '预留适配' : '未配置'))
+  })) : [
+    { id: 'antigravity', name: 'Antigravity', status: 'active', label: '已接入' },
+    { id: 'claude-code', name: 'Claude Code', status: 'detected', label: '生态兼容' },
+    { id: 'codex', name: 'Codex', status: 'detected', label: '生态兼容' },
+    { id: 'cursor', name: 'Cursor', status: 'detected', label: '生态兼容' },
+    { id: 'deepseek', name: 'DeepSeek', status: 'reserved', label: '预留适配' }
+  ];
+
+  const qSrc = srv.quotaSource || quota.quotaSource || ccTel.quotaSource || '';
+  const isOfficialQuota = Boolean(
+    qSrc === 'official_rpc' ||
+    qSrc === 'official' ||
+    (!quota.stale && !quota.error && activePool && (Number.isFinite(activePool.window5h?.remainingPct) || Number.isFinite(activePool.windowWeekly?.remainingPct)))
+  );
+
+  const recentWorkspaces = Array.isArray(srv.recentWorkspaces)
+    ? srv.recentWorkspaces.filter((p) => typeof p === 'string' && p.trim())
+    : [];
+  const autoWorkspace = srv.workspaceDir || srv.workspacePath || recentWorkspaces[0] || '';
+  const workspacePath = ccState.ignorePreview.userEdited
+    ? (ccState.ignorePreview.workspacePath || autoWorkspace)
+    : (autoWorkspace || ccState.ignorePreview.workspacePath || '');
+  const domTitle = detectActiveConversationTitleFromDom();
+
+  return {
+    viewState,
+    healthScore: healthScore !== null ? healthScore : 0,
+    grade: viewState.mode === 'live'
+      ? gradeFromScore(healthScore !== null ? healthScore : 100)
+      : { code: 'warn', label: '待激活', color: '#f59e0b' },
+    todaySavedTokens,
+    residentToolsTokens,
+    estimatedPerTurnSavings,
+    findings: viewState.mode === 'live' ? findings : [],
+    quota,
+    activePool,
+    isOfficialQuota,
+    tokenBreakdown: tb,
+    ctxTokens,
+    cumulativeTokens,
+    contextLimit: Number(m?.contextLimit || 512000),
+    longConvThreshold,
+    longConvWarning,
+    diagnostics,
+    workspacePath,
+    recentWorkspaces,
+    activeTitle: domTitle || srv.activeTitle || tel.activeTitle || '当前会话',
+    mcpServers,
+    rules,
+    plugins,
+    skills,
+    presets,
+    activePresetId: srv.activePresetId || '',
+    platforms,
+    toolbox: {
+      autoEcoThinking,
+      longConvThreshold,
+      terminalTruncator,
+      useAiCredits,
+      useG1Credits,
+      creditsRisk
+    }
+  };
+}
+
+function updateControlCenterStatusButton(payload) {
+  const btn = document.getElementById('agy-cc-status-btn');
+  if (!btn) return;
+  const tel = payload || window.__agyLastTelemetry || {};
+  const cc = tel.controlCenter || {};
+  const srv = ccState.serverState || {};
+  const m = srv.metrics || tel.metrics || null;
+  const ap = (tel.quota && tel.quota.activePool) || (srv.quota && srv.quota.activePool) || null;
+
+  const audit = srv.audit || cc.audit || {};
+  const creditsSt = srv.creditsStatus || {};
+  const creditsRisk = Boolean(creditsSt.usePaidCreditsRisk ?? cc.usePaidCreditsRisk ?? (creditsSt.useAiCredits || creditsSt.useG1Credits));
+  const viewState = resolvePanelViewState({
+    sidecarV14Ready: Boolean(ccState.sidecarV14Ready),
+    auditData: audit,
+    billingLockData: srv.billingLock || { locked: !creditsRisk },
+  });
+
+  const isLive = viewState.mode === 'live';
+  const findingsCount = isLive
+    ? (Array.isArray(audit.findings)
+        ? audit.findings.length
+        : (Array.isArray(audit.alerts) ? audit.alerts.filter((a) => a && a.triggered).length : Number(cc.triggeredCount ?? srv.triggeredCount ?? 0)))
+    : 0;
+  const liveScore = isLive ? Number(viewState.scoreText) : null;
+  const grade = isLive && Number.isFinite(liveScore)
+    ? gradeFromScore(liveScore)
+    : { code: 'warn', label: '待激活', color: '#f59e0b' };
+
+  const tb = resolveControlCenterTokenBreakdown(srv, cc, m);
+  const hasTbData = Boolean(m || srv.tokenBreakdown || srv.snapshot?.totals || cc.tokenBreakdown);
+  const cachePct = hasTbData
+    ? tb.cacheHitRate
+    : (Number.isFinite(Number(cc.cacheHitPct)) ? Math.round(Number(cc.cacheHitPct)) : null);
+  const q5h = ap && ap.window5h && Number.isFinite(ap.window5h.remainingPct) ? Math.round(ap.window5h.remainingPct) : null;
+  const qwk = ap && ap.windowWeekly && Number.isFinite(ap.windowWeekly.remainingPct) ? Math.round(ap.windowWeekly.remainingPct) : null;
+  const quotaPct = q5h !== null ? q5h : qwk;
+
+  const dotEl = btn.querySelector('.agy-cc-dot');
+  const cacheEl = btn.querySelector('.agy-cc-cache');
+  const quotaEl = btn.querySelector('.agy-cc-quota');
+  const ecoEl = btn.querySelector('.agy-cc-eco-pill');
+  const dietEl = btn.querySelector('.agy-cc-diet-pill');
+
+  if (dotEl && dotEl.getAttribute('data-grade') !== grade.code) {
+    dotEl.setAttribute('data-grade', grade.code);
+  }
+  const cacheText = '缓存 ' + (cachePct !== null ? (cachePct + '%') : '--%');
+  if (cacheEl && cacheEl.textContent !== cacheText) cacheEl.textContent = cacheText;
+  const quotaText = '配额 ' + (quotaPct !== null ? (quotaPct + '%') : '--%');
+  if (quotaEl && quotaEl.textContent !== quotaText) quotaEl.textContent = quotaText;
+
+  if (typeof cc.autoEcoThinking === 'boolean' && !ccState.isOpen && !ccState.settingsLoaded) {
+    ccState.autoEco.enabled = cc.autoEcoThinking;
+  }
+  if (Number(cc.longConvThreshold) > 0 && !ccState.settingsLoaded) {
+    ccState.autoEco.longConvThreshold = Number(cc.longConvThreshold);
+  }
+
+  if (ecoEl) {
+    const ecoOn = Boolean(ccState.autoEco.enabled);
+    ecoEl.classList.toggle('is-hidden', !ecoOn);
+    const ecoTxt = ccState.autoEco.suggestion === 'eco' ? '省流·低/中' : '省流';
+    if (ecoEl.textContent !== ecoTxt) ecoEl.textContent = ecoTxt;
+  }
+
+  const ctxTokens = Number(m?.latestContextTokens ?? cc.contextTokens ?? 0);
+  const threshold = Number(ccState.autoEco.longConvThreshold || 100000);
+  const showDiet = Boolean(cc.longConvWarning || srv.longConvWarning || (ctxTokens > 0 && ctxTokens >= threshold) || (cachePct !== null && ctxTokens >= 40000 && cachePct < 25));
+  if (dietEl) {
+    dietEl.classList.toggle('is-hidden', !showDiet);
+  }
+
+  const savedToday = Number(cc.todaySavedTokens ?? srv.todaySavedTokens ?? 0);
+  const scoreSummary = isLive
+    ? (liveScore + ' 分（' + grade.label + '）')
+    : (viewState.scoreText + '（' + viewState.scoreBadge + '）');
+  const nextTitle =
+    'Token 体检与控制中心（点击展开）\n' +
+    '健康度评分：' + scoreSummary + '\n' +
+    '命中红灯：' + (isLive ? (findingsCount + ' 项') : '待重启激活检测') + '\n' +
+    '今日已省：' + fmtCompact(savedToday) + ' Tokens\n' +
+    '思考自动省流：' + (ccState.autoEco.enabled ? '已开启' : '已关闭') +
+    (showDiet ? '\n提示：当前对话较长或缓存偏低，建议生成交接摘要' : '');
+  if (btn.title !== nextTitle) btn.title = nextTitle;
+}
+
+async function loadToolboxSettingsOnce(force) {
+  if (ccState.settingsLoaded && !force) return;
+  if (!normalizeTelemetryPort(window.__agyTelemetryPort)) return;
+  const res = await ccFetchJson('/api/control-center/toolbox/settings');
+  if (!res.ok || !res.data || !res.data.settings) return;
+  ccState.settingsLoaded = true;
+  const tb = res.data.settings;
+  if (typeof tb.autoEcoThinking === 'boolean') ccState.autoEco.enabled = tb.autoEcoThinking;
+  if (Number(tb.longConvThreshold) > 0) ccState.autoEco.longConvThreshold = Number(tb.longConvThreshold);
+  if (typeof tb.terminalTruncator === 'boolean') ccState.autoEco.terminalTruncator = tb.terminalTruncator;
+  writeLocalToolboxPrefs(ccState.autoEco);
+  updateControlCenterStatusButton(window.__agyLastTelemetry);
+  if (!ccState.sidecarV14Ready) {
+    void refreshControlCenterState({ silent: true });
+  }
+}
+
+async function refreshControlCenterState(opts) {
+  const silent = Boolean(opts && opts.silent);
+  const refreshQuota = Boolean(opts && opts.refreshQuota);
+  if (!silent) {
+    ccState.loading = true;
+    renderControlCenter();
+  }
+  const wsParam = ccState.ignorePreview.workspacePath ? ('&workspace=' + encodeURIComponent(ccState.ignorePreview.workspacePath)) : '';
+  const domTitle = detectActiveConversationTitleFromDom();
+  const titleParam = domTitle ? ('&convTitle=' + encodeURIComponent(domTitle)) : '';
+  const ovUrl = '/api/control-center/overview?conv=auto' + (refreshQuota ? '&refresh=1' : '') + wsParam + titleParam;
+  const ctUrl = '/api/control-center/controls?conv=auto' + wsParam + titleParam;
+
+  const [ovRes, ctRes] = await Promise.all([ccFetchJson(ovUrl), ccFetchJson(ctUrl)]);
+  ccState.loading = false;
+
+  const ovReady = Boolean(ovRes.ok && ovRes.data && ovRes.data.ok === true);
+  ccState.sidecarV14Ready = ovReady;
+
+  const merged = Object.assign({}, ccState.serverState || {});
+  if (ovRes.ok && ovRes.data) Object.assign(merged, ovRes.data);
+  if (ctRes.ok && ctRes.data) Object.assign(merged, ctRes.data);
+
+  if ((ovRes.ok && ovRes.data) || (ctRes.ok && ctRes.data)) {
+    ccState.serverState = merged;
+    ccState.lastFetchedAt = Date.now();
+    const tb = merged.settings || merged.toolbox;
+    if (tb) {
+      if (typeof tb.autoEcoThinking === 'boolean') ccState.autoEco.enabled = tb.autoEcoThinking;
+      if (Number(tb.longConvThreshold) > 0) ccState.autoEco.longConvThreshold = Number(tb.longConvThreshold);
+      if (typeof tb.terminalTruncator === 'boolean') ccState.autoEco.terminalTruncator = tb.terminalTruncator;
+      writeLocalToolboxPrefs(ccState.autoEco);
+    }
+    const autoWs = merged.workspaceDir || (Array.isArray(merged.recentWorkspaces) && merged.recentWorkspaces[0]) || '';
+    if (autoWs && (!ccState.ignorePreview.userEdited || !ccState.ignorePreview.workspacePath)) {
+      ccState.ignorePreview.workspacePath = autoWs;
+    }
+    const perTurn = Number(merged.estimatedPerTurnSavings ?? merged.perTurnSavedTokens ?? 0);
+    if (perTurn > 0) animateRollingSavings(perTurn);
+  }
+
+  if (ovReady) {
+    ccState.offlineNotice = '';
+  } else {
+    const errRes = !ovRes.ok ? ovRes : (!ctRes.ok ? ctRes : ovRes);
+    if (errRes.error === 'endpoint_not_json') {
+      ccState.offlineNotice = '旧版 gemini-pulse 后台服务尚未重启，完全退出（Cmd+Q）并重新打开 Antigravity 一次即可激活 v1.4 全部开关与只读账本接口（当前展示实时遥测降级视图）。';
+    } else if (errRes.status === 0) {
+      ccState.offlineNotice = '未检测到 gemini-pulse 本地控制服务，当前展示已缓存的实时遥测数据。';
+    } else {
+      ccState.offlineNotice = '控制中心 v1.4 接口暂未就绪（' + String((ovRes.data && ovRes.data.message) || errRes.error || 'degraded') + '），当前处于安全降级模式。';
+    }
+  }
+  updateControlCenterStatusButton(window.__agyLastTelemetry);
+  if (ccState.isOpen) renderControlCenter();
+}
+
+function syncControlCenterFromTelemetry(payload) {
+  if (!ccState.isOpen) return;
+  if (!ccState.serverState) ccState.serverState = {};
+  if (payload.metrics) ccState.serverState.metrics = payload.metrics;
+  if (payload.quota) ccState.serverState.quota = payload.quota;
+  if (payload.controlCenter && typeof payload.controlCenter === 'object') {
+    const cc = payload.controlCenter;
+    if (cc.audit) ccState.serverState.audit = cc.audit;
+    if (cc.healthScore !== undefined) ccState.serverState.healthScore = cc.healthScore;
+    if (cc.todaySavedTokens !== undefined) ccState.serverState.todaySavedTokens = cc.todaySavedTokens;
+    if (cc.residentToolsTokens !== undefined) ccState.serverState.residentToolsTokens = cc.residentToolsTokens;
+  }
+  if (ccState.activeTab === 'overview') {
+    renderOverviewPanelOnly();
+  }
+  syncDietBannerOnly();
+}
+
+function setControlCenterTab(tab) {
+  const idx = CC_TABS.indexOf(tab);
+  ccState.activeTab = idx >= 0 ? tab : 'overview';
+  const drawer = document.getElementById('agy-cc-drawer');
+  if (!drawer) return;
+  const tabBar = drawer.querySelector('.agy-cc-tabs');
+  if (tabBar) tabBar.style.setProperty('--agy-cc-tab-idx', String(Math.max(0, CC_TABS.indexOf(ccState.activeTab))));
+  const btns = drawer.querySelectorAll('.agy-cc-tab-btn');
+  for (let i = 0; i < btns.length; i++) {
+    btns[i].classList.toggle('active', btns[i].dataset.ccTab === ccState.activeTab);
+  }
+  const panels = drawer.querySelectorAll('.agy-cc-tab-panel');
+  for (let i = 0; i < panels.length; i++) {
+    panels[i].classList.toggle('active', panels[i].dataset.ccPanel === ccState.activeTab);
+  }
+  syncSavingsTickerVisibility();
+}
+
+function formatToolboxCtxSummaryHtml(vm) {
+  const threshold = Number(vm.longConvThreshold || (vm.toolbox && vm.toolbox.longConvThreshold) || 100000);
+  return (
+    '本轮窗口：<strong>' + escHtml(fmtCompact(vm.ctxTokens)) + '</strong>' +
+    (vm.cumulativeTokens > vm.ctxTokens ? (' / 会话累计 ' + escHtml(fmtCompact(vm.cumulativeTokens))) : '') +
+    ' · 提醒阈值 <strong>' + (threshold / 1000) + 'k</strong> · ' +
+    (vm.longConvWarning ? '<span style="color:#d97706;font-weight:700;">建议减肥交接</span>' : '状态良好')
+  );
+}
+
+function syncDietBannerOnly() {
+  const drawer = document.getElementById('agy-cc-drawer');
+  if (!drawer) return;
+  const vm = getControlCenterViewModel();
+  const banner = drawer.querySelector('.agy-cc-diet-banner');
+  if (banner) {
+    if (vm.longConvWarning) {
+      banner.classList.add('visible');
+      const txt = banner.querySelector('.agy-cc-diet-text');
+      if (txt) {
+        txt.textContent =
+          '本轮窗口上下文已达 ' + fmtCompact(vm.ctxTokens) +
+          '（阈值 ' + fmtCompact(vm.longConvThreshold) + '）' +
+          (vm.cumulativeTokens > vm.ctxTokens ? (' · 会话累计 ' + fmtCompact(vm.cumulativeTokens)) : '') +
+          '，建议生成交接摘要后新开会话。';
+      }
+    } else {
+      banner.classList.remove('visible');
+    }
+  }
+  const ctxSummaryEl = drawer.querySelector('#agy-cc-toolbox-ctx-summary');
+  if (ctxSummaryEl) {
+    ctxSummaryEl.innerHTML = formatToolboxCtxSummaryHtml(vm);
+  }
+}
+
+function renderOverviewHtml(vm) {
+  const vs = vm.viewState || resolvePanelViewState({ sidecarV14Ready: ccState.sidecarV14Ready, auditData: {}, billingLockData: {} });
+  const isLive = vs.mode === 'live';
+  const r = 34;
+  const circ = 2 * Math.PI * r;
+  const dashOffset = isLive ? (circ * (1 - vm.healthScore / 100)) : (circ * 0.72);
+  const ringStroke = isLive ? vm.grade.color : 'rgba(245, 158, 11, 0.50)';
+  const ringColor = isLive ? vm.grade.color : '#f59e0b';
+  const ringLabel = isLive ? vm.grade.label : '待激活';
+  const scoreBadgeCls = vs.scoreTone === 'ok' ? 'good' : vs.scoreTone;
+
+  const tb = vm.tokenBreakdown || {};
+  const freshVal = Number(tb.fresh || 0);
+  const cachedVal = Number(tb.cached ?? tb.cache ?? 0);
+  const thinkingVal = Number(tb.thinking || 0);
+  const outputVal = Number(tb.output || 0);
+  const cacheRateVal = Math.round(Number(tb.cacheHitRate ?? tb.cacheHitPct ?? 0));
+  const totalTb = Math.max(1, freshVal + cachedVal + thinkingVal + outputVal);
+  const segFreshPct = (freshVal / totalTb) * 100;
+  const segCachePct = (cachedVal / totalTb) * 100;
+  const segThinkPct = (thinkingVal / totalTb) * 100;
+  const segOutPct = (outputVal / totalTb) * 100;
+
+  const ap = vm.activePool || {};
+  const rem5h = Number.isFinite(ap.window5h?.remainingPct) ? Math.max(0, Math.min(100, Math.round(ap.window5h.remainingPct))) : null;
+  const rst5h = ap.window5h ? fmtResetShort(ap.window5h.resetInSec) : '';
+  const remWk = Number.isFinite(ap.windowWeekly?.remainingPct) ? Math.max(0, Math.min(100, Math.round(ap.windowWeekly.remainingPct))) : null;
+  const rstWk = ap.windowWeekly ? fmtResetShort(ap.windowWeekly.resetInSec) : '';
+
+  const quotaColor = (pct) => pct === null ? '#94a3b8' : (pct <= 15 ? '#ef4444' : (pct <= 35 ? '#f59e0b' : '#10b981'));
+
+  let findingsHtml = '';
+  if (!isLive) {
+    findingsHtml =
+      '<div class="agy-cc-notice-card" style="border-radius:10px;border:1px solid rgba(245,158,11,0.34);margin-bottom:0;">' +
+        '<span>⚠ ' + escHtml(vs.rulesSummary) + '</span>' +
+      '</div>';
+  } else if (!vm.findings || vm.findings.length === 0) {
+    findingsHtml =
+      '<div class="agy-cc-ok-banner">' +
+        '<span style="font-size:16px">✓</span>' +
+        '<span>' + escHtml(vs.rulesSummary) + '</span>' +
+      '</div>';
+  } else {
+    findingsHtml = '<div class="agy-cc-finding-list">' + vm.findings.map((f, idx) => {
+      const sev = fmtSeverityZh(f.severity);
+      const waste = Number(f.wastedTokens ?? f.wasteTokens ?? f.tokens ?? 0);
+      const ruleId = String(f.ruleId || f.id || ('rule_' + idx));
+      const fixLabel = f.fixLabel || (f.fixAction && f.fixAction.label) || '一键修复';
+      const desc = f.message || f.description || f.detail || f.reason || '检测到潜在常驻或上下文冗余开销。';
+      const sug = f.suggestion ? (' · 建议：' + f.suggestion) : '';
+      const hasFix = Boolean(f.fixAction || /MCP|RULE|BG|DIRTY|OVERTHINK/i.test(ruleId));
+      return (
+        '<div class="agy-cc-finding-item">' +
+          '<div class="agy-cc-finding-info">' +
+            '<div class="agy-cc-finding-top">' +
+              '<span class="agy-cc-badge ' + sev.cls + '">' + escHtml(sev.label) + '</span>' +
+              '<span class="agy-cc-finding-title">' + escHtml(f.title || f.name || ruleId) + '</span>' +
+              (waste > 0 ? '<span class="agy-cc-badge danger">浪费 ~' + escHtml(fmtCompact(waste)) + ' tok</span>' : '') +
+            '</div>' +
+            '<div class="agy-cc-finding-desc">' + escHtml(desc + sug) + '</div>' +
+          '</div>' +
+          (hasFix
+            ? '<div class="agy-cc-finding-actions"><button type="button" class="agy-cc-btn primary" data-cc-act="fix-finding" data-finding-idx="' + idx + '">' + escHtml(fixLabel) + '</button></div>'
+            : '') +
+        '</div>'
+      );
+    }).join('') + '</div>';
+  }
+
+  return (
+    (ccState.offlineNotice ? '<div class="agy-cc-card agy-cc-notice-card">' + escHtml(ccState.offlineNotice) + '</div>' : '') +
+    '<div class="agy-cc-card agy-cc-health-card">' +
+      '<div class="agy-cc-ring-wrap">' +
+        '<svg class="agy-cc-ring-svg" viewBox="0 0 88 88">' +
+          '<circle class="agy-cc-ring-bg" cx="44" cy="44" r="' + r + '"/>' +
+          '<circle class="agy-cc-ring-fg" cx="44" cy="44" r="' + r + '" stroke="' + ringStroke + '" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + dashOffset.toFixed(1) + '"/>' +
+        '</svg>' +
+        '<div class="agy-cc-ring-center">' +
+          '<span class="agy-cc-ring-score" style="color:' + ringColor + '">' + escHtml(vs.scoreText) + '</span>' +
+          '<span class="agy-cc-ring-label" style="color:' + ringColor + '">' + escHtml(ringLabel) + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="agy-cc-health-info">' +
+        '<div class="agy-cc-card-title">Token 健康度评分</div>' +
+        '<div style="margin:5px 0;"><span class="agy-cc-badge ' + scoreBadgeCls + '">' + escHtml(vs.scoreBadge) + '</span></div>' +
+        '<div class="agy-cc-kpi-meta">综合评估常驻工具税、缓存命中与付费兜底风险</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="agy-cc-kpi-grid">' +
+      '<div class="agy-cc-card agy-cc-kpi-card">' +
+        '<div class="agy-cc-card-title">今日已省 Token</div>' +
+        '<div class="agy-cc-kpi-num">' + escHtml(fmtCompact(vm.todaySavedTokens)) + '</div>' +
+        '<div class="agy-cc-kpi-meta">精确累计：' + vm.todaySavedTokens.toLocaleString('zh-CN') + ' Tokens</div>' +
+      '</div>' +
+      '<div class="agy-cc-card agy-cc-kpi-card">' +
+        '<div class="agy-cc-card-title">常驻工具开销</div>' +
+        '<div class="agy-cc-kpi-num">' + escHtml(fmtCompact(vm.residentToolsTokens)) + ' <small style="font-size:11.5px;font-weight:500;">/轮</small></div>' +
+        '<div class="agy-cc-kpi-meta">MCP 工具 · Rules · 插件注入</div>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="agy-cc-card">' +
+      '<div class="agy-cc-card-head">' +
+        '<span class="agy-cc-card-title">实时配额余量</span>' +
+        '<span class="agy-cc-badge ' + (vm.isOfficialQuota ? 'good' : 'warn') + '">' + (vm.isOfficialQuota ? '官方实时配额' : '本地估算降级') + '</span>' +
+      '</div>' +
+      '<div class="agy-cc-quota-grid">' +
+        '<div class="agy-cc-quota-row">' +
+          '<div class="agy-cc-quota-top"><span>5 小时配额余量</span><span><strong>' + (rem5h !== null ? (rem5h + '%') : '--%') + '</strong>' + (rst5h ? ' <small style="opacity:0.7">(' + escHtml(rst5h) + ')</small>' : '') + '</span></div>' +
+          '<div class="agy-cc-bar-track"><div class="agy-cc-bar-fill" style="background:' + quotaColor(rem5h) + ';transform:scaleX(' + ((rem5h !== null ? rem5h : 0) / 100).toFixed(3) + ')"></div></div>' +
+        '</div>' +
+        '<div class="agy-cc-quota-row">' +
+          '<div class="agy-cc-quota-top"><span>每周配额余量</span><span><strong>' + (remWk !== null ? (remWk + '%') : '--%') + '</strong>' + (rstWk ? ' <small style="opacity:0.7">(' + escHtml(rstWk) + ')</small>' : '') + '</span></div>' +
+          '<div class="agy-cc-bar-track"><div class="agy-cc-bar-fill" style="background:' + quotaColor(remWk) + ';transform:scaleX(' + ((remWk !== null ? remWk : 0) / 100).toFixed(3) + ')"></div></div>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="agy-cc-card">' +
+      '<div class="agy-cc-card-head">' +
+        '<span class="agy-cc-card-title">四色 Token 构成（只读 SQLite 账本）</span>' +
+        '<span class="agy-cc-kpi-meta">缓存命中率 <strong>' + cacheRateVal + '%</strong> · Compaction ' + (tb.compactions || 0) + ' 次 · Subagent ' + (tb.subagents || 0) + ' 次</span>' +
+      '</div>' +
+      '<div class="agy-cc-stack-bar">' +
+        '<div class="agy-cc-stack-seg" style="width:' + segFreshPct.toFixed(1) + '%;background:#3b82f6" title="首次输入"></div>' +
+        '<div class="agy-cc-stack-seg" style="width:' + segCachePct.toFixed(1) + '%;background:#8b5cf6" title="缓存命中"></div>' +
+        '<div class="agy-cc-stack-seg" style="width:' + segThinkPct.toFixed(1) + '%;background:#f59e0b" title="思考推理"></div>' +
+        '<div class="agy-cc-stack-seg" style="width:' + segOutPct.toFixed(1) + '%;background:#10b981" title="生成输出"></div>' +
+      '</div>' +
+      '<div class="agy-cc-legend-grid">' +
+        '<div class="agy-cc-legend-item"><div class="agy-cc-legend-top"><span class="agy-cc-legend-dot" style="background:#3b82f6"></span><span>首次输入（Fresh）</span></div><div class="agy-cc-legend-val">' + escHtml(fmtCompact(freshVal)) + '</div></div>' +
+        '<div class="agy-cc-legend-item"><div class="agy-cc-legend-top"><span class="agy-cc-legend-dot" style="background:#8b5cf6"></span><span>缓存命中（Cache）</span></div><div class="agy-cc-legend-val">' + escHtml(fmtCompact(cachedVal)) + '</div></div>' +
+        '<div class="agy-cc-legend-item"><div class="agy-cc-legend-top"><span class="agy-cc-legend-dot" style="background:#f59e0b"></span><span>思考推理（Thinking）</span></div><div class="agy-cc-legend-val">' + escHtml(fmtCompact(thinkingVal)) + '</div></div>' +
+        '<div class="agy-cc-legend-item"><div class="agy-cc-legend-top"><span class="agy-cc-legend-dot" style="background:#10b981"></span><span>生成输出（Output）</span></div><div class="agy-cc-legend-val">' + escHtml(fmtCompact(outputVal)) + '</div></div>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="agy-cc-card" style="margin-bottom:0">' +
+      '<div class="agy-cc-card-head">' +
+        '<span class="agy-cc-card-title">7 大红灯浪费账单</span>' +
+        (isLive
+          ? '<span class="agy-cc-badge ' + (vm.findings.length ? 'danger' : 'good') + '">' + (vm.findings.length ? (vm.findings.length + ' 项待优化') : '全绿通过') + '</span>'
+          : '<span class="agy-cc-badge warn">待重启激活</span>') +
+      '</div>' +
+      findingsHtml +
+    '</div>'
+  );
+}
+
+function renderControlsHtml(vm) {
+  const isV14Ready = Boolean(ccState.sidecarV14Ready);
+  const v14WarnHtml = !isV14Ready
+    ? '<div class="agy-cc-card agy-cc-notice-card">' +
+        '⚠ 未连上新版 gemini-pulse v1.4 后台（当前仍由旧版进程占端口或服务未重启），暂无法读取本地 MCP / Rules / Plugins / Skills。请在终端执行 <code>pkill -f "gemini-pulse/sidecars/pulse/server.mjs"</code> 并完全退出（Cmd+Q）重开 Antigravity 后点击右上角刷新。' +
+      '</div>'
+    : '';
+
+  const presetsHtml =
+    '<div class="agy-cc-preset-bar">' +
+      vm.presets.map((p) => {
+        const pid = String(p.id || p.name);
+        const active = vm.activePresetId === pid;
+        return (
+          '<button type="button" class="agy-cc-preset-pill' + (active ? ' active' : '') + '" data-cc-act="apply-preset" data-preset-id="' + escHtml(pid) + '" title="' + escHtml(p.description || p.desc || '') + '">' +
+            '<span>' + escHtml(p.name || pid) + '</span>' +
+            (!p.builtin ? '<span class="agy-cc-preset-del" data-cc-act="del-preset" data-preset-id="' + escHtml(pid) + '" title="删除自定义预设">×</span>' : '') +
+          '</button>'
+        );
+      }).join('') +
+      (ccState.savingPreset
+        ? '<span class="agy-cc-preset-save-row">' +
+            '<input type="text" class="agy-cc-input" id="agy-cc-new-preset-name" placeholder="输入预设名称…" />' +
+            '<button type="button" class="agy-cc-btn primary" data-cc-act="confirm-save-preset">保存</button>' +
+            '<button type="button" class="agy-cc-btn" data-cc-act="cancel-save-preset">取消</button>' +
+          '</span>'
+        : '<button type="button" class="agy-cc-btn" data-cc-act="start-save-preset">+ 存为自定义预设</button>') +
+    '</div>';
+
+  // MCP Two-Level List
+  let mcpHtml = '';
+  if (!vm.mcpServers.length) {
+    mcpHtml = '<div class="agy-cc-kpi-meta">' + (isV14Ready ? '未扫描到已配置的 MCP 服务器。' : '未连上新版 v1.4 后台，暂无法读取本地 MCP 服务器。') + '</div>';
+  } else {
+    mcpHtml = vm.mcpServers.map((s, idx) => {
+      const sKey = String(s.id || (s.scope + ':' + (s.name || idx)));
+      const serverName = String(s.name || sKey);
+      const enabled = s.disabled !== undefined ? !Boolean(s.disabled) : (s.enabled !== undefined ? Boolean(s.enabled) : true);
+      const isEager = Boolean(s.eager);
+      const tokens = Number(s.activeSchemaTokens ?? s.totalSchemaTokens ?? s.tokens ?? s.estimatedTokens ?? 0);
+      const tools = Array.isArray(s.tools) ? s.tools : [];
+      const enabledToolsSet = Array.isArray(s.enabledTools)
+        ? new Set(s.enabledTools.map(String))
+        : new Set(tools.filter((t) => t.enabled !== false).map((t) => String(t.name || t)));
+      const enabledCount = Number(s.activeToolCount ?? (tools.length ? tools.filter((t) => enabledToolsSet.has(String(t.name || t))).length : 0));
+      const totalCount = Number(s.toolCount ?? tools.length ?? enabledCount);
+      const expanded = ccState.expandedServers.has(sKey);
+      const highlighted = ccState.highlightKey && (ccState.highlightKey === sKey || ccState.highlightKey === serverName);
+
+      let toolsDrawerHtml = '';
+      if (expanded) {
+        if (!tools.length) {
+          toolsDrawerHtml = '<div class="agy-cc-tools-drawer"><div class="agy-cc-kpi-meta">该服务暂未返回细粒度工具列表，可使用上方总开关控制。</div></div>';
+        } else {
+          toolsDrawerHtml = '<div class="agy-cc-tools-drawer">' + tools.map((t) => {
+            const tName = String(t.name || t);
+            const tChecked = Array.isArray(s.enabledTools) ? enabledToolsSet.has(tName) : (t.enabled !== false);
+            const tTok = Number(t.tokens ?? t.estimatedTokens ?? 0);
+            return (
+              '<div class="agy-cc-tool-item">' +
+                '<label>' +
+                  '<input type="checkbox" data-cc-act="toggle-mcp-tool" data-server-key="' + escHtml(sKey) + '" data-tool-name="' + escHtml(tName) + '" ' + (tChecked ? 'checked' : '') + ' />' +
+                  '<span class="agy-cc-tool-name" title="' + escHtml(tName) + '">' + escHtml(tName) + '</span>' +
+                '</label>' +
+                (tTok > 0 ? '<span class="agy-cc-kpi-meta">' + escHtml(fmtCompact(tTok)) + '</span>' : '') +
+              '</div>'
+            );
+          }).join('') + '</div>';
+        }
+      }
+
+      return (
+        '<div class="agy-cc-row-card' + (highlighted ? ' is-highlighted' : '') + '" data-cc-item-key="' + escHtml(sKey) + '">' +
+          '<div class="agy-cc-row-main">' +
+            '<div class="agy-cc-row-left">' +
+              '<div class="agy-cc-row-title-line">' +
+                '<span class="agy-cc-row-name">' + escHtml(serverName) + '</span>' +
+                '<span class="agy-cc-badge neutral">' + escHtml(s.scopeLabel || fmtScopeZh(s.scope, s)) + '</span>' +
+                '<span class="agy-cc-badge fair">~' + escHtml(fmtCompact(tokens)) + ' tok/轮</span>' +
+                (isEager ? '<span class="agy-cc-badge danger">Eager 预加载预警</span>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="agy-cc-row-right">' +
+              (isEager ? '<button type="button" class="agy-cc-btn danger-soft" data-cc-act="set-mcp-lazy" data-server-key="' + escHtml(sKey) + '">一键切回 Lazy</button>' : '') +
+              '<button type="button" class="agy-cc-btn" data-cc-act="expand-mcp-tools" data-server-key="' + escHtml(sKey) + '">' + (expanded ? '收起白名单' : '展开工具白名单') + ' (' + enabledCount + '/' + totalCount + ')</button>' +
+              '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-mcp" data-server-key="' + escHtml(sKey) + '" title="启用/停用该 MCP 服务"></button>' +
+            '</div>' +
+          '</div>' +
+          toolsDrawerHtml +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  // Rules & Inline Bombs
+  let rulesHtml = '';
+  if (!vm.rules.length) {
+    rulesHtml = '<div class="agy-cc-kpi-meta">' + (isV14Ready ? '未探测到 Rules 规则文件。' : '未连上新版 v1.4 后台，暂无法读取本地 Rules 规则文件。') + '</div>';
+  } else {
+    rulesHtml = vm.rules.map((r, idx) => {
+      const rKey = String(r.ruleId || r.id || r.filePath || r.name || ('rule_' + idx));
+      const enabled = r.enabled !== false;
+      const canToggle = r.canToggle !== false;
+      const tokens = Number(r.tokens ?? r.estimatedTokens ?? 0);
+      const bombs = Array.isArray(r.inlineBombs) ? r.inlineBombs : (Array.isArray(r.bombs) ? r.bombs : []);
+      const highlighted = ccState.highlightKey && (ccState.highlightKey === rKey || ccState.highlightKey === r.filePath || ccState.highlightKey === r.filename);
+
+      const bombsHtml = bombs.map((b) => {
+        const lineNo = b.line || b.lineNumber || '?';
+        const refFile = b.filename || (b.targetPath ? String(b.targetPath).split(/[/\\]/).pop() : (b.label || '目标文件'));
+        const bTok = Number(b.inlineTokens ?? b.tokens ?? b.estimatedTokens ?? 0);
+        const copySuggestion = '@' + refFile;
+        return (
+          '<div class="agy-cc-bomb-box">' +
+            '<span>💣 第 ' + escHtml(String(lineNo)) + ' 行 · 内联文件 <code>' + escHtml(refFile) + '</code> · ~' + escHtml(fmtCompact(bTok)) + ' tok</span>' +
+            '<button type="button" class="agy-cc-btn danger-soft" data-cc-act="copy-text" data-copy-val="' + escHtml(copySuggestion) + '">建议改用 @filename 按需引用</button>' +
+          '</div>'
+        );
+      }).join('');
+
+      return (
+        '<div class="agy-cc-row-card' + (highlighted ? ' is-highlighted' : '') + '" data-cc-item-key="' + escHtml(rKey) + '">' +
+          '<div class="agy-cc-row-main">' +
+            '<div class="agy-cc-row-left">' +
+              '<div class="agy-cc-row-title-line">' +
+                '<span class="agy-cc-row-name">' + escHtml(r.filename || r.name || rKey) + '</span>' +
+                '<span class="agy-cc-badge neutral">' + escHtml(r.scopeLabel || fmtScopeZh(r.scope, r)) + '</span>' +
+                '<span class="agy-cc-badge fair">~' + escHtml(fmtCompact(tokens)) + ' tok</span>' +
+                (bombs.length ? '<span class="agy-cc-badge danger">内联炸弹 ×' + bombs.length + '</span>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="agy-cc-row-right">' +
+              (canToggle
+                ? '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-rule" data-rule-key="' + escHtml(rKey) + '" title="启用/停用该规则"></button>'
+                : '<span class="agy-cc-badge neutral">项目只读</span>') +
+            '</div>' +
+          '</div>' +
+          bombsHtml +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  // Plugins & Skills
+  let pluginsHtml = '';
+  if (!vm.plugins.length) {
+    pluginsHtml = '<div class="agy-cc-kpi-meta">' + (isV14Ready ? '暂无已安装插件记录。' : '未连上新版 v1.4 后台，暂无法读取已安装插件。') + '</div>';
+  } else {
+    pluginsHtml = vm.plugins.map((p, idx) => {
+      const pKey = String(p.id || p.dirName || p.name || ('plugin_' + idx));
+      const enabled = p.enabled !== false;
+      const canToggle = p.canToggle !== false;
+      const rulesTok = Number(p.ruleTokens ?? p.rulesTokens ?? p.residentRulesTokens ?? 0);
+      const hooks = Array.isArray(p.hooks) ? p.hooks : [];
+      const skillsCount = Number(p.skillCount ?? p.skillsCount ?? (Array.isArray(p.skills) ? p.skills.length : 0));
+      return (
+        '<div class="agy-cc-row-card">' +
+          '<div class="agy-cc-row-main">' +
+            '<div class="agy-cc-row-left">' +
+              '<div class="agy-cc-row-title-line">' +
+                '<span class="agy-cc-row-name">' + escHtml(p.displayName || p.name || pKey) + '</span>' +
+                '<span class="agy-cc-badge neutral">' + escHtml(p.scopeLabel || fmtScopeZh(p.scope || 'plugin', p)) + '</span>' +
+                '<span class="agy-cc-badge fair">常驻 Rules ~' + escHtml(fmtCompact(rulesTok)) + ' tok</span>' +
+                '<span class="agy-cc-badge neutral">按需 Skills ' + skillsCount + ' 个</span>' +
+                hooks.map((h) => '<span class="agy-cc-badge warn">Hook: ' + escHtml(String(h)) + '</span>').join('') +
+              '</div>' +
+            '</div>' +
+            '<div class="agy-cc-row-right">' +
+              (canToggle
+                ? '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-plugin" data-plugin-key="' + escHtml(pKey) + '" title="启用/停用该插件"></button>'
+                : '<span class="agy-cc-badge neutral">工作区插件</span>') +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  let skillsHtml = '';
+  if (!vm.skills.length) {
+    skillsHtml = '<div class="agy-cc-kpi-meta" style="margin-top:8px;">' + (isV14Ready ? '暂无独立 Skills 技能。' : '未连上新版 v1.4 后台，暂无法读取独立 Skills。') + '</div>';
+  } else {
+    skillsHtml = '<div style="margin-top:10px;font-weight:700;font-size:12px;margin-bottom:6px;">独立 Skills 开关</div>' + vm.skills.map((sk, idx) => {
+      const skKey = String(sk.id || sk.dirName || sk.name || ('skill_' + idx));
+      const enabled = sk.enabled !== false;
+      const tok = Number(sk.tokens ?? sk.estimatedTokens ?? 0);
+      return (
+        '<div class="agy-cc-row-card">' +
+          '<div class="agy-cc-row-main">' +
+            '<div class="agy-cc-row-left">' +
+              '<div class="agy-cc-row-title-line">' +
+                '<span class="agy-cc-row-name">' + escHtml(sk.name || skKey) + '</span>' +
+                '<span class="agy-cc-badge neutral">' + escHtml(sk.scopeLabel || fmtScopeZh(sk.scope, sk)) + '</span>' +
+                (tok > 0 ? '<span class="agy-cc-badge fair">~' + escHtml(fmtCompact(tok)) + ' tok</span>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="agy-cc-row-right">' +
+              '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-skill" data-skill-key="' + escHtml(skKey) + '"></button>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  const platformHtml =
+    '<div class="agy-cc-platform-strip">' +
+      '<strong>跨平台生态适配：</strong>' +
+      vm.platforms.map((pl) => {
+        const cls = pl.status === 'active' ? 'active' : (pl.status === 'detected' ? 'detected' : 'reserved');
+        return '<span class="agy-cc-platform-item"><span class="agy-cc-plat-dot ' + cls + '"></span><span>' + escHtml(pl.name) + '（' + escHtml(pl.label || (cls === 'active' ? '已接入' : cls === 'detected' ? '已探测' : '预留')) + '）</span></span>';
+      }).join('') +
+    '</div>';
+
+  const diag = vm.diagnostics || { scannedDirCount: 0, scannedPaths: [], parseErrors: [] };
+  const diagSummaryErr = diag.parseErrors.length > 0
+    ? ' <span class="agy-cc-diag-err-badge">· ' + diag.parseErrors.length + ' 个解析错误</span>'
+    : '';
+  const diagPathsHtml = diag.scannedPaths.length
+    ? '<ul class="agy-cc-diag-list">' +
+        diag.scannedPaths.map((p) => '<li class="agy-cc-diag-path"><code>' + escHtml(p) + '</code></li>').join('') +
+      '</ul>'
+    : '<div class="agy-cc-kpi-meta">' + (isV14Ready ? '暂无扫描目录记录。' : '未连上新版 v1.4 后台，暂无可列出的扫描路径。') + '</div>';
+  const diagErrorsHtml = diag.parseErrors.length
+    ? '<div class="agy-cc-diag-sub" style="color:#dc2626;">解析错误（' + diag.parseErrors.length + '）</div>' +
+      '<ul class="agy-cc-diag-list">' +
+        diag.parseErrors.map((e) =>
+          '<li class="agy-cc-diag-err"><code>' + escHtml(e.file) + '</code>：' + escHtml(e.message) + '</li>'
+        ).join('') +
+      '</ul>'
+    : '';
+  const diagHtml =
+    '<details class="agy-cc-diag-box">' +
+      '<summary class="agy-cc-diag-summary">' +
+        '<span>扫描诊断：已扫描 ' + diag.scannedDirCount + ' 个目录 · 检出 MCP ' + vm.mcpServers.length +
+        ' / Rules ' + vm.rules.length + ' / Plugins ' + vm.plugins.length + ' / Skills ' + vm.skills.length +
+        '</span>' + diagSummaryErr +
+      '</summary>' +
+      '<div class="agy-cc-diag-body">' +
+        '<div class="agy-cc-diag-sub">扫描路径（脱敏）</div>' +
+        diagPathsHtml +
+        diagErrorsHtml +
+      '</div>' +
+    '</details>';
+
+  return (
+    v14WarnHtml +
+    '<div class="agy-cc-card">' +
+      '<div class="agy-cc-card-head"><span class="agy-cc-card-title">一键场景 Presets</span><span class="agy-cc-kpi-meta">切换即刻重算常驻开销并联动桌宠庆祝</span></div>' +
+      presetsHtml +
+    '</div>' +
+    '<div class="agy-cc-card">' +
+      '<div class="agy-cc-card-head"><span class="agy-cc-card-title">MCP 两级控制（Server 开关 &amp; 单工具白名单）</span><span class="agy-cc-kpi-meta">' + (!isV14Ready && !vm.mcpServers.length ? '待连接后台' : ('共 ' + vm.mcpServers.length + ' 个服务')) + '</span></div>' +
+      mcpHtml +
+    '</div>' +
+    '<div class="agy-cc-card">' +
+      '<div class="agy-cc-card-head"><span class="agy-cc-card-title">Rules 规则开关与内联炸弹检测</span><span class="agy-cc-kpi-meta">' + (!isV14Ready && !vm.rules.length ? '待连接后台' : ('共 ' + vm.rules.length + ' 条规则')) + '</span></div>' +
+      rulesHtml +
+    '</div>' +
+    '<div class="agy-cc-card">' +
+      '<div class="agy-cc-card-head"><span class="agy-cc-card-title">Plugins &amp; Skills 分类开关</span><span class="agy-cc-kpi-meta">清晰隔离常驻 Rules、Hooks 与按需 Skills</span></div>' +
+      pluginsHtml +
+      skillsHtml +
+    '</div>' +
+    platformHtml +
+    diagHtml
+  );
+}
+
+function truncateTerminalStack(raw) {
+  const txt = String(raw || '');
+  if (!txt.trim()) return { text: '', origLines: 0, keptLines: 0, savedChars: 0 };
+  const lines = txt.split(/\r?\n/);
+  if (lines.length <= 80) {
+    return { text: txt, origLines: lines.length, keptLines: lines.length, savedChars: 0 };
+  }
+  const head = lines.slice(0, 30);
+  const tail = lines.slice(-50);
+  const omitted = lines.length - 80;
+  const out = head.join('\n') + '\n... [已智能折叠中间 ' + omitted + ' 行冗余堆栈] ...\n' + tail.join('\n');
+  return {
+    text: out,
+    origLines: lines.length,
+    keptLines: 80,
+    savedChars: Math.max(0, txt.length - out.length)
+  };
+}
+
+function renderToolboxHtml(vm) {
+  const tb = vm.toolbox;
+  const vs = vm.viewState || resolvePanelViewState({ sidecarV14Ready: ccState.sidecarV14Ready, auditData: {}, billingLockData: {} });
+  const lockState = vs.billingLock;
+  const lockToneCls = lockState.tone === 'ok' ? 'good' : lockState.tone;
+  const wsPath = ccState.ignorePreview.userEdited
+    ? ccState.ignorePreview.workspacePath
+    : (vm.workspacePath || ccState.ignorePreview.workspacePath || '');
+  const recentWs = Array.isArray(vm.recentWorkspaces) ? vm.recentWorkspaces : [];
+  const hasCurrentInRecent = recentWs.includes(wsPath);
+  const wsSelectHtml = recentWs.length > 0
+    ? '<div class="agy-cc-ws-picker">' +
+        '<span class="agy-cc-ws-picker-label">最近项目快捷选择：</span>' +
+        '<select id="agy-cc-ws-select" class="agy-cc-select" aria-label="最近项目快捷选择">' +
+          (!hasCurrentInRecent ? '<option value="">选择最近打开的项目…</option>' : '') +
+          recentWs.map((p) => {
+            const parts = String(p).split(/[/\\]/).filter(Boolean);
+            const shortName = parts.length ? parts[parts.length - 1] : p;
+            const selected = p === wsPath ? ' selected' : '';
+            return '<option value="' + escHtml(p) + '"' + selected + '>' + escHtml(shortName + ' · ' + p) + '</option>';
+          }).join('') +
+        '</select>' +
+      '</div>'
+    : '';
+  const threshold = Number(tb.longConvThreshold || 100000);
+  const truncStats = ccState.truncatorInput ? truncateTerminalStack(ccState.truncatorInput) : null;
+
+  return (
+    // 1. .antigravityignore
+    '<div class="agy-cc-card">' +
+      '<div class="agy-cc-card-head">' +
+        '<span class="agy-cc-card-title">1. 一键生成 / 合并 .antigravityignore</span>' +
+        '<span class="agy-cc-badge fair">屏蔽构建产物与依赖黑洞</span>' +
+      '</div>' +
+      '<div class="agy-cc-ws-row">' +
+        wsSelectHtml +
+        '<input type="text" class="agy-cc-input full" id="agy-cc-ws-input" value="' + escHtml(wsPath) + '" placeholder="输入项目根目录绝对路径（支持手动微调）…" />' +
+        '<div class="agy-cc-ws-actions">' +
+          '<button type="button" class="agy-cc-btn" data-cc-act="preview-ignore">' + (ccState.ignorePreview.loading ? '预览中…' : '预览差异') + '</button>' +
+          '<button type="button" class="agy-cc-btn primary" data-cc-act="apply-ignore">立即写入项目根目录</button>' +
+        '</div>' +
+      '</div>' +
+      (ccState.ignorePreview.visible
+        ? '<pre class="agy-cc-diff-box">' + escHtml(ccState.ignorePreview.diff || '已是最新规则，无需追加。') + '</pre>'
+        : '') +
+    '</div>' +
+
+    // 2. Gemini Thinking Auto-Eco
+    '<div class="agy-cc-card">' +
+      '<div class="agy-cc-row-main">' +
+        '<div class="agy-cc-row-left">' +
+          '<div class="agy-cc-row-title-line">' +
+            '<span class="agy-cc-card-title">2. Gemini 思考深度滑块・自动省流联动</span>' +
+            '<span class="agy-cc-badge ' + (tb.autoEcoThinking ? 'good' : 'neutral') + '">' + (tb.autoEcoThinking ? '已开启智能降档' : '已关闭') + '</span>' +
+          '</div>' +
+          '<div class="agy-cc-kpi-meta">输入短句（&lt; 50 字且无架构/重构/原理等深度词）自动建议或切至低/中省流档位；输入变长时自动恢复原档位。</div>' +
+        '</div>' +
+        '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(tb.autoEcoThinking) + '" data-cc-act="toggle-auto-eco"></button>' +
+      '</div>' +
+    '</div>' +
+
+    // 3. Long conversation diet reminder
+    '<div class="agy-cc-card">' +
+      '<div class="agy-cc-card-head">' +
+        '<span class="agy-cc-card-title">3. 长对话减肥提醒与交接摘要</span>' +
+        '<div class="agy-cc-seg-group">' +
+          [60000, 100000, 200000].map((v) =>
+            '<button type="button" class="agy-cc-seg-btn' + (threshold === v ? ' active' : '') + '" data-cc-act="set-long-threshold" data-val="' + v + '">' + (v / 1000) + 'k</button>'
+          ).join('') +
+        '</div>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
+        '<span id="agy-cc-toolbox-ctx-summary" class="agy-cc-kpi-meta">' +
+          formatToolboxCtxSummaryHtml(vm) +
+        '</span>' +
+        '<button type="button" class="agy-cc-btn primary" data-cc-act="generate-handoff">' + (ccState.handoffPreview.loading ? '生成中…' : '一键生成交接摘要并复制') + '</button>' +
+      '</div>' +
+      (ccState.handoffPreview.visible
+        ? '<pre class="agy-cc-diff-box">' + escHtml(ccState.handoffPreview.text) + '</pre>' +
+          '<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#059669;">' +
+            '<span>✓ 已写入剪贴板，点击顶部「+ 新建对话」即可无缝粘贴继续。</span>' +
+            '<button type="button" class="agy-cc-btn" data-cc-act="copy-text" data-copy-val="' + escHtml(ccState.handoffPreview.text) + '">再次复制</button>' +
+          '</div>'
+        : '') +
+    '</div>' +
+
+    // 4. Terminal error smart truncator
+    '<div class="agy-cc-card">' +
+      '<div class="agy-cc-card-head">' +
+        '<div class="agy-cc-row-title-line">' +
+          '<span class="agy-cc-card-title">4. 终端报错智能截断器（头 30 行 + 尾 50 行）</span>' +
+        '</div>' +
+        '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(tb.terminalTruncator) + '" data-cc-act="toggle-truncator"></button>' +
+      '</div>' +
+      '<textarea class="agy-cc-textarea" id="agy-cc-truncator-input" placeholder="试一下粘贴超长报错堆栈（超过 80 行自动保留前 30 行与后 50 行）…">' + escHtml(ccState.truncatorInput) + '</textarea>' +
+      '<div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+        '<span class="agy-cc-kpi-meta">' +
+          (truncStats
+            ? ('原 ' + truncStats.origLines + ' 行 → 保留 ' + truncStats.keptLines + ' 行（预计节省 ~' + fmtCompact(Math.round(truncStats.savedChars / 3.5)) + ' Tokens）')
+            : '保留顶部报错根因与底部栈顶现场，折叠中间重复噪音。') +
+        '</span>' +
+        '<button type="button" class="agy-cc-btn primary" data-cc-act="compress-copy-stack">压缩并复制结果</button>' +
+      '</div>' +
+    '</div>' +
+
+    // 5. Paid credits protection lock
+    '<div class="agy-cc-card" style="margin-bottom:0">' +
+      '<div class="agy-cc-row-main">' +
+        '<div class="agy-cc-row-left">' +
+          '<div class="agy-cc-row-title-line">' +
+            '<span class="agy-cc-card-title">5. 付费额度保护锁（useAiCredits / useG1Credits）</span>' +
+            '<span class="agy-cc-badge ' + lockToneCls + '">' + escHtml(lockState.statusLabel) + '</span>' +
+          '</div>' +
+          '<div class="agy-cc-kpi-meta">' + escHtml(lockState.description) + '</div>' +
+        '</div>' +
+        '<button type="button" class="agy-cc-btn ' + (lockState.tone === 'danger' ? 'danger-soft' : '') + '" data-cc-act="lock-credits" ' + (lockState.disabled ? 'disabled' : '') + '>' +
+          escHtml(lockState.buttonLabel) +
+        '</button>' +
+      '</div>' +
+    '</div>'
+  );
+}
+
+function renderOverviewPanelOnly() {
+  const panel = document.querySelector('#agy-cc-drawer [data-cc-panel="overview"]');
+  if (!panel) return;
+  const vm = getControlCenterViewModel();
+  panel.innerHTML = renderOverviewHtml(vm);
+}
+
+function renderControlCenter() {
+  const drawer = document.getElementById('agy-cc-drawer');
+  if (!drawer) return;
+  const vm = getControlCenterViewModel();
+
+  const subEl = drawer.querySelector('.agy-cc-sub');
+  if (subEl) subEl.textContent = (vm.activeTitle || '当前会话') + (vm.workspacePath ? (' · ' + vm.workspacePath) : '');
+
+  const navStatEl = drawer.querySelector('.agy-cc-nav-status');
+  if (navStatEl) navStatEl.textContent = ccState.loading ? '正在刷新体检数据…' : ('常驻开销 ~' + fmtCompact(vm.residentToolsTokens) + ' tok/轮');
+
+  const redCount = vm.viewState && vm.viewState.mode === 'live' ? vm.findings.length : 0;
+  const ovBadge = drawer.querySelector('[data-cc-tab="overview"] .agy-cc-tab-badge');
+  if (ovBadge) {
+    ovBadge.textContent = String(redCount);
+    ovBadge.style.display = redCount > 0 ? 'inline-flex' : 'none';
+  }
+
+  syncDietBannerOnly();
+  syncSavingsTickerVisibility(vm);
+
+  const body = drawer.querySelector('.agy-cc-body');
+  const prevScroll = body ? body.scrollTop : 0;
+
+  const ovPanel = drawer.querySelector('[data-cc-panel="overview"]');
+  const ctPanel = drawer.querySelector('[data-cc-panel="controls"]');
+  const tbPanel = drawer.querySelector('[data-cc-panel="toolbox"]');
+  const diagWasOpen = Boolean(ctPanel && ctPanel.querySelector('.agy-cc-diag-box[open]'));
+  if (ovPanel) ovPanel.innerHTML = renderOverviewHtml(vm);
+  if (ctPanel) {
+    ctPanel.innerHTML = renderControlsHtml(vm);
+    if (diagWasOpen) {
+      const nextDiag = ctPanel.querySelector('.agy-cc-diag-box');
+      if (nextDiag) nextDiag.open = true;
+    }
+  }
+  if (tbPanel) tbPanel.innerHTML = renderToolboxHtml(vm);
+
+  if (body) body.scrollTop = prevScroll;
+  setControlCenterTab(ccState.activeTab);
+}
+
+async function handleFindingFix(finding) {
+  if (!finding) return;
+  const vm = getControlCenterViewModel();
+  const act = finding.fixAction || {};
+  const ftype = String(act.type || finding.fixType || finding.ruleId || '');
+
+  if (act.targetTab === 'controls' || ftype === 'jump_tab2' || ftype === 'downgrade_rule_inline' || finding.ruleId === 'WASTE_RULE_INLINE') {
+    const firstTarget = act.targets && act.targets[0];
+    ccState.highlightKey = String(act.itemKey || (firstTarget && firstTarget.filePath) || finding.itemKey || '');
+    setControlCenterTab('controls');
+    renderControlCenter();
+    if (ccState.highlightKey) {
+      const target = document.querySelector('#agy-cc-drawer [data-cc-item-key="' + CSS.escape(ccState.highlightKey) + '"]');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    showControlCenterToast('已定位到内联炸弹规则，可点击复制 @filename 按需引用');
+    return;
+  }
+
+  let res = null;
+  let savedDelta = 0;
+
+  if (ftype === 'mcp_set_lazy' || finding.ruleId === 'WASTE_EAGER_MCP') {
+    const targetNames = Array.isArray(act.targetServers) ? act.targetServers : [];
+    const matchedServers = vm.mcpServers.filter((s) => targetNames.includes(s.name) || s.eager);
+    if (!matchedServers.length) {
+      setControlCenterTab('controls');
+      showControlCenterToast('已切换到开关控制页，请检查 MCP 状态');
+      return;
+    }
+    for (let i = 0; i < matchedServers.length; i++) {
+      const s = matchedServers[i];
+      const r = await ccFetchJson('/api/control-center/mcp/eager', {
+        method: 'POST',
+        body: { scope: s.scope, pluginName: s.pluginName || null, serverName: s.name, eager: false, workspaceDir: vm.workspacePath }
+      });
+      if (r.ok) {
+        res = r;
+        savedDelta += Number(r.data?.savedTokensDelta || 0);
+      }
+    }
+  } else if (ftype === 'lock_credits_fallback' || finding.ruleId === 'WASTE_BG_AUTOMATION') {
+    res = await ccFetchJson('/api/control-center/toolbox/credits-lock', { method: 'POST', body: { lockPaidCredits: true } });
+  } else if (ftype === 'generate_antigravityignore' || finding.ruleId === 'WASTE_DIRTY_CTX') {
+    res = await ccFetchJson('/api/control-center/toolbox/ignore', {
+      method: 'POST',
+      body: { workspaceDir: ccState.ignorePreview.workspacePath || vm.workspacePath || '', previewOnly: false }
+    });
+  } else if (ftype === 'set_thinking_level' || finding.ruleId === 'WASTE_OVERTHINK') {
+    res = await ccFetchJson('/api/control-center/toolbox/settings', { method: 'POST', body: { autoEcoThinking: true } });
+    if (res.ok) {
+      ccState.autoEco.enabled = true;
+      writeLocalToolboxPrefs(ccState.autoEco);
+      evaluateComposerEcoState(document.querySelector('.surface-composer'));
+    }
+  } else if (/handoff|long/i.test(ftype)) {
+    setControlCenterTab('toolbox');
+    showControlCenterToast('已定位到长对话交接工具');
+    return;
+  } else if (act.endpoint) {
+    res = await ccFetchJson(act.endpoint, { method: act.method || 'POST', body: act.payload || {} });
+  }
+
+  if (res && res.ok) {
+    const saved = savedDelta || Number((res.data && (res.data.savedTokensDelta || res.data.savedTokens)) || finding.wastedTokens || 0);
+    if (saved > 0) animateRollingSavings(saved);
+    showControlCenterToast('修复成功！' + (saved > 0 ? ('预计省下 ~' + fmtCompact(saved) + ' Tokens') : ''));
+    if (saved > 0 && window.__AGY_HAKIMI__) {
+      window.__AGY_HAKIMI__.celebrateSavings(saved, finding.title || '一键修复');
+    }
+    await refreshControlCenterState({ silent: true });
+  } else {
+    showControlCenterToast('操作未完成：' + ((res && res.error) || '请确认服务状态与工作区路径'));
+  }
+}
+
+function findMcpServerByKey(sKey) {
+  const vm = getControlCenterViewModel();
+  return vm.mcpServers.find((x, idx) => String(x.id || (x.scope + ':' + (x.name || idx))) === sKey || x.name === sKey) || null;
+}
+
+async function handleControlCenterAction(actEl, event) {
+  const act = actEl.dataset.ccAct;
+  if (!act) return;
+  const vm = getControlCenterViewModel();
+
+  if (act === 'refresh') {
+    await refreshControlCenterState({ refreshQuota: true });
+    showControlCenterToast('已完成最新体检扫描');
+    return;
+  }
+  if (act === 'close') {
+    closeControlCenter(true);
+    return;
+  }
+  if (act === 'jump-handoff') {
+    setControlCenterTab('toolbox');
+    return;
+  }
+  if (act === 'copy-text') {
+    const val = actEl.dataset.copyVal || '';
+    const ok = await ccCopyText(val);
+    showControlCenterToast(ok ? '已复制：' + val.slice(0, 28) : '复制失败');
+    return;
+  }
+  if (act === 'fix-finding') {
+    const idx = Number(actEl.dataset.findingIdx);
+    await handleFindingFix(vm.findings[idx]);
+    return;
+  }
+  if (act === 'apply-preset') {
+    if (event.target instanceof Element && event.target.closest('[data-cc-act="del-preset"]')) return;
+    const pid = actEl.dataset.presetId;
+    const res = await ccFetchJson('/api/control-center/preset/apply', {
+      method: 'POST',
+      body: { presetId: pid, workspaceDir: vm.workspacePath }
+    });
+    if (res.ok) {
+      const saved = Math.max(0, Number(res.data?.savedResidentTokensDelta ?? res.data?.savedTokensDelta ?? 0));
+      if (ccState.serverState) ccState.serverState.activePresetId = pid;
+      await refreshControlCenterState({ silent: true });
+      animateRollingSavings(saved);
+      const pName = (res.data && res.data.presetName) || actEl.textContent.replace(/×$/, '').trim();
+      showControlCenterToast('已切换预设「' + pName + '」');
+      if (window.__AGY_HAKIMI__) window.__AGY_HAKIMI__.celebrateSavings(saved, pName);
+    } else {
+      showControlCenterToast('预设切换失败：' + (res.error || '服务未就绪'));
+    }
+    return;
+  }
+  if (act === 'del-preset') {
+    event.stopPropagation();
+    const pid = actEl.dataset.presetId;
+    const res = await ccFetchJson('/api/control-center/preset/delete', { method: 'POST', body: { presetId: pid } });
+    if (res.ok) {
+      showControlCenterToast('已删除自定义预设');
+      await refreshControlCenterState({ silent: true });
+    }
+    return;
+  }
+  if (act === 'start-save-preset') {
+    ccState.savingPreset = true;
+    renderControlCenter();
+    document.getElementById('agy-cc-new-preset-name')?.focus();
+    return;
+  }
+  if (act === 'cancel-save-preset') {
+    ccState.savingPreset = false;
+    renderControlCenter();
+    return;
+  }
+  if (act === 'confirm-save-preset') {
+    const inp = document.getElementById('agy-cc-new-preset-name');
+    const name = (inp ? inp.value : '').trim();
+    if (!name) {
+      showControlCenterToast('请输入预设名称');
+      return;
+    }
+    const res = await ccFetchJson('/api/control-center/preset/save', {
+      method: 'POST',
+      body: { name, workspaceDir: vm.workspacePath }
+    });
+    ccState.savingPreset = false;
+    if (res.ok) {
+      showControlCenterToast('已保存预设「' + name + '」');
+      await refreshControlCenterState({ silent: true });
+    } else {
+      showControlCenterToast('保存失败：' + (res.error || '服务未就绪'));
+      renderControlCenter();
+    }
+    return;
+  }
+  if (act === 'expand-mcp-tools') {
+    const sKey = actEl.dataset.serverKey;
+    if (ccState.expandedServers.has(sKey)) ccState.expandedServers.delete(sKey);
+    else ccState.expandedServers.add(sKey);
+    renderControlCenter();
+    return;
+  }
+  if (act === 'set-mcp-lazy') {
+    const sKey = actEl.dataset.serverKey;
+    const srv = findMcpServerByKey(sKey);
+    if (!srv) return;
+    const res = await ccFetchJson('/api/control-center/mcp/eager', {
+      method: 'POST',
+      body: { scope: srv.scope, pluginName: srv.pluginName || null, serverName: srv.name, eager: false, workspaceDir: vm.workspacePath }
+    });
+    if (res.ok) {
+      const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
+      if (saved > 0) animateRollingSavings(saved);
+      showControlCenterToast('已切换为 Lazy 按需加载');
+      if (saved > 0 && window.__AGY_HAKIMI__) window.__AGY_HAKIMI__.celebrateSavings(saved, 'Lazy 懒加载');
+      await refreshControlCenterState({ silent: true });
+    } else {
+      showControlCenterToast('切换失败：' + (res.error || '服务未就绪'));
+    }
+    return;
+  }
+  if (act === 'toggle-mcp') {
+    const sKey = actEl.dataset.serverKey;
+    const srv = findMcpServerByKey(sKey);
+    if (!srv) return;
+    const nextEnabled = actEl.getAttribute('aria-checked') !== 'true';
+    const res = await ccFetchJson('/api/control-center/mcp/toggle', {
+      method: 'POST',
+      body: { scope: srv.scope, pluginName: srv.pluginName || null, serverName: srv.name, disabled: !nextEnabled, workspaceDir: vm.workspacePath }
+    });
+    if (res.ok) {
+      const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
+      if (saved > 0) animateRollingSavings(saved);
+      await refreshControlCenterState({ silent: true });
+      showControlCenterToast(nextEnabled ? '已启用 MCP 服务' : '已停用 MCP 服务');
+    } else {
+      showControlCenterToast('操作失败：' + (res.error || '服务未就绪'));
+    }
+    return;
+  }
+  if (act === 'toggle-mcp-tool') {
+    const sKey = actEl.dataset.serverKey;
+    const srv = findMcpServerByKey(sKey);
+    if (!srv) return;
+    const drawer = actEl.closest('.agy-cc-tools-drawer');
+    const checkedTools = drawer
+      ? Array.from(drawer.querySelectorAll('input[data-cc-act="toggle-mcp-tool"]:checked')).map((el) => el.dataset.toolName)
+      : [];
+    const res = await ccFetchJson('/api/control-center/mcp/tools', {
+      method: 'POST',
+      body: { scope: srv.scope, pluginName: srv.pluginName || null, serverName: srv.name, enabledTools: checkedTools, workspaceDir: vm.workspacePath }
+    });
+    if (res.ok) {
+      const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
+      if (saved > 0) animateRollingSavings(saved);
+      await refreshControlCenterState({ silent: true });
+      showControlCenterToast('已更新工具白名单（' + checkedTools.length + ' 项启用）');
+    } else {
+      showControlCenterToast('更新白名单失败：' + (res.error || '服务未就绪'));
+    }
+    return;
+  }
+  if (act === 'toggle-rule') {
+    const rKey = actEl.dataset.ruleKey;
+    const nextEnabled = actEl.getAttribute('aria-checked') !== 'true';
+    const res = await ccFetchJson('/api/control-center/rule/toggle', {
+      method: 'POST',
+      body: { ruleId: rKey, enabled: nextEnabled, workspaceDir: vm.workspacePath }
+    });
+    if (res.ok) {
+      const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
+      if (saved > 0) animateRollingSavings(saved);
+      await refreshControlCenterState({ silent: true });
+      showControlCenterToast(nextEnabled ? '已启用规则' : '已停用规则');
+    } else {
+      showControlCenterToast('操作失败：' + (res.error || '服务未就绪'));
+    }
+    return;
+  }
+  if (act === 'toggle-plugin') {
+    const pKey = actEl.dataset.pluginKey;
+    const nextEnabled = actEl.getAttribute('aria-checked') !== 'true';
+    const res = await ccFetchJson('/api/control-center/plugin/toggle', {
+      method: 'POST',
+      body: { kind: 'plugin', id: pKey, enabled: nextEnabled, workspaceDir: vm.workspacePath }
+    });
+    if (res.ok) {
+      const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
+      if (saved > 0) animateRollingSavings(saved);
+      await refreshControlCenterState({ silent: true });
+      showControlCenterToast(nextEnabled ? '已启用插件' : '已停用插件');
+    } else {
+      showControlCenterToast('操作失败：' + (res.error || '服务未就绪'));
+    }
+    return;
+  }
+  if (act === 'toggle-skill') {
+    const skKey = actEl.dataset.skillKey;
+    const nextEnabled = actEl.getAttribute('aria-checked') !== 'true';
+    const res = await ccFetchJson('/api/control-center/plugin/toggle', {
+      method: 'POST',
+      body: { kind: 'skill', id: skKey, enabled: nextEnabled, workspaceDir: vm.workspacePath }
+    });
+    if (res.ok) {
+      const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
+      if (saved > 0) animateRollingSavings(saved);
+      await refreshControlCenterState({ silent: true });
+      showControlCenterToast(nextEnabled ? '已启用 Skill' : '已停用 Skill');
+    } else {
+      showControlCenterToast('操作失败：' + (res.error || '服务未就绪'));
+    }
+    return;
+  }
+  if (act === 'preview-ignore') {
+    const wsInput = document.getElementById('agy-cc-ws-input');
+    const workspaceDir = (wsInput ? wsInput.value : '').trim() || vm.workspacePath;
+    ccState.ignorePreview.workspacePath = workspaceDir;
+    ccState.ignorePreview.loading = true;
+    renderControlCenter();
+    const res = await ccFetchJson('/api/control-center/toolbox/ignore', {
+      method: 'POST',
+      body: { workspaceDir, previewOnly: true }
+    });
+    ccState.ignorePreview.loading = false;
+    ccState.ignorePreview.visible = true;
+    if (res.ok && res.data) {
+      ccState.ignorePreview.diff = res.data.appendedSnippet || res.data.content || '已是最新规则，无需追加。';
+      ccState.ignorePreview.addedCount = Number(res.data.addedCount || 0);
+    } else {
+      ccState.ignorePreview.diff = (res.data && res.data.message) || '请先输入有效的项目根目录路径以预览差异。';
+    }
+    renderControlCenter();
+    return;
+  }
+  if (act === 'apply-ignore') {
+    const wsInput = document.getElementById('agy-cc-ws-input');
+    const workspaceDir = (wsInput ? wsInput.value : '').trim() || vm.workspacePath;
+    ccState.ignorePreview.workspacePath = workspaceDir;
+    const res = await ccFetchJson('/api/control-center/toolbox/ignore', {
+      method: 'POST',
+      body: { workspaceDir, previewOnly: false }
+    });
+    if (res.ok && res.data) {
+      const cnt = Number(res.data.addedCount ?? 0);
+      showControlCenterToast(cnt > 0 ? ('已写入 .antigravityignore，成功屏蔽 ' + cnt + ' 类黑洞条目') : '项目 .antigravityignore 已包含全部推荐规则');
+      await refreshControlCenterState({ silent: true });
+    } else {
+      showControlCenterToast('写入失败：' + ((res.data && res.data.message) || res.error || '请确认项目路径有效'));
+    }
+    return;
+  }
+  if (act === 'toggle-auto-eco') {
+    const next = actEl.getAttribute('aria-checked') !== 'true';
+    await setAutoEcoEnabled(next);
+    return;
+  }
+  if (act === 'set-long-threshold') {
+    const val = Number(actEl.dataset.val) || 100000;
+    ccState.autoEco.longConvThreshold = val;
+    if (ccState.serverState) {
+      if (ccState.serverState.settings) ccState.serverState.settings.longConvThreshold = val;
+      if (ccState.serverState.toolbox) ccState.serverState.toolbox.longConvThreshold = val;
+      if ('longConvWarning' in ccState.serverState) delete ccState.serverState.longConvWarning;
+    }
+    writeLocalToolboxPrefs(ccState.autoEco);
+    await ccFetchJson('/api/control-center/toolbox/settings', { method: 'POST', body: { longConvThreshold: val } });
+    updateControlCenterStatusButton(window.__agyLastTelemetry);
+    renderControlCenter();
+    showControlCenterToast('长对话提醒阈值已设为 ' + (val / 1000) + 'k');
+    return;
+  }
+  if (act === 'generate-handoff') {
+    ccState.handoffPreview.loading = true;
+    renderControlCenter();
+    const res = await ccFetchJson('/api/control-center/toolbox/handoff', {
+      method: 'POST',
+      body: { convId: 'auto' }
+    });
+    ccState.handoffPreview.loading = false;
+    ccState.handoffPreview.visible = true;
+    if (res.ok && res.data && (res.data.prompt || res.data.summary || res.data.text)) {
+      ccState.handoffPreview.text = res.data.prompt || res.data.summary || res.data.text;
+    } else {
+      ccState.handoffPreview.text =
+        '# 会话交接摘要（自动生成）\n' +
+        '- 原会话标题：' + (vm.activeTitle || '当前任务') + '\n' +
+        '- 上下文规模：' + fmtCompact(vm.ctxTokens) + ' Tokens（命中阈值 ' + fmtCompact(vm.longConvThreshold) + '）\n' +
+        '- 建议动作：请在新对话中承接当前代码修改与验证结论，避免继续累积历史上下文。';
+    }
+    ccState.handoffPreview.copied = await ccCopyText(ccState.handoffPreview.text);
+    renderControlCenter();
+    showControlCenterToast(ccState.handoffPreview.copied ? '交接摘要已生成并复制到剪贴板' : '交接摘要已生成');
+    return;
+  }
+  if (act === 'toggle-truncator') {
+    const next = actEl.getAttribute('aria-checked') !== 'true';
+    ccState.autoEco.terminalTruncator = next;
+    writeLocalToolboxPrefs(ccState.autoEco);
+    await ccFetchJson('/api/control-center/toolbox/settings', { method: 'POST', body: { terminalTruncateEnabled: next, terminalTruncator: next } });
+    renderControlCenter();
+    showControlCenterToast(next ? '已开启终端报错智能截断器' : '已关闭终端报错智能截断器');
+    return;
+  }
+  if (act === 'compress-copy-stack') {
+    const ta = document.getElementById('agy-cc-truncator-input');
+    const raw = ta ? ta.value : ccState.truncatorInput;
+    ccState.truncatorInput = raw;
+    const out = truncateTerminalStack(raw);
+    if (!out.text) {
+      showControlCenterToast('请先粘贴需要压缩的报错堆栈');
+      return;
+    }
+    if (ta) ta.value = out.text;
+    ccState.truncatorInput = out.text;
+    const ok = await ccCopyText(out.text);
+    showControlCenterToast(ok ? ('已压缩并复制（保留 ' + out.keptLines + '/' + out.origLines + ' 行）') : '压缩完成');
+    renderControlCenter();
+    return;
+  }
+  if (act === 'lock-credits') {
+    const res = await ccFetchJson('/api/control-center/toolbox/credits-lock', { method: 'POST', body: { lockPaidCredits: true } });
+    if (res.ok) {
+      showControlCenterToast('已安全锁定付费额度兜底');
+      await refreshControlCenterState({ silent: true });
+    } else {
+      showControlCenterToast('锁定失败：' + (res.error || '服务未就绪'));
+    }
+  }
+}
+
+function ensureControlCenterDrawer() {
+  let drawer = document.getElementById('agy-cc-drawer');
+  if (drawer) return drawer;
+
+  drawer = document.createElement('aside');
+  drawer.id = 'agy-cc-drawer';
+  drawer.className = 'agy-cc-drawer notranslate';
+  drawer.inert = true;
+  drawer.setAttribute('aria-label', 'Token 体检与控制中心');
+  drawer.innerHTML =
+    '<header class="agy-cc-head">' +
+      '<div class="agy-cc-head-top">' +
+        '<div class="agy-cc-title-wrap">' +
+          '<span class="agy-cc-logo" aria-hidden="true">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+              '<path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/>' +
+              '<path d="M2 12h4"/><path d="M18 12h4"/><circle cx="12" cy="12" r="4"/>' +
+            '</svg>' +
+          '</span>' +
+          '<div class="agy-cc-title-text">' +
+            '<div class="agy-cc-title-row">' +
+              '<span class="agy-cc-title">Token 体检与控制中心</span>' +
+              '<span class="agy-cc-ver-badge">v1.4</span>' +
+            '</div>' +
+            '<span class="agy-cc-sub">只读账本审计 · 开关精准治理</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="agy-cc-head-actions">' +
+          '<button type="button" class="agy-cc-icon-btn refresh-only" data-cc-act="refresh" aria-label="刷新体检数据" title="重新扫描本地配置与实时配额">↻</button>' +
+          '<button type="button" class="agy-cc-icon-btn close" data-cc-act="close" title="关闭面板 (Esc)">关闭</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="agy-cc-savings-ticker is-collapsed">' +
+        '<span>本次切换预计每轮节省 ~</span>' +
+        '<strong class="agy-cc-save-num" id="agy-cc-save-num">0</strong>' +
+        '<span>Tokens</span>' +
+      '</div>' +
+    '</header>' +
+    '<div class="agy-cc-diet-banner">' +
+      '<span class="agy-cc-diet-text">当前对话较长，点此一键生成交接摘要</span>' +
+      '<button type="button" class="agy-cc-btn" data-cc-act="jump-handoff">前往生成摘要 →</button>' +
+    '</div>' +
+    '<nav class="agy-cc-nav-bar">' +
+      '<div class="agy-cc-tabs" style="--agy-cc-tab-idx:0">' +
+        '<span class="agy-cc-tab-indicator" aria-hidden="true"></span>' +
+        '<button type="button" class="agy-cc-tab-btn active" data-cc-tab="overview"><span>体检总览</span><span class="agy-cc-tab-badge" style="display:none">0</span></button>' +
+        '<button type="button" class="agy-cc-tab-btn" data-cc-tab="controls"><span>开关控制</span></button>' +
+        '<button type="button" class="agy-cc-tab-btn" data-cc-tab="toolbox"><span>省流工具箱</span></button>' +
+      '</div>' +
+      '<span class="agy-cc-nav-status">准备就绪</span>' +
+    '</nav>' +
+    '<div class="agy-cc-body">' +
+      '<div class="agy-cc-tab-panel active" data-cc-panel="overview"></div>' +
+      '<div class="agy-cc-tab-panel" data-cc-panel="controls"></div>' +
+      '<div class="agy-cc-tab-panel" data-cc-panel="toolbox"></div>' +
+    '</div>';
+
+  drawer.addEventListener('click', (e) => {
+    const tabBtn = e.target instanceof Element ? e.target.closest('.agy-cc-tab-btn') : null;
+    if (tabBtn && tabBtn.dataset.ccTab) {
+      e.stopPropagation();
+      setControlCenterTab(tabBtn.dataset.ccTab);
+      return;
+    }
+    const actEl = e.target instanceof Element ? e.target.closest('[data-cc-act]') : null;
+    if (actEl && actEl.tagName !== 'INPUT') {
+      e.stopPropagation();
+      void handleControlCenterAction(actEl, e);
+    }
+  });
+  drawer.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'agy-cc-ws-select') {
+      e.stopPropagation();
+      const chosen = e.target.value || '';
+      if (chosen) {
+        ccState.ignorePreview.workspacePath = chosen;
+        ccState.ignorePreview.userEdited = true;
+        ccState.ignorePreview.visible = false;
+        const wsInput = document.getElementById('agy-cc-ws-input');
+        if (wsInput) wsInput.value = chosen;
+      }
+      return;
+    }
+    const actEl = e.target instanceof Element ? e.target.closest('input[data-cc-act]') : null;
+    if (actEl) {
+      e.stopPropagation();
+      void handleControlCenterAction(actEl, e);
+    }
+  });
+  drawer.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'agy-cc-truncator-input') {
+      ccState.truncatorInput = e.target.value;
+    } else if (e.target && e.target.id === 'agy-cc-ws-input') {
+      ccState.ignorePreview.workspacePath = e.target.value;
+      ccState.ignorePreview.userEdited = true;
+    }
+  });
+
+  document.body.appendChild(drawer);
+  return drawer;
+}
+
+function ensureControlCenterModal() {
+  return ensureControlCenterDrawer();
+}
+
+function openControlCenter(tab) {
+  closePulseViews(false);
+  const drawer = ensureControlCenterDrawer();
+  if (tab && CC_TABS.includes(tab)) ccState.activeTab = tab;
+  ccState.isOpen = true;
+  drawer.inert = false;
+  drawer.classList.add('open');
+  const statusBtn = document.getElementById('agy-cc-status-btn');
+  if (statusBtn) {
+    statusBtn.classList.add('open');
+    statusBtn.setAttribute('aria-expanded', 'true');
+  }
+  renderControlCenter();
+  void refreshControlCenterState({ silent: Boolean(ccState.serverState) });
+  return true;
+}
+
+function closeControlCenter(restoreFocus) {
+  const drawer = document.getElementById('agy-cc-drawer');
+  if (!drawer || !drawer.classList.contains('open')) return false;
+  ccState.isOpen = false;
+  drawer.classList.remove('open');
+  drawer.inert = true;
+  const statusBtn = document.getElementById('agy-cc-status-btn');
+  if (statusBtn) {
+    statusBtn.classList.remove('open');
+    statusBtn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) statusBtn.focus({ preventScroll: true });
+  }
+  return true;
+}
+
+function toggleControlCenter(tab) {
+  const drawer = document.getElementById('agy-cc-drawer');
+  if (drawer && drawer.classList.contains('open')) {
+    closeControlCenter(true);
+    return false;
+  }
+  return openControlCenter(tab || 'overview');
+}
+
+// --- Auto-Eco Thinking Depth Slider Logic ---
+
+function markAutoEcoManualOverride() {
+  ccState.autoEco.manualOverride = true;
+}
+
+async function setAutoEcoEnabled(nextEnabled) {
+  ccState.autoEco.enabled = Boolean(nextEnabled);
+  if (!ccState.autoEco.enabled) {
+    ccState.autoEco.suggestion = 'normal';
+    ccState.autoEco.manualOverride = false;
+  }
+  writeLocalToolboxPrefs(ccState.autoEco);
+  updateControlCenterStatusButton(window.__agyLastTelemetry);
+  const composer = document.querySelector('.surface-composer');
+  if (composer) evaluateComposerEcoState(composer);
+  const openPop = document.querySelector('.agy-model-popover');
+  if (openPop) syncAutoEcoToModelPopover(openPop);
+  await ccFetchJson('/api/control-center/toolbox/settings', {
+    method: 'POST',
+    body: { autoEcoThinking: ccState.autoEco.enabled }
+  });
+  if (ccState.isOpen) renderControlCenter();
+  showControlCenterToast(ccState.autoEco.enabled ? '思考滑块自动省流联动已开启' : '思考滑块自动省流联动已关闭');
+}
+
+function applyNativeRangeValue(inp, nextVal) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+  if (!setter) return;
+  setter.call(inp, String(nextVal));
+  inp.dispatchEvent(new Event('input', { bubbles: true }));
+  inp.dispatchEvent(new Event('change', { bubbles: true }));
+  syncNativeRangeProgress(inp);
+}
+
+function syncAutoEcoToModelPopover(pop) {
+  if (!pop) return;
+  let bar = pop.querySelector('#agy-eco-slider-bar');
+  if (!ccState.autoEco.enabled) {
+    if (bar) bar.remove();
+    return;
+  }
+
+  const hasSlider = Boolean(pop.querySelector('input[type="range"], [role="slider"]'));
+  if (hasSlider && !bar) {
+    bar = document.createElement('div');
+    bar.id = 'agy-eco-slider-bar';
+    bar.className = 'notranslate';
+    bar.dataset.agyOwn = '1';
+    bar.innerHTML = '<span class="agy-eco-bar-txt"></span><button type="button">关闭</button>';
+    bar.querySelector('button').addEventListener('click', (e) => {
+      e.stopPropagation();
+      void setAutoEcoEnabled(false);
+    });
+    pop.appendChild(bar);
+  }
+  if (bar) {
+    const txt = bar.querySelector('.agy-eco-bar-txt');
+    const msg = ccState.autoEco.suggestion === 'eco'
+      ? '🌱 自动省流：当前短消息建议低/中档'
+      : '🌱 思考自动省流已开启（长句/深度词自动恢复）';
+    if (txt && txt.textContent !== msg) txt.textContent = msg;
+  }
+
+  if (ccState.autoEco.manualOverride) return;
+
+  const rangeInp = pop.querySelector('input[type="range"]');
+  if (rangeInp) {
+    const min = Number(rangeInp.min === '' ? 0 : rangeInp.min);
+    const max = Number(rangeInp.max === '' ? 100 : rangeInp.max);
+    const cur = Number(rangeInp.value === '' ? min : rangeInp.value);
+    const ecoTarget = max <= 5
+      ? Math.min(max, min + 1)
+      : Math.round(min + (max - min) * 0.25);
+
+    if (ccState.autoEco.suggestion === 'eco' && cur > ecoTarget) {
+      if (ccState.autoEco.savedRangeVal === null) ccState.autoEco.savedRangeVal = cur;
+      ccState.autoEco.autoLowered = true;
+      applyNativeRangeValue(rangeInp, ecoTarget);
+    } else if (ccState.autoEco.suggestion !== 'eco' && ccState.autoEco.autoLowered && ccState.autoEco.savedRangeVal !== null) {
+      const restore = ccState.autoEco.savedRangeVal;
+      ccState.autoEco.autoLowered = false;
+      ccState.autoEco.savedRangeVal = null;
+      applyNativeRangeValue(rangeInp, restore);
+    }
+    return;
+  }
+
+  const ariaThumb = pop.querySelector('[role="slider"][aria-valuenow]');
+  if (ariaThumb) {
+    const min = Number(ariaThumb.getAttribute('aria-valuemin') ?? 0);
+    const max = Number(ariaThumb.getAttribute('aria-valuemax') ?? 3);
+    const cur = Number(ariaThumb.getAttribute('aria-valuenow'));
+    if (!Number.isFinite(cur) || max <= min) return;
+    const ecoTarget = max <= 5 ? Math.min(max, min + 1) : Math.round(min + (max - min) * 0.25);
+    const step = Math.max(1, Number(ariaThumb.getAttribute('aria-step') || 1));
+
+    if (ccState.autoEco.suggestion === 'eco' && cur > ecoTarget) {
+      if (ccState.autoEco.savedRangeVal === null) ccState.autoEco.savedRangeVal = cur;
+      ccState.autoEco.autoLowered = true;
+      const steps = Math.min(12, Math.max(1, Math.round((cur - ecoTarget) / step)));
+      for (let i = 0; i < steps; i++) {
+        ariaThumb.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      }
+    } else if (ccState.autoEco.suggestion !== 'eco' && ccState.autoEco.autoLowered && ccState.autoEco.savedRangeVal !== null) {
+      const restore = ccState.autoEco.savedRangeVal;
+      ccState.autoEco.autoLowered = false;
+      ccState.autoEco.savedRangeVal = null;
+      const delta = restore - cur;
+      const key = delta >= 0 ? 'ArrowRight' : 'ArrowLeft';
+      const steps = Math.min(12, Math.abs(Math.round(delta / step)));
+      for (let i = 0; i < steps; i++) {
+        ariaThumb.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      }
+    }
+  }
+}
+
+function readComposerInputText(composer) {
+  if (!composer) return '';
+  const ta = composer.querySelector('textarea');
+  if (ta && typeof ta.value === 'string') return ta.value;
+  const ce = composer.querySelector('[contenteditable="true"]');
+  if (ce) return ce.textContent || '';
+  return '';
+}
+
+function evaluateComposerEcoState(composer) {
+  if (!composer) return;
+  const raw = readComposerInputText(composer);
+  const trimmed = raw.trim();
+  const len = trimmed.length;
+  if (len === 0) {
+    ccState.autoEco.manualOverride = false;
+    ccState.autoEco.autoLowered = false;
+    ccState.autoEco.savedRangeVal = null;
+    ccState.autoEco.suggestion = 'normal';
+  } else if (ccState.autoEco.enabled) {
+    if (len < 50 && !DEEP_THINK_KW_RX.test(trimmed)) {
+      ccState.autoEco.suggestion = 'eco';
+    } else if (len >= 80 || DEEP_THINK_KW_RX.test(trimmed)) {
+      ccState.autoEco.suggestion = 'deep';
+    }
+  } else {
+    ccState.autoEco.suggestion = 'normal';
+  }
+
+  const modelBtn = findComposerModelButton(composer);
+  if (modelBtn) {
+    if (ccState.autoEco.enabled && ccState.autoEco.suggestion === 'eco') {
+      modelBtn.setAttribute('data-agy-eco-active', '1');
+      if (!modelBtn.dataset.agyOrigTitle) modelBtn.dataset.agyOrigTitle = modelBtn.title || '';
+      modelBtn.title = '省流档位建议：低/中（短消息自动省流已开启）';
+    } else {
+      modelBtn.removeAttribute('data-agy-eco-active');
+      if (modelBtn.dataset.agyOrigTitle !== undefined) {
+        modelBtn.title = modelBtn.dataset.agyOrigTitle;
+      }
+    }
+  }
+  updateControlCenterStatusButton(window.__agyLastTelemetry);
+  const openPop = document.querySelector('.agy-model-popover');
+  if (openPop) syncAutoEcoToModelPopover(openPop);
+}
+
+function bindAutoEcoComposer(composer) {
+  if (!composer || composer.dataset.agyEcoBound === '1') return;
+  composer.dataset.agyEcoBound = '1';
+  const scheduleEval = () => {
+    window.clearTimeout(ccState.autoEco.debounceTimer);
+    ccState.autoEco.debounceTimer = window.setTimeout(() => {
+      evaluateComposerEcoState(composer);
+    }, 280);
+  };
+  composer.addEventListener('input', scheduleEval, { passive: true });
+  composer.addEventListener('keyup', scheduleEval, { passive: true });
+}
+
 
 function findThemeButtonHost() {
   // Windows renders a custom frameless menu bar; macOS uses the native OS menu bar
@@ -11606,10 +15440,41 @@ function mountCodexRingAndTopTheme() {
       if (ctxBtn !== mountRef && (ctxBtn.parentElement !== mountHost || ctxBtn.nextElementSibling !== mountRef)) {
         mountHost.insertBefore(ctxBtn, mountRef || null);
       }
+
+      let ccBtn = document.getElementById('agy-cc-status-btn');
+      if (!ccBtn) {
+        ccBtn = document.createElement('button');
+        ccBtn.id = 'agy-cc-status-btn';
+        ccBtn.type = 'button';
+        ccBtn.className = 'notranslate';
+        ccBtn.setAttribute('aria-label', '打开或关闭 Token 体检与控制中心');
+        ccBtn.setAttribute('aria-controls', 'agy-cc-drawer');
+        ccBtn.setAttribute('aria-expanded', String(document.getElementById('agy-cc-drawer')?.classList.contains('open') === true));
+        ccBtn.innerHTML =
+          '<span class="agy-cc-dot" data-grade="good"></span>' +
+          '<span class="agy-cc-cache">缓存 --%</span>' +
+          '<span class="agy-cc-sep">·</span>' +
+          '<span class="agy-cc-quota">配额 --%</span>' +
+          '<span class="agy-cc-eco-pill is-hidden">省流</span>' +
+          '<span class="agy-cc-diet-pill is-hidden">减肥</span>';
+        ccBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleControlCenter('overview');
+        });
+      }
+      if (ccBtn.parentElement !== mountHost || ctxBtn.nextElementSibling !== ccBtn) {
+        mountHost.insertBefore(ccBtn, ctxBtn.nextSibling);
+      }
+      bindAutoEcoComposer(composer);
+      if (typeof updateControlCenterStatusButton === 'function') {
+        updateControlCenterStatusButton(window.__agyLastTelemetry);
+      }
       if (window.__agyLastTelemetry) updateTelemetryUI(window.__agyLastTelemetry);
     }
   }
   decorateModelPopovers();
+  void loadToolboxSettingsOnce(false);
 
   // 2. Mount Topbar Theme Switcher Pill (Windows title-menu-bar & macOS pane-titlebar-toolbar)
   const themeHost = findThemeButtonHost();
@@ -11669,7 +15534,7 @@ function ensureObserver() {
     syncHakimiStateThrottled(false);
     const composer = document.querySelector('.surface-composer');
     const composerChanged = composer && composer !== lastObservedComposer;
-    const needsRing = composer && !document.getElementById('agy-codex-ctx-btn');
+    const needsRing = composer && (!document.getElementById('agy-codex-ctx-btn') || !document.getElementById('agy-cc-status-btn'));
     const themeBtn = document.getElementById('agy-inline-theme-btn');
     const needsTheme = Boolean(findThemeButtonHost()) && (!themeBtn || !themeBtn.isConnected);
     if (needsRing || needsTheme) {
@@ -11798,6 +15663,9 @@ window.__AGY_THEME__ = {
   }),
   openPulse: () => togglePulseSidePanel(),
   closeInlineAsk: () => closeInlineAskPopover(),
+  openControlCenter: (tab = 'overview') => openControlCenter(tab),
+  closeControlCenter: () => closeControlCenter(true),
+  toggleControlCenter: (tab = 'overview') => toggleControlCenter(tab),
 };
 
 window.__AGY_I18N__ = {

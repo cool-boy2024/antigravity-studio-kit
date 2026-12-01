@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { homedir, userInfo } from "node:os";
+import { dirname, isAbsolute, join, parse, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 let DatabaseSync = null;
 try {
@@ -12,9 +13,9 @@ try {
   DatabaseSync = null;
 }
 
-const HOME = homedir();
+export const HOME = homedir();
 const GEMINI_DIR = join(HOME, ".gemini");
-const CONFIG_DIR = join(GEMINI_DIR, "config");
+export const CONFIG_DIR = join(GEMINI_DIR, "config");
 
 function resolveAgyDir() {
   const explicit = String(process.env.ANTIGRAVITY_APP_DATA_DIR || "").trim();
@@ -59,10 +60,10 @@ function resolveAgyDir() {
   return join(GEMINI_DIR, "antigravity");
 }
 
-const AGY_DIR = resolveAgyDir();
-const BRAIN_DIR = join(AGY_DIR, "brain");
+export const AGY_DIR = resolveAgyDir();
+export const BRAIN_DIR = join(AGY_DIR, "brain");
 const DB_PATH = join(AGY_DIR, "conversation_summaries.db");
-const DATA_DIR = process.env.ANTIGRAVITY_SIDECAR_DATA_DIR || join(AGY_DIR, "sidecar_data", "gemini-pulse");
+export const DATA_DIR = process.env.ANTIGRAVITY_SIDECAR_DATA_DIR || join(AGY_DIR, "sidecar_data", "gemini-pulse");
 const SETTINGS_PATH = join(DATA_DIR, "settings.json");
 
 const DEFAULT_SETTINGS = {
@@ -1850,4 +1851,375 @@ export async function getInlineSideAskStatus(askId) {
     modelLabel,
     elapsedMs
   };
+}
+
+// ---------------- Control Center Shared Path, Quota & Workspace Helpers ----------------
+
+export function getRuntimePaths() {
+  return {
+    HOME,
+    GEMINI_DIR,
+    CONFIG_DIR,
+    AGY_DIR,
+    BRAIN_DIR,
+    DATA_DIR,
+    DB_PATH
+  };
+}
+
+export async function getOfficialQuotaSnapshot(forceRefresh = false) {
+  const quota = await fetchQuotaSnapshot(Boolean(forceRefresh));
+  const pools = Array.isArray(quota?.pools) ? quota.pools : [];
+  const isOfficial = pools.length > 0 && !quota?.error;
+  const quotaSource = isOfficial ? "official_rpc" : "local_fallback";
+  const fallbackNotice = isOfficial
+    ? ""
+    : quota?.error
+      ? `${quota.error}（已自动切换为本地会话估算与缓存兜底）`
+      : "官方语言服务配额暂未连接，已优雅降级为本地会话估算";
+
+  return {
+    quotaSource,
+    pools,
+    modelCaps: quota?.modelCaps || {},
+    account: quota?.account || "",
+    stale: Boolean(quota?.stale),
+    error: quota?.error || null,
+    fallbackNotice,
+    fetchedAt: quota?.ts ? new Date(quota.ts).toISOString() : null
+  };
+}
+
+function parseWorkspaceUriToLocalPath(rawUri) {
+  const s = String(rawUri || "").trim();
+  if (!s) return "";
+  let localPath = s;
+  if (/^file:\/\//i.test(s)) {
+    try {
+      localPath = fileURLToPath(s);
+    } catch {
+      return "";
+    }
+  }
+  if (!isAbsolute(localPath)) return "";
+  const resolved = resolve(localPath);
+  if (!resolved || parse(resolved).root === resolved) return "";
+  try {
+    if (existsSync(resolved) && statSync(resolved).isDirectory()) {
+      return resolved;
+    }
+  } catch {}
+  return "";
+}
+
+function parseWorkspaceUrisField(rawField) {
+  if (!rawField) return [];
+  let uris = [];
+  if (Array.isArray(rawField)) {
+    uris = rawField;
+  } else {
+    try {
+      const parsed = JSON.parse(rawField);
+      uris = Array.isArray(parsed) ? parsed : [parsed];
+    } catch {
+      uris = [rawField];
+    }
+  }
+  const out = [];
+  for (const u of uris) {
+    const p = parseWorkspaceUriToLocalPath(u);
+    if (p) out.push(p);
+  }
+  return out;
+}
+
+function queryRecentSummaryRows(db, limit = 40) {
+  try {
+    return db
+      .prepare(`
+        SELECT conversation_id, title, workspace_uris, last_modified_time
+        FROM conversation_summaries
+        WHERE nesting_depth = 0
+          AND source != 'CORTEX_TRAJECTORY_SOURCE_CLI'
+        ORDER BY last_modified_time DESC, last_user_input_time DESC
+        LIMIT ?
+      `)
+      .all(limit);
+  } catch {
+    return db
+      .prepare(`
+        SELECT conversation_id, title, workspace_uris, last_modified_time
+        FROM conversation_summaries
+        WHERE nesting_depth = 0
+          AND source != 'CORTEX_TRAJECTORY_SOURCE_CLI'
+        ORDER BY last_modified_time DESC
+        LIMIT ?
+      `)
+      .all(limit);
+  }
+}
+
+function collectTelemetryHomeDirs() {
+  const isIsolated =
+    process.env.AGY_TEST_ISOLATED_HOME === "1" ||
+    process.env.ANTIGRAVITY_TEST_ISOLATED === "1";
+  const dirs = [];
+  const seen = new Set();
+  const add = (p) => {
+    const s = String(p || "").trim();
+    if (!s) return;
+    const r = resolve(s);
+    if (!seen.has(r)) {
+      seen.add(r);
+      dirs.push(r);
+    }
+  };
+  add(HOME);
+  add(process.env.HOME);
+  add(process.env.USERPROFILE);
+  if (!isIsolated) {
+    try {
+      add(userInfo()?.homedir);
+    } catch {}
+  }
+  return dirs;
+}
+
+/**
+ * Resolve the active conversation ID & workspace from a UI title hint
+ * (e.g. truncated with `…` / `...`), querying recent non-CLI root sessions
+ * in `conversation_summaries.db` strictly read-only.
+ *
+ * @param {string} titleHint
+ * @returns {{ id: string, title: string, workspaceDir: string } | null}
+ */
+export function resolveConversationIdByTitle(titleHint) {
+  const cleanHint = String(titleHint || "")
+    .trim()
+    .replace(/(?:\.\.\.|…)+$/g, "")
+    .trim();
+  const norm = (s) => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  const hintNorm = norm(cleanHint);
+
+  let rows = [];
+  if (DatabaseSync && existsSync(DB_PATH)) {
+    let db = null;
+    try {
+      db = new DatabaseSync(DB_PATH, { readOnly: true });
+      rows = queryRecentSummaryRows(db, 40).filter(
+        (r) => !isEphemeralSideAskConv(r.conversation_id, r.title)
+      );
+    } catch {
+      rows = [];
+    } finally {
+      try { db?.close(); } catch {}
+    }
+  }
+
+  const formatRow = (row) => {
+    if (!row || !row.conversation_id) return null;
+    const workspaces = parseWorkspaceUrisField(row.workspace_uris);
+    return {
+      id: String(row.conversation_id),
+      title: String(row.title || ""),
+      workspaceDir: workspaces[0] || ""
+    };
+  };
+
+  if (rows.length > 0) {
+    if (hintNorm) {
+      // 1. Exact match
+      const exact = rows.find((r) => norm(r.title) === hintNorm);
+      if (exact) return formatRow(exact);
+
+      // 2. Prefix match (row title starts with hint, or hint starts with row title)
+      const prefix =
+        rows.find((r) => {
+          const t = norm(r.title);
+          return t && t.startsWith(hintNorm);
+        }) ||
+        rows.find((r) => {
+          const t = norm(r.title);
+          return t.length >= 4 && hintNorm.startsWith(t);
+        });
+      if (prefix) return formatRow(prefix);
+
+      // 3. Substring / contains match
+      const contains =
+        rows.find((r) => {
+          const t = norm(r.title);
+          return t && t.includes(hintNorm);
+        }) ||
+        rows.find((r) => {
+          const t = norm(r.title);
+          return t.length >= 4 && hintNorm.includes(t);
+        });
+      if (contains) return formatRow(contains);
+    }
+
+    // Fallback to latest active conversation in DB
+    return formatRow(rows[0]);
+  }
+
+  const latest = listConversations(1)[0];
+  if (latest) {
+    return {
+      id: latest.id,
+      title: latest.title || "",
+      workspaceDir: getActiveWorkspaceDir(latest.id)
+    };
+  }
+  return null;
+}
+
+/**
+ * Collect recently active local workspace directories across `conversation_summaries.db`,
+ * `<home>/.gemini/projects.json` (dual-Home aware), and `<home>/.gemini/config/projects/*.json`.
+ *
+ * @param {number} [limit=8]
+ * @returns {string[]}
+ */
+export function getRecentWorkspaces(limit = 8) {
+  const maxItems = Math.max(1, Math.min(50, Math.floor(Number(limit) || 8)));
+  const recencyMap = new Map();
+
+  const recordPath = (rawCandidate, scoreMs) => {
+    const resolved = parseWorkspaceUriToLocalPath(rawCandidate);
+    if (!resolved) return;
+    const prev = recencyMap.get(resolved) ?? -1;
+    if (scoreMs > prev) {
+      recencyMap.set(resolved, scoreMs);
+    }
+  };
+
+  // 1. conversation_summaries.db (workspace_uris)
+  if (DatabaseSync && existsSync(DB_PATH)) {
+    let db = null;
+    try {
+      db = new DatabaseSync(DB_PATH, { readOnly: true });
+      const rows = queryRecentSummaryRows(db, 60);
+      const now = Date.now();
+      rows.forEach((row, idx) => {
+        const ts = parseIsoMs(row?.last_modified_time) || (now - idx * 1000);
+        for (const ws of parseWorkspaceUrisField(row?.workspace_uris)) {
+          recordPath(ws, ts);
+        }
+      });
+    } catch {
+    } finally {
+      try { db?.close(); } catch {}
+    }
+  }
+
+  // 2. Dual-Home <home>/.gemini/projects.json and <home>/.gemini/config/projects/*.json
+  const homeDirs = collectTelemetryHomeDirs();
+  for (const hDir of homeDirs) {
+    const geminiDir = join(hDir, ".gemini");
+
+    const projectsJsonPath = join(geminiDir, "projects.json");
+    if (existsSync(projectsJsonPath)) {
+      try {
+        const st = statSync(projectsJsonPath);
+        const parsed = JSON.parse(readFileSync(projectsJsonPath, "utf8"));
+        const entries = [];
+        if (Array.isArray(parsed)) {
+          entries.push(...parsed);
+        } else if (parsed && typeof parsed === "object") {
+          const mapObj =
+            parsed.projects && typeof parsed.projects === "object" && !Array.isArray(parsed.projects)
+              ? parsed.projects
+              : Array.isArray(parsed.projects)
+                ? parsed.projects
+                : parsed;
+          if (Array.isArray(mapObj)) {
+            entries.push(...mapObj);
+          } else if (mapObj && typeof mapObj === "object") {
+            for (const [k, v] of Object.entries(mapObj)) {
+              entries.push(k);
+              if (v && typeof v === "object") entries.push(v);
+            }
+          }
+        }
+        entries.forEach((item, idx) => {
+          const baseScore = Math.max(0, st.mtimeMs - idx * 10);
+          if (typeof item === "string") {
+            recordPath(item, baseScore);
+          } else if (item && typeof item === "object") {
+            const candTs = parseIsoMs(item.lastOpenedAt || item.updatedAt || item.lastModified) || baseScore;
+            for (const field of [item.path, item.workspaceDir, item.workspacePath, item.rootPath, item.rootUri, item.uri, item.name]) {
+              if (typeof field === "string") recordPath(field, candTs);
+            }
+          }
+        });
+      } catch {}
+    }
+
+    const projectsDir = join(geminiDir, "config", "projects");
+    if (existsSync(projectsDir)) {
+      try {
+        for (const ent of readdirSync(projectsDir, { withFileTypes: true })) {
+          if (!ent.isFile() || !ent.name.endsWith(".json")) continue;
+          const full = join(projectsDir, ent.name);
+          try {
+            const st = statSync(full);
+            const doc = JSON.parse(readFileSync(full, "utf8"));
+            if (!doc || typeof doc !== "object") continue;
+            const cands = [
+              doc.workspaceDir,
+              doc.workspacePath,
+              doc.path,
+              doc.rootPath,
+              doc.rootUri,
+              doc.name,
+              ...(Array.isArray(doc.uris) ? doc.uris : []),
+              ...(Array.isArray(doc.workspaceUris) ? doc.workspaceUris : []),
+              ...(Array.isArray(doc.directories) ? doc.directories : [])
+            ];
+            for (const c of cands) {
+              if (typeof c === "string") recordPath(c, st.mtimeMs);
+            }
+          } catch {}
+        }
+      } catch {}
+    }
+  }
+
+  return Array.from(recencyMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, maxItems)
+    .map(([dirPath]) => dirPath);
+}
+
+export function getActiveWorkspaceDir(convId = "auto") {
+  if (!DatabaseSync || !existsSync(DB_PATH)) return "";
+  let targetId = String(convId || "").trim();
+  if (!targetId || targetId === "auto") {
+    const active = listConversations(1)[0];
+    targetId = active?.id || "";
+  }
+
+  let db = null;
+  try {
+    db = new DatabaseSync(DB_PATH, { readOnly: true });
+    let rows = [];
+    if (targetId) {
+      rows = db
+        .prepare("SELECT workspace_uris FROM conversation_summaries WHERE conversation_id = ? LIMIT 1")
+        .all(targetId);
+    }
+    if (!rows.length) {
+      rows = queryRecentSummaryRows(db, 5);
+    }
+
+    for (const row of rows) {
+      const paths = parseWorkspaceUrisField(row?.workspace_uris);
+      if (paths.length > 0) return paths[0];
+    }
+  } catch {
+  } finally {
+    try {
+      db?.close();
+    } catch {}
+  }
+  return "";
 }

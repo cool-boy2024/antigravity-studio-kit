@@ -1,12 +1,12 @@
 # Antigravity Studio Kit（Antigravity 增强工作台套件）
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.3.0-2563eb.svg)](https://github.com/cool-boy2024/antigravity-studio-kit/releases)
+[![Release](https://img.shields.io/badge/Release-v1.4.0-2563eb.svg)](https://github.com/cool-boy2024/antigravity-studio-kit/releases)
 [![Platform: macOS & Windows](https://img.shields.io/badge/Platform-macOS%20%26%20Windows-0f766e.svg)](#手动命令行快速部署)
 [![Runtime Dependencies: Zero](https://img.shields.io/badge/Runtime%20Deps-Zero-16a34a.svg)](#仓库布局)
 [![AI Zero-Touch Install](https://img.shields.io/badge/AI%20Auto--Install-AGENTS.md%20%2B%20AI__INSTALL.md-7c3aed.svg)](AI_INSTALL.md)
 
-面向 **Google Antigravity** 桌面客户端的跨平台增强工作台套件（支持 **macOS & Windows**，零外部运行依赖）。在坚持官方安装体零破坏与严格本地安全边界的前提下，为桌面端补齐 **独立并行子助手就地划词追问**、**2.4ms 帧预算全量中文汉化（含安全审批弹窗）**、**四套 120Hz 零重排视觉主题（亮/暗联动 & 设置下拉菜单完整兼容）**、**Pulse 512K / 1M 上下文与配额池看板**、**全边框漫步 / 转圈跳舞 + 双源实时测速的 ✦ 哈基米** 以及 **macOS 零污染隔离预览与双层钥匙串防弹窗架构**。
+面向 **Google Antigravity** 桌面客户端的跨平台增强工作台套件（支持 **macOS & Windows**，零外部运行依赖）。在坚持官方安装体零破坏与严格本地安全边界的前提下，为桌面端补齐 **Token 体检仪与全量控制中心（MCP/Rules/Plugins 精细开关 + 只读 SQLite 四色账单 + 7 大浪费红灯审计 + 省流工具箱）**、**独立并行子助手就地划词追问**、**2.4ms 帧预算全量中文汉化（含安全审批弹窗）**、**四套 120Hz 零重排视觉主题（亮/暗联动 & 设置下拉菜单完整兼容）**、**Pulse 512K / 1M 上下文与配额池看板**、**全边框漫步 / 转圈跳舞 + 双源实时测速的 ✦ 哈基米** 以及 **macOS 零污染隔离预览与双层钥匙串防弹窗架构**。
 
 ![Antigravity Studio Kit v1.2.0 全景对比展示](docs/assets/overview-showcase.png)
 
@@ -25,6 +25,16 @@
 ---
 
 ## 核心能力详解
+
+### 0. Token 体检仪与全量控制中心（v1.4.0 旗舰升级）
+
+从底部状态栏微标（`缓存命中率% · 配额%`）一键呼出 120Hz 磨砂玻璃三 Tab 面板，全程**零代理劫持、零 TUN 冲突**，只读无锁解析本地真实账单并源头治理 Token 消耗：
+
+- **体检总览（Tab 1）**：基于 `?mode=ro&immutable=1` + `PRAGMA query_only = ON` 只读解析 `conversations/*.db` 与 `transcript.jsonl`，精准拆分 **Fresh / Cache / Thinking / Output** 四色账单，结合官方 5 小时 / 每周配额池与 **7 大红灯浪费检测**（前缀缓存击穿、MCP 预加载空载税、Rule `@[label](path)` 内联炸弹、后台自动化与付费兜底风险、Agent 死循环重试、脏上下文与超长堆栈、简单任务重度思考），输出 0–100 健康度评分与一键修复动作。
+- **开关控制（Tab 2）**：提供「极致省流 / 专注写码 / 全量火力」预设与自定义预设（带 120fps 滚动省流数字动画）；支持 MCP **Server 级原生 `disabled`**、**Tool 级 `enabledTools` 折叠白名单**与 **`eager -> lazy` 一键降载**；支持 Rules 开关与内联炸弹行号定位、Plugins（常驻 Rules / 生命周期 Hooks / 按需 Skills）与独立 Skills 目录隔离开关；并内置 `IPlatformConfigAdapter` 预留 Claude Code / Codex / Cursor / DeepSeek 路径适配器。
+- **省流工具箱 & ✦ 哈基米联动（Tab 3）**：一键预览并合并 `.antigravityignore`、联动 Gemini 思考深度滑块的「自动省流档位」、长对话阈值（`60k`/`100k`/`200k`）交接摘要生成、终端报错智能截断器（头 30 + 尾 50 行）与 `useAiCredits` / `useG1Credits` 付费额度保护锁；触发高危浪费红灯时 ✦ 哈基米自动切换警报态弹气泡，省流切换时触发转圈庆祝与 `+每轮省下 X.Xk Tokens` 上浮飘字。
+
+---
 
 ### 1. 独立并行子助手就地划词 / 悬停追问（核心原创能力）
 
@@ -162,7 +172,7 @@ antigravity-studio-kit/
 ├── AI_INSTALL.md                        # 面向 AI Agent 的确定性零门槛部署与回滚手册
 ├── AGENTS.md                            # 通用编程 Agent 仓库指引与工程约束
 ├── CLAUDE.md                            # Claude Code 仓库入口说明
-├── CHANGELOG.md                         # 版本发布记录（v1.2.0）
+├── CHANGELOG.md                         # 版本发布记录（v1.4.0）
 ├── LICENSE                              # MIT 开源许可证与上游致谢
 ├── install.py                           # macOS / Windows 统一安装与智能热更新入口
 ├── uninstall.py                         # macOS / Windows 无损卸载与官方基线恢复
@@ -189,7 +199,7 @@ antigravity-studio-kit/
 │   ├── dist/                            # 预编译产物（开箱即用，免装额外图像库）
 │   └── art/muse-poses/                  # ✦ 哈基米 7 帧透明 PNG 素材
 ├── plugins/
-│   ├── gemini-pulse/                    # 512K/1M 上下文与官方配额池 Sidecar 插件
+│   ├── gemini-pulse/                    # Pulse 遥测与 Token 体检控制中心 Sidecar（adapters / audit / toolbox / tests）
 │   └── theme-canvas/                    # 主题切换与升级维护 Skill 插件
 ├── scripts/
 │   ├── verify_kit.py                    # 跨平台自动化验证、回环鉴权测试与隐私扫描

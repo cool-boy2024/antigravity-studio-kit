@@ -3030,5 +3030,29 @@
   [
     "now",
     "刚刚"
+  ],
+  [
+    "Use G1 Credits",
+    "启用 G1 积分兜底"
+  ],
+  [
+    "Use AI Credits",
+    "启用 AI 积分兜底"
+  ],
+  [
+    "Eager Loading",
+    "急切预加载"
+  ],
+  [
+    "Lazy Loading",
+    "按需懒加载"
+  ],
+  [
+    "Preload MCP Tools",
+    "预加载 MCP 工具"
+  ],
+  [
+    "Token Control Center",
+    "Token 体检与控制中心"
   ]
 ]
