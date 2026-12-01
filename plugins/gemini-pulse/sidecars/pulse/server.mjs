@@ -565,6 +565,12 @@ async function handleControlCenterRoute(req, res, url) {
         activeTitle ||
         (activeConversationId ? buildContextMeta({ convId: activeConversationId })?.title || "" : "");
 
+      const guardrails = {
+        antigravityIgnoreExists: Boolean(workspaceDir && existsSync(join(workspaceDir, ".antigravityignore"))),
+        autoEcoThinking: Boolean(settings.autoEcoThinking),
+        creditsLocked: Boolean(creditsStatus.locked)
+      };
+
       sendJson(res, 200, {
         ok: true,
         activeConversationId,
@@ -574,6 +580,7 @@ async function handleControlCenterRoute(req, res, url) {
         tokenBreakdown,
         snapshot,
         audit,
+        guardrails,
         controlsSummary: controls?.totals || null,
         quota: quotaSnap,
         quotaSource: quotaSnap.quotaSource,

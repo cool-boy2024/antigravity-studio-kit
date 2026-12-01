@@ -13691,6 +13691,7 @@ function getControlCenterViewModel() {
     residentToolsTokens,
     estimatedPerTurnSavings,
     findings: viewState.mode === 'live' ? findings : [],
+    guardrails: srv.guardrails || {},
     quota,
     activePool,
     isOfficialQuota,
@@ -14007,18 +14008,35 @@ function renderOverviewHtml(vm) {
       const desc = f.message || f.description || f.detail || f.reason || '检测到潜在常驻或上下文冗余开销。';
       const sug = f.suggestion ? (' · 建议：' + f.suggestion) : '';
       const hasFix = Boolean(f.fixAction || /MCP|RULE|BG|DIRTY|OVERTHINK/i.test(ruleId));
+      const gr = vm.guardrails || {};
+      let appliedBadge = '';
+      let appliedBtnText = '';
+      if (ruleId === 'WASTE_DIRTY_CTX' && gr.antigravityIgnoreExists) {
+        appliedBadge = '已落盘 .antigravityignore · 后续已拦截';
+        appliedBtnText = '已生效 ✓（更新规则）';
+      } else if (ruleId === 'WASTE_OVERTHINK' && (gr.autoEcoThinking || vm.toolbox.autoEcoThinking)) {
+        appliedBadge = '自动省流联动已开启 · 下轮短句生效';
+        appliedBtnText = '已开启 ✓';
+      } else if (ruleId === 'WASTE_BG_AUTOMATION' && gr.creditsLocked && !vm.toolbox.creditsRisk) {
+        appliedBadge = '付费额度兜底已锁定';
+        appliedBtnText = '已锁定 ✓';
+      }
+      const isAppliedLocked = Boolean(appliedBtnText && ruleId !== 'WASTE_DIRTY_CTX');
       return (
         '<div class="agy-cc-finding-item">' +
           '<div class="agy-cc-finding-info">' +
             '<div class="agy-cc-finding-top">' +
-              '<span class="agy-cc-badge ' + sev.cls + '">' + escHtml(sev.label) + '</span>' +
+              '<span class="agy-cc-badge ' + (appliedBadge ? 'good' : sev.cls) + '">' + escHtml(appliedBadge ? '已防护' : sev.label) + '</span>' +
               '<span class="agy-cc-finding-title">' + escHtml(f.title || f.name || ruleId) + '</span>' +
-              (waste > 0 ? '<span class="agy-cc-badge danger">浪费 ~' + escHtml(fmtCompact(waste)) + ' tok</span>' : '') +
+              (waste > 0 ? '<span class="agy-cc-badge danger">历史累计 ~' + escHtml(fmtCompact(waste)) + ' tok</span>' : '') +
             '</div>' +
             '<div class="agy-cc-finding-desc">' + escHtml(desc + sug) + '</div>' +
+            (appliedBadge
+              ? '<div style="margin-top:5px;"><span class="agy-cc-badge good">✓ ' + escHtml(appliedBadge) + '</span> <span class="agy-cc-kpi-meta">（历史账本保留供复盘）</span></div>'
+              : '') +
           '</div>' +
           (hasFix
-            ? '<div class="agy-cc-finding-actions"><button type="button" class="agy-cc-btn primary" data-cc-act="fix-finding" data-finding-idx="' + idx + '">' + escHtml(fixLabel) + '</button></div>'
+            ? '<div class="agy-cc-finding-actions"><button type="button" class="agy-cc-btn ' + (appliedBadge ? '' : 'primary') + '" data-cc-act="fix-finding" data-finding-idx="' + idx + '"' + (isAppliedLocked ? ' disabled' : '') + '>' + escHtml(appliedBtnText || fixLabel) + '</button></div>'
             : '') +
         '</div>'
       );
@@ -14586,39 +14604,69 @@ async function handleFindingFix(finding) {
 
   let res = null;
   let savedDelta = 0;
+  let receiptMsg = '';
 
   if (ftype === 'mcp_set_lazy' || finding.ruleId === 'WASTE_EAGER_MCP') {
     const targetNames = Array.isArray(act.targetServers) ? act.targetServers : [];
-    const matchedServers = vm.mcpServers.filter((s) => targetNames.includes(s.name) || s.eager);
+    const matchedServers = vm.mcpServers.filter((s) => !s.disabled && (targetNames.includes(s.name) || s.eager));
     if (!matchedServers.length) {
       setControlCenterTab('controls');
       showControlCenterToast('已切换到开关控制页，请检查 MCP 状态');
       return;
     }
+    let disabledCount = 0;
+    let lazyCount = 0;
     for (let i = 0; i < matchedServers.length; i++) {
       const s = matchedServers[i];
-      const r = await ccFetchJson('/api/control-center/mcp/eager', {
-        method: 'POST',
-        body: { scope: s.scope, pluginName: s.pluginName || null, serverName: s.name, eager: false, workspaceDir: vm.workspacePath }
-      });
-      if (r.ok) {
-        res = r;
-        savedDelta += Number(r.data?.savedTokensDelta || 0);
+      if (s.eager) {
+        const r = await ccFetchJson('/api/control-center/mcp/eager', {
+          method: 'POST',
+          body: { scope: s.scope, configPath: s.configPath || null, pluginName: s.pluginName || null, serverName: s.name, eager: false, workspaceDir: vm.workspacePath }
+        });
+        if (r.ok) {
+          res = r;
+          lazyCount++;
+          savedDelta += Math.max(0, Number(r.data?.savedTokensDelta || 0));
+        }
+      } else {
+        const r = await ccFetchJson('/api/control-center/mcp/toggle', {
+          method: 'POST',
+          body: { scope: s.scope, configPath: s.configPath || null, pluginName: s.pluginName || null, serverName: s.name, disabled: true, workspaceDir: vm.workspacePath }
+        });
+        if (r.ok) {
+          res = r;
+          disabledCount++;
+          savedDelta += Math.max(0, Number(r.data?.savedTokensDelta || 0));
+        }
       }
+    }
+    if (res && res.ok) {
+      const parts = [];
+      if (lazyCount > 0) parts.push(lazyCount + ' 个切回 Lazy');
+      if (disabledCount > 0) parts.push(disabledCount + ' 个空闲 MCP 已停用');
+      receiptMsg = '已写入 mcp_config.json（已备份 .bak）：' + parts.join('、') + (savedDelta > 0 ? ('，每轮省 ~' + fmtCompact(savedDelta) + ' tok') : '') + ' · 新对话/重载后生效';
     }
   } else if (ftype === 'lock_credits_fallback' || finding.ruleId === 'WASTE_BG_AUTOMATION') {
     res = await ccFetchJson('/api/control-center/toolbox/credits-lock', { method: 'POST', body: { lockPaidCredits: true } });
+    if (res && res.ok) receiptMsg = '已将付费兜底开关写入 false（已备份 .bak），立即生效';
   } else if (ftype === 'generate_antigravityignore' || finding.ruleId === 'WASTE_DIRTY_CTX') {
     res = await ccFetchJson('/api/control-center/toolbox/ignore', {
       method: 'POST',
       body: { workspaceDir: ccState.ignorePreview.workspacePath || vm.workspacePath || '', previewOnly: false }
     });
+    if (res && res.ok) {
+      const added = Number(res.data?.addedCount || 0);
+      receiptMsg = added > 0
+        ? ('已写入 .antigravityignore（新增 ' + added + ' 条黑洞屏蔽规则），后续读取自动拦截')
+        : '项目 .antigravityignore 已是最新，后续读取自动拦截大文件与锁文件';
+    }
   } else if (ftype === 'set_thinking_level' || finding.ruleId === 'WASTE_OVERTHINK') {
     res = await ccFetchJson('/api/control-center/toolbox/settings', { method: 'POST', body: { autoEcoThinking: true } });
     if (res.ok) {
       ccState.autoEco.enabled = true;
       writeLocalToolboxPrefs(ccState.autoEco);
       evaluateComposerEcoState(document.querySelector('.surface-composer'));
+      receiptMsg = '已持久化开启自动省流联动，下轮短句提问（<50 字）立即自动降档';
     }
   } else if (/handoff|long/i.test(ftype)) {
     setControlCenterTab('toolbox');
@@ -14629,11 +14677,12 @@ async function handleFindingFix(finding) {
   }
 
   if (res && res.ok) {
-    const saved = savedDelta || Number((res.data && (res.data.savedTokensDelta || res.data.savedTokens)) || finding.wastedTokens || 0);
-    if (saved > 0) animateRollingSavings(saved);
-    showControlCenterToast('修复成功！' + (saved > 0 ? ('预计省下 ~' + fmtCompact(saved) + ' Tokens') : ''));
-    if (saved > 0 && window.__AGY_HAKIMI__) {
-      window.__AGY_HAKIMI__.celebrateSavings(saved, finding.title || '一键修复');
+    // 严格仅以真实“每轮节省增量”驱动顶部省流滚动数字，绝不把历史累计浪费误填进每轮节省
+    const realPerTurnSaved = Math.max(0, savedDelta || Number(res.data?.savedTokensDelta || 0));
+    if (realPerTurnSaved > 0) animateRollingSavings(realPerTurnSaved);
+    showControlCenterToast(receiptMsg || ('修复已落盘' + (realPerTurnSaved > 0 ? ('，每轮预计省 ~' + fmtCompact(realPerTurnSaved) + ' Tokens') : '')));
+    if (realPerTurnSaved > 0 && window.__AGY_HAKIMI__) {
+      window.__AGY_HAKIMI__.celebrateSavings(realPerTurnSaved, finding.title || '一键省流');
     }
     await refreshControlCenterState({ silent: true });
   } else {

@@ -243,6 +243,7 @@ function normalizeMcpServers(mcpServers) {
       .filter((s) => s && typeof s === "object")
       .map((s) => ({
         name: String(s.name || s.id || s.serverName || "unknown-mcp"),
+        scopeLabel: String(s.scopeLabel || ""),
         eager: Boolean(s.eager === true),
         disabled: Boolean(s.disabled === true || s.enabled === false),
         schemaTokens: Number(
@@ -326,11 +327,13 @@ function detectEagerMcp(turns, controls, t) {
       wastedTokens += estWaste;
       evidence.push({
         server: srv.name,
+        scopeLabel: srv.scopeLabel || "",
+        displayName: srv.scopeLabel ? `${srv.name} (${srv.scopeLabel})` : srv.name,
         eager: isEager,
         recentCalls,
         schemaTokens: srv.schemaTokens,
         reasons,
-        suggestion: isEager ? "切回 lazy 按需加载" : "近 10 轮零调用，建议切回 lazy 或暂时关闭"
+        suggestion: isEager ? "切回 lazy 按需加载" : "近 10 轮零调用，建议直接关闭该空闲 MCP"
       });
     }
   }
@@ -339,6 +342,7 @@ function detectEagerMcp(turns, controls, t) {
 
   const maxSchema = Math.max(...evidence.map((e) => e.schemaTokens));
   const severity = maxSchema >= t.mcpMinSchemaTokens || evidence.length >= 2 ? "high" : "medium";
+  const hasAnyEager = evidence.some((e) => e.eager);
 
   return {
     ruleId: "WASTE_EAGER_MCP",
@@ -346,13 +350,15 @@ function detectEagerMcp(turns, controls, t) {
     severity,
     wastedTokens,
     occurrences: evidence.length,
-    message: `发现 ${evidence.length} 个 MCP Server 存在预加载/空闲空载（${evidence.map((e) => e.server).join(", ")}），持续占用每轮上下文。`,
+    message: `发现 ${evidence.length} 个 MCP Server 存在${hasAnyEager ? "预加载/空闲空载" : "连续 10 轮空闲空载"}（${evidence.map((e) => e.displayName).join("、")}），持续占用上下文。`,
     evidence,
-    suggestion: "将非高频 MCP Server 切回 lazy 按需加载，或在 mcp_config.json 中禁用当前任务不需要的 Server。",
+    suggestion: hasAnyEager
+      ? "将预加载 MCP 切回 lazy，或直接关闭当前任务不用的空闲 Server。"
+      : "这些 MCP 近期零调用，点击下方按钮即可写入 disabled: true 停用，新对话或重载后生效。",
     fixAction: {
       type: "mcp_set_lazy",
-      label: "一键切回 lazy / 关闭空闲 MCP",
-      targetServers: evidence.map((e) => e.server),
+      label: hasAnyEager ? "一键切回 lazy / 关闭空闲 MCP" : "一键关闭空闲 MCP",
+      targetServers: [...new Set(evidence.map((e) => e.server))],
       payload: {
         servers: evidence.map((e) => ({ name: e.server, eager: false, disableSuggested: e.recentCalls === 0 }))
       }
