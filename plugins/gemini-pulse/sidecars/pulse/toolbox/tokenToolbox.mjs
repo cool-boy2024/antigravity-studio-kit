@@ -932,7 +932,7 @@ function localDateKey(nowMs = Date.now()) {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
 }
 
-export function getTodaySavedTokens(dataDir) {
+function readSavedTokensState(dataDir) {
   const filePath = join(String(dataDir || "."), "saved-tokens.json");
   const today = localDateKey();
   try {
@@ -940,30 +940,84 @@ export function getTodaySavedTokens(dataDir) {
       const raw = JSON.parse(readFileSync(filePath, "utf8"));
       if (raw && raw.date === today) {
         const val = Number(raw.savedTokens || 0);
-        return Number.isFinite(val) && val > 0 ? Math.round(val) : 0;
+        const savedTokens = Number.isFinite(val) && val > 0 ? Math.round(val) : 0;
+        const convSteps = raw.convSteps && typeof raw.convSteps === "object" && !Array.isArray(raw.convSteps)
+          ? { ...raw.convSteps }
+          : {};
+        return { date: today, savedTokens, convSteps };
       }
     }
   } catch {}
-  return 0;
+  return { date: today, savedTokens: 0, convSteps: {} };
 }
 
-export function recordSavedTokens(dataDir, deltaTokens) {
+function writeSavedTokensState(dataDir, state) {
   const dir = String(dataDir || ".");
   const filePath = join(dir, "saved-tokens.json");
-  const today = localDateKey();
-  const delta = Number(deltaTokens || 0);
-  const current = getTodaySavedTokens(dir);
-  if (!Number.isFinite(delta) || delta <= 0) {
-    return current;
-  }
-  const nextTotal = current + Math.round(delta);
   try {
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       filePath,
-      JSON.stringify({ date: today, savedTokens: nextTotal, updatedAt: new Date().toISOString() }, null, 2) + "\n",
+      JSON.stringify(
+        {
+          date: state.date,
+          savedTokens: state.savedTokens,
+          convSteps: state.convSteps,
+          updatedAt: new Date().toISOString()
+        },
+        null,
+        2
+      ) + "\n",
       "utf8"
     );
   } catch {}
-  return nextTotal;
+}
+
+export function getTodaySavedTokens(dataDir) {
+  return readSavedTokensState(dataDir).savedTokens;
+}
+
+export function recordSavedTokens(dataDir, deltaTokens) {
+  const dir = String(dataDir || ".");
+  const delta = Number(deltaTokens || 0);
+  const state = readSavedTokensState(dir);
+  if (!Number.isFinite(delta) || delta <= 0) {
+    return state.savedTokens;
+  }
+  state.savedTokens += Math.round(delta);
+  writeSavedTokensState(dir, state);
+  return state.savedTokens;
+}
+
+/**
+ * Honestly accumulate real per-turn savings (from disabled MCP schemas / disabled Rules)
+ * only for NEW model steps observed after the conversation's initial baseline today.
+ */
+export function recordTurnSavings(dataDir, { convId = "", stepCount = 0, perTurnSavedTokens = 0 } = {}) {
+  const dir = String(dataDir || ".");
+  const cid = String(convId || "").trim();
+  const steps = Math.floor(Number(stepCount || 0));
+  const perTurn = Math.max(0, Math.round(Number(perTurnSavedTokens || 0)));
+  const state = readSavedTokensState(dir);
+  if (!cid || cid === "auto" || cid === "all" || !Number.isFinite(steps) || steps <= 0) {
+    return state.savedTokens;
+  }
+
+  const prevRaw = state.convSteps[cid];
+  if (typeof prevRaw !== "number" || !Number.isFinite(prevRaw)) {
+    // First observation today: record baseline without retroactively fabricating historical savings.
+    state.convSteps[cid] = steps;
+    writeSavedTokensState(dir, state);
+    return state.savedTokens;
+  }
+
+  if (steps > prevRaw) {
+    const deltaSteps = Math.min(20, steps - prevRaw);
+    state.convSteps[cid] = steps;
+    if (perTurn > 0) {
+      state.savedTokens += deltaSteps * perTurn;
+    }
+    writeSavedTokensState(dir, state);
+  }
+  return state.savedTokens;
 }

@@ -2,6 +2,25 @@
 
 本项目遵循 [语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/) 规范。
 
+## [v1.4.1] - 2026-12-02
+
+为控制中心 **Tab 2 开关控制** 全面补齐 **MCP / Rules / Plugins / 独立 Skills 全量增删改查（CRUD）** 能力，并重构卡片为清爽不拥挤的两行结构与抽屉内 120Hz 全宽侧滑编辑层。
+
+### ✨ 新增与优化（Added & Improved）
+- **统一实时检索与作用域筛选（查）**：新增紧凑搜索框与作用域胶囊（`全部 / 预览版沙盒 / 系统全局 / 当前项目 / 插件`），支持实时过滤 4 类资产且自动保持输入光标位置。
+- **两行整洁卡片排版**：所有 MCP / Rules / Plugins / Skills 卡片统一为「首行：标题（可点击打开）+ 极简矢量编辑/查看图标 + 开关；次行：作用域/Token 徽章 + 右对齐 MCP 白名单下拉胶囊」，彻底消除窄抽屉内的按钮拥挤与错行。
+- **120Hz 抽屉内侧滑全宽编辑层（增 / 改 / 删）**：
+  - **MCP 服务**：支持跨作用域新增、重命名、`Stdio 命令行 / HTTP·SSE` 切换、`args / env / headers / eager` 编辑与原始 JSON 折叠预览。
+  - **Rules 规则**：支持新建/重命名 `*.md`、Markdown 全文编辑、实时 Token 估算与内联炸弹提示；`AGENTS.md` 与插件内置规则支持安全查看与保护。
+  - **独立 Skills & Plugins**：支持新建脚手架（自动补齐 `SKILL.md` frontmatter 或 `plugin.json` 并写入 `config.json`）、元数据编辑及插件资产清单速览。
+- **安全与无损兜底**：
+  - 底部删除采用内联两步确认（`删除` → `确认删除 / 取消`）；所有 JSON 与规则变更自动生成 `.bak` 备份；Skill 与插件删除安全移入隐藏回收站 `.skills-trash` / `.plugins-trash`。
+  - 核心插件（`gemini-pulse`、`theme-canvas`）受保护不可误删；后端强制受管目录路径校验拦截越权读写。
+- **采集与省流计数精度优化**：优化 `sqliteReader.mjs` 结合 `-wal` / `transcript.jsonl` 实时识别活跃会话并加速单会话定向切换；升级 `tokenToolbox.mjs` 按会话步进精准累计每轮省流。
+
+### 🛡️ 测试保障（Tests）
+- 扩展 `controlCenter.e2e.test.mjs` 完整覆盖 MCP / Rules / Skills / Plugins 四类全生命周期 CRUD、备份与越权路径拦截（**31/31** 单元与 E2E 测试全绿，`verify_kit.py` 全项通过）。
+
 ## [v1.4.0] - 2026-12-01
 
 推出全新 **「Token 体检仪与全量控制中心（Token Control Center）」**，打通真实只读 SQLite 账单采集、7 大红灯浪费检测、MCP/Rules/Plugins/Skills 精细化无损开关、主动省流工具箱，以及与 ✦ 哈基米桌宠和 Gemini 思考深度滑块的 120Hz 实时联动。

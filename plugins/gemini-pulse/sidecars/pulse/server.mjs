@@ -29,6 +29,7 @@ import {
   getTodaySavedTokens,
   loadControlCenterSettings,
   recordSavedTokens,
+  recordTurnSavings,
   saveControlCenterSettings,
   setAuditBaseline,
   setCreditsLock,
@@ -117,15 +118,26 @@ function createAdapterInstance(platformAdapterMod) {
   return platformAdapterMod.createPlatformAdapter(platform, opts);
 }
 
-// ---------------- Lightweight 4s Control Center Summary Cache ----------------
+// ---------------- Lightweight 4s Per-Conversation Control Center Summary Cache ----------------
 
 const CC_SUMMARY_TTL_MS = 4000;
-let ccSummaryCache = {
-  ts: 0,
-  convId: "",
-  data: null
-};
-let pendingCcSummary = null;
+const CC_SUMMARY_MAX_ENTRIES = 12;
+const ccSummaryCacheMap = new Map();
+const pendingCcSummaryMap = new Map();
+
+function computePerTurnSavedTokens(controls) {
+  const totals = controls?.totals;
+  if (!totals || typeof totals !== "object") return 0;
+  const mcpSaved = Math.max(
+    0,
+    Number(totals.mcpTotalSchemaTokens || 0) - Number(totals.mcpActiveSchemaTokens || 0)
+  );
+  const ruleSaved = Math.max(
+    0,
+    Number(totals.ruleTotalTokens || 0) - Number(totals.ruleActiveTokens || 0)
+  );
+  return Math.round(mcpSaved + ruleSaved);
+}
 
 /**
  * Filter conversation turns and compaction events strictly after a non-invasive audit baseline.
@@ -170,6 +182,7 @@ function filterSnapshotByBaseline(snapshot, baseline) {
 function extractControlCenterMetrics({
   audit,
   snapshot,
+  controls = null,
   telemetryPayload,
   settings,
   credits,
@@ -265,13 +278,26 @@ function extractControlCenterMetrics({
     hakimiAlert = { shouldAlert: false, severity: null, ruleId: null, message: "" };
   }
 
+  const residentToolsTokens = controls?.totals && Number.isFinite(Number(controls.totals.estimatedResidentContextTokens))
+    ? Math.max(0, Math.round(Number(controls.totals.estimatedResidentContextTokens)))
+    : undefined;
+  const perTurnSavedTokens = controls ? computePerTurnSavedTokens(controls) : undefined;
+  const activeConversationId =
+    snapshot?.activeConversationId ||
+    snapshot?.conversationId ||
+    telemetryPayload?.activeConversationId ||
+    null;
+
   return {
+    activeConversationId,
     healthScore,
     grade,
     triggeredCount,
     cacheHitPct,
     tokenBreakdown,
     todaySavedTokens: getTodaySavedTokens(DATA_DIR),
+    ...(residentToolsTokens !== undefined ? { residentToolsTokens } : {}),
+    ...(perTurnSavedTokens !== undefined ? { perTurnSavedTokens } : {}),
     usePaidCreditsRisk: Boolean(credits.usePaidCreditsRisk),
     hakimiAlert,
     autoEcoThinking: Boolean(settings.autoEcoThinking),
@@ -291,6 +317,7 @@ async function computeControlCenterSummary(convId, telemetryPayload) {
       : "local_fallback";
 
   let snapshot = null;
+  let controls = null;
   let audit = null;
   let quotaSource = fallbackQuotaSource;
   let auditBaseline = null;
@@ -318,13 +345,24 @@ async function computeControlCenterSummary(convId, telemetryPayload) {
         getOfficialQuotaSnapshot(false)
       ]);
       snapshot = snapRes.status === "fulfilled" ? snapRes.value : null;
-      const controls = ctrlRes.status === "fulfilled" ? ctrlRes.value : null;
+      controls = ctrlRes.status === "fulfilled" ? ctrlRes.value : null;
       const q = quotaSnap.status === "fulfilled" ? quotaSnap.value : null;
       if (q?.quotaSource) quotaSource = q.quotaSource;
       const targetConvId =
         snapshot?.activeConversationId ||
         snapshot?.conversationId ||
         (convId && convId !== "auto" && convId !== "all" ? convId : null);
+      const stepCount = Number(
+        snapshot?.totals?.turnsCount ||
+        (Array.isArray(snapshot?.turns) ? snapshot.turns.length : 0)
+      );
+      if (targetConvId && stepCount > 0 && controls) {
+        recordTurnSavings(DATA_DIR, {
+          convId: targetConvId,
+          stepCount,
+          perTurnSavedTokens: computePerTurnSavedTokens(controls)
+        });
+      }
       auditBaseline = targetConvId ? getAuditBaseline(DATA_DIR, targetConvId) : null;
       const filtered = filterSnapshotByBaseline(snapshot, auditBaseline);
       archivedTurnsCount = filtered.archivedTurnsCount;
@@ -344,6 +382,7 @@ async function computeControlCenterSummary(convId, telemetryPayload) {
   return extractControlCenterMetrics({
     audit,
     snapshot,
+    controls,
     telemetryPayload,
     settings,
     credits,
@@ -367,28 +406,35 @@ async function getControlCenterSummary({ convId = "auto", telemetryPayload = nul
     longConvThreshold: settings.longConvThreshold
   });
 
-  if (ccSummaryCache.data && ccSummaryCache.convId === effectiveConv && now - ccSummaryCache.ts < CC_SUMMARY_TTL_MS) {
-    return withFreshLocal(ccSummaryCache.data);
+  const cachedEntry = ccSummaryCacheMap.get(effectiveConv) || null;
+  if (cachedEntry?.data && now - cachedEntry.ts < CC_SUMMARY_TTL_MS) {
+    return withFreshLocal(cachedEntry.data);
   }
 
   const triggerRefresh = () => {
-    if (!pendingCcSummary) {
-      pendingCcSummary = computeControlCenterSummary(effectiveConv, telemetryPayload)
+    let inflight = pendingCcSummaryMap.get(effectiveConv);
+    if (!inflight) {
+      inflight = computeControlCenterSummary(effectiveConv, telemetryPayload)
         .then((data) => {
-          ccSummaryCache = { ts: Date.now(), convId: effectiveConv, data };
+          if (ccSummaryCacheMap.size >= CC_SUMMARY_MAX_ENTRIES && !ccSummaryCacheMap.has(effectiveConv)) {
+            const oldestKey = ccSummaryCacheMap.keys().next().value;
+            if (oldestKey !== undefined) ccSummaryCacheMap.delete(oldestKey);
+          }
+          ccSummaryCacheMap.set(effectiveConv, { ts: Date.now(), convId: effectiveConv, data });
           return data;
         })
-        .catch(() => ccSummaryCache.data)
+        .catch(() => ccSummaryCacheMap.get(effectiveConv)?.data || null)
         .finally(() => {
-          pendingCcSummary = null;
+          pendingCcSummaryMap.delete(effectiveConv);
         });
+      pendingCcSummaryMap.set(effectiveConv, inflight);
     }
-    return pendingCcSummary;
+    return inflight;
   };
 
-  if (nonBlocking && ccSummaryCache.data) {
+  if (nonBlocking && cachedEntry?.data) {
     void triggerRefresh();
-    return withFreshLocal(ccSummaryCache.data);
+    return withFreshLocal(cachedEntry.data);
   }
 
   try {
@@ -399,7 +445,7 @@ async function getControlCenterSummary({ convId = "auto", telemetryPayload = nul
     if (timed) return withFreshLocal(timed);
   } catch {}
 
-  if (ccSummaryCache.data) return withFreshLocal(ccSummaryCache.data);
+  if (cachedEntry?.data) return withFreshLocal(cachedEntry.data);
 
   const fallbackQuotaSource =
     telemetryPayload?.quota?.pools?.length > 0 && !telemetryPayload?.quota?.error
@@ -408,6 +454,7 @@ async function getControlCenterSummary({ convId = "auto", telemetryPayload = nul
   return extractControlCenterMetrics({
     audit: null,
     snapshot: null,
+    controls: null,
     telemetryPayload,
     settings,
     credits,
@@ -416,7 +463,7 @@ async function getControlCenterSummary({ convId = "auto", telemetryPayload = nul
 }
 
 function invalidateControlCenterCache() {
-  ccSummaryCache.ts = 0;
+  ccSummaryCacheMap.clear();
 }
 
 // ---------------- Runtime Discovery & HTTP Security ----------------
@@ -627,6 +674,18 @@ async function handleControlCenterRoute(req, res, url) {
       const auditBaseline = targetConvId ? getAuditBaseline(DATA_DIR, targetConvId) : null;
       const { auditSnapshot, archivedTurnsCount } = filterSnapshotByBaseline(snapshot, auditBaseline);
 
+      const perTurnSavedTokens = computePerTurnSavedTokens(controls);
+      const residentToolsTokens = controls?.totals && Number.isFinite(Number(controls.totals.estimatedResidentContextTokens))
+        ? Math.max(0, Math.round(Number(controls.totals.estimatedResidentContextTokens)))
+        : 0;
+      const stepCount = Number(
+        snapshot?.totals?.turnsCount ||
+        (Array.isArray(snapshot?.turns) ? snapshot.turns.length : 0)
+      );
+      const liveTodaySavedTokens = (targetConvId && stepCount > 0)
+        ? recordTurnSavings(DATA_DIR, { convId: targetConvId, stepCount, perTurnSavedTokens })
+        : todaySavedTokens;
+
       const audit = await Promise.resolve(
         runWasteAudit({
           snapshot: auditSnapshot,
@@ -636,8 +695,9 @@ async function handleControlCenterRoute(req, res, url) {
         })
       );
       const finalActiveTitle =
-        activeTitle ||
-        (activeConversationId ? buildContextMeta({ convId: activeConversationId })?.title || "" : "");
+        matchedTitle ||
+        (activeConversationId ? buildContextMeta({ convId: activeConversationId })?.title || "" : "") ||
+        activeTitle;
 
       const guardrails = {
         antigravityIgnoreExists: Boolean(workspaceDir && existsSync(join(workspaceDir, ".antigravityignore"))),
@@ -658,9 +718,11 @@ async function handleControlCenterRoute(req, res, url) {
         archivedTurnsCount,
         guardrails,
         controlsSummary: controls?.totals || null,
+        residentToolsTokens,
+        perTurnSavedTokens,
         quota: quotaSnap,
         quotaSource: quotaSnap.quotaSource,
-        todaySavedTokens,
+        todaySavedTokens: liveTodaySavedTokens,
         settings,
         creditsStatus
       });
@@ -683,9 +745,13 @@ async function handleControlCenterRoute(req, res, url) {
   }
 
   if (path === "/api/control-center/controls" && req.method === "GET") {
-    const convId = url.searchParams.get("conv") || "auto";
+    const { convId, matchedWorkspaceDir } = resolveConvByParams(url);
     const recentWorkspaces = getRecentWorkspaces(8);
-    const workspaceDir = resolveWorkspaceParam(url.searchParams.get("workspace"), convId, recentWorkspaces);
+    const explicitWs = String(url.searchParams.get("workspace") || "").trim();
+    const workspaceDir =
+      explicitWs ||
+      matchedWorkspaceDir ||
+      resolveWorkspaceParam("", convId, recentWorkspaces);
     const mods = await loadControlCenterModules();
     const adapter = createAdapterInstance(mods.platformAdapter);
     if (!adapter) {
@@ -871,6 +937,315 @@ async function handleControlCenterRoute(req, res, url) {
         ...result,
         todaySavedTokens: getTodaySavedTokens(DATA_DIR)
       });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  // ---------------- CRUD Routes: MCP / Rules / Skills / Plugins ----------------
+
+  if (path === "/api/control-center/mcp/detail" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const workspaceDir = resolveWorkspaceParam(body.workspaceDir || body.workspace, body.conv || "auto");
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.getMcpServerDetail !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.getMcpServerDetail({
+        scope: body.scope || null,
+        pluginName: body.pluginName || null,
+        serverName: body.serverName,
+        configPath: body.configPath || null,
+        workspaceDir
+      });
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  if (path === "/api/control-center/mcp/upsert" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const workspaceDir = resolveWorkspaceParam(body.workspaceDir || body.workspace, body.conv || "auto");
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.upsertMcpServer !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.upsertMcpServer({
+        mode: body.mode || "upsert",
+        scope: body.scope || null,
+        serverName: body.serverName,
+        originalServerName: body.originalServerName || null,
+        configPath: body.configPath || null,
+        config: body.config || {},
+        replaceRaw: Boolean(body.replaceRaw),
+        workspaceDir
+      });
+      invalidateControlCenterCache();
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  if (path === "/api/control-center/mcp/delete" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const workspaceDir = resolveWorkspaceParam(body.workspaceDir || body.workspace, body.conv || "auto");
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.deleteMcpServer !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.deleteMcpServer({
+        scope: body.scope || null,
+        pluginName: body.pluginName || null,
+        serverName: body.serverName,
+        configPath: body.configPath || null,
+        workspaceDir
+      });
+      invalidateControlCenterCache();
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  if (path === "/api/control-center/rule/detail" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const workspaceDir = resolveWorkspaceParam(body.workspaceDir || body.workspace, body.conv || "auto");
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.getRuleDetail !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.getRuleDetail({
+        ruleId: body.ruleId || "",
+        scope: body.scope || null,
+        configPath: body.configPath || null,
+        path: body.path || null,
+        workspaceDir
+      });
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  if (path === "/api/control-center/rule/upsert" && req.method === "POST") {
+    const body = await readJsonBody(req, 2097152);
+    const workspaceDir = resolveWorkspaceParam(body.workspaceDir || body.workspace, body.conv || "auto");
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.upsertRule !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.upsertRule({
+        mode: body.mode || "upsert",
+        scope: body.scope || null,
+        filename: body.filename,
+        originalPath: body.originalPath || null,
+        content: body.content ?? "",
+        workspaceDir
+      });
+      invalidateControlCenterCache();
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  if (path === "/api/control-center/rule/delete" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const workspaceDir = resolveWorkspaceParam(body.workspaceDir || body.workspace, body.conv || "auto");
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.deleteRule !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.deleteRule({
+        ruleId: body.ruleId || "",
+        scope: body.scope || null,
+        configPath: body.configPath || null,
+        path: body.path || null,
+        workspaceDir
+      });
+      invalidateControlCenterCache();
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  if (path === "/api/control-center/skill/detail" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const workspaceDir = resolveWorkspaceParam(body.workspaceDir || body.workspace, body.conv || "auto");
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.getSkillDetail !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.getSkillDetail({
+        id: body.id || "",
+        scope: body.scope || null,
+        configPath: body.configPath || null,
+        path: body.path || null,
+        workspaceDir
+      });
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  if (path === "/api/control-center/skill/upsert" && req.method === "POST") {
+    const body = await readJsonBody(req, 2097152);
+    const workspaceDir = resolveWorkspaceParam(body.workspaceDir || body.workspace, body.conv || "auto");
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.upsertSkill !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.upsertSkill({
+        mode: body.mode || "upsert",
+        scope: body.scope || null,
+        dirName: body.dirName,
+        originalPath: body.originalPath || null,
+        name: body.name || "",
+        description: body.description || "",
+        content: body.content ?? "",
+        workspaceDir
+      });
+      invalidateControlCenterCache();
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  if (path === "/api/control-center/skill/delete" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const workspaceDir = resolveWorkspaceParam(body.workspaceDir || body.workspace, body.conv || "auto");
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.deleteSkill !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.deleteSkill({
+        id: body.id || "",
+        scope: body.scope || null,
+        configPath: body.configPath || null,
+        path: body.path || null,
+        workspaceDir
+      });
+      invalidateControlCenterCache();
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  if (path === "/api/control-center/plugin/detail" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const workspaceDir = resolveWorkspaceParam(body.workspaceDir || body.workspace, body.conv || "auto");
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.getPluginDetail !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.getPluginDetail({
+        id: body.id || "",
+        scope: body.scope || null,
+        configPath: body.configPath || null,
+        path: body.path || null,
+        workspaceDir
+      });
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  if (path === "/api/control-center/plugin/upsert" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const workspaceDir = resolveWorkspaceParam(body.workspaceDir || body.workspace, body.conv || "auto");
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.upsertPlugin !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.upsertPlugin({
+        mode: body.mode || "upsert",
+        scope: body.scope || null,
+        dirName: body.dirName,
+        originalPath: body.originalPath || null,
+        name: body.name || "",
+        displayName: body.displayName || "",
+        version: body.version || "1.0.0",
+        description: body.description || "",
+        workspaceDir
+      });
+      invalidateControlCenterCache();
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  if (path === "/api/control-center/plugin/delete" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const workspaceDir = resolveWorkspaceParam(body.workspaceDir || body.workspace, body.conv || "auto");
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.deletePlugin !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.deletePlugin({
+        id: body.id || "",
+        scope: body.scope || null,
+        configPath: body.configPath || null,
+        path: body.path || null,
+        workspaceDir
+      });
+      invalidateControlCenterCache();
+      sendJson(res, 200, result);
     } catch (err) {
       sendJson(res, 400, { ok: false, error: String(err?.message || err) });
     }
@@ -1264,6 +1639,8 @@ async function handleRequest(req, res) {
           cc?.triggeredCount,
           cc?.cacheHitPct,
           cc?.todaySavedTokens,
+          cc?.residentToolsTokens,
+          cc?.perTurnSavedTokens,
           cc?.usePaidCreditsRisk,
           cc?.hakimiAlert,
           cc?.autoEcoThinking,

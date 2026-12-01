@@ -1076,11 +1076,26 @@ export function collectAuditSnapshot({
         try { st = statSync(fullPath); } catch { continue; }
         if (seenDbIds.has(fullPath)) continue;
         seenDbIds.add(fullPath);
+        let effectiveMtimeMs = st.mtimeMs;
+        try {
+          const walPath = `${fullPath}-wal`;
+          if (existsSync(walPath)) {
+            const wst = statSync(walPath);
+            if (wst.mtimeMs > effectiveMtimeMs) effectiveMtimeMs = wst.mtimeMs;
+          }
+        } catch {}
+        try {
+          const trPath = join(dir, "brain", id, ".system_generated", "logs", "transcript.jsonl");
+          if (existsSync(trPath)) {
+            const tst = statSync(trPath);
+            if (tst.mtimeMs > effectiveMtimeMs) effectiveMtimeMs = tst.mtimeMs;
+          }
+        } catch {}
         dbFiles.push({
           id,
           dbPath: fullPath,
           agyDir: dir,
-          mtimeMs: st.mtimeMs,
+          mtimeMs: effectiveMtimeMs,
           size: st.size
         });
       }
@@ -1090,14 +1105,12 @@ export function collectAuditSnapshot({
   dbFiles.sort((a, b) => b.mtimeMs - a.mtimeMs);
   const dbFilesCount = dbFiles.length;
 
-  // Determine target conversation(s)
+  // Determine target conversation(s): when a specific convId is requested, parse ONLY that target for instant window switching
   const wantSpecific = Boolean(convId && convId !== "auto" && convId !== "all");
   let selectedDbs = dbFiles.slice(0, Math.max(1, maxConversations));
   if (wantSpecific) {
     const match = dbFiles.find((d) => d.id === convId);
-    if (match) {
-      selectedDbs = [match, ...selectedDbs.filter((d) => d.id !== convId)].slice(0, Math.max(1, maxConversations));
-    }
+    selectedDbs = match ? [match] : [];
   }
 
   const parsedConversations = [];

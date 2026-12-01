@@ -485,6 +485,75 @@ function writeJsonAtomicWithBackup(filePath, dataObj) {
   return backupPath;
 }
 
+/**
+ * Losslessly write a UTF-8 text/Markdown file with sibling `.bak` backup and atomic rename.
+ */
+function writeTextAtomicWithBackup(filePath, text) {
+  const parent = dirname(filePath);
+  mkdirSync(parent, { recursive: true });
+
+  let backupPath = null;
+  if (existsSync(filePath)) {
+    backupPath = `${filePath}.bak`;
+    copyFileSync(filePath, backupPath);
+  }
+
+  const content = String(text ?? "");
+  const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
+  writeFileSync(tmpPath, content, "utf8");
+  try {
+    renameSync(tmpPath, filePath);
+  } catch {
+    writeFileSync(filePath, content, "utf8");
+    try {
+      unlinkSync(tmpPath);
+    } catch {
+      // Ignore cleanup errors on locked temp files.
+    }
+  }
+  return backupPath;
+}
+
+const PROTECTED_PLUGIN_IDS = Object.freeze(["gemini-pulse", "theme-canvas"]);
+
+function isPathWithinDir(targetPath, parentDir) {
+  if (!targetPath || !parentDir) return false;
+  const resolvedTarget = resolve(String(targetPath));
+  const resolvedParent = resolve(String(parentDir));
+  return resolvedTarget === resolvedParent || resolvedTarget.startsWith(resolvedParent + sep);
+}
+
+function normalizeRuleFilename(rawName) {
+  const trimmed = String(rawName || "").trim();
+  if (!trimmed) throw new Error("规则文件名不能为空");
+  const withExt = trimmed.toLowerCase().endsWith(".md") ? trimmed : `${trimmed}.md`;
+  if (!isSafeSegment(withExt) || withExt.startsWith(".")) {
+    throw new Error(`非法规则文件名: ${rawName}`);
+  }
+  return withExt;
+}
+
+function normalizeFolderSlug(rawName, label = "名称") {
+  const trimmed = String(rawName || "").trim();
+  if (!trimmed) throw new Error(`${label}不能为空`);
+  if (!isSafeSegment(trimmed) || trimmed.startsWith(".") || /\s/.test(trimmed)) {
+    throw new Error(`${label}仅支持字母、数字、连字符或下划线，且不能包含路径分隔符或空格: ${rawName}`);
+  }
+  return trimmed;
+}
+
+function moveDirToTrash(targetDir, trashFolderName) {
+  const resolved = resolve(targetDir);
+  const parentDir = dirname(resolved);
+  const base = basename(resolved);
+  const trashParent = join(parentDir, trashFolderName);
+  mkdirSync(trashParent, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const trashPath = join(trashParent, `${base}.${stamp}`);
+  renameSync(resolved, trashPath);
+  return trashPath;
+}
+
 function parseMarkdownFrontmatter(content) {
   if (typeof content !== "string") return { meta: {}, body: "" };
   const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
@@ -2290,6 +2359,697 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
     }
 
     throw new Error(`Unsupported kind "${kind}"; expected "plugin" or "skill"`);
+  }
+
+  // ---------------- CRUD Helpers & Operations (MCP / Rules / Skills / Plugins) ----------------
+
+  _resolveWritableRoot(scope = null, workspaceDir = this.workspaceDir) {
+    const roots = this._getConfigRoots(workspaceDir);
+    if (scope === "workspace") {
+      const ws = roots.find((r) => r.kind === "workspace");
+      if (!ws) throw new Error("当前未检测到有效项目工作区路径，无法写入项目级配置");
+      return ws;
+    }
+    const homeRoots = roots.filter((r) => r.kind === "home");
+    if (scope) {
+      const exact = homeRoots.find((r) => r.scope === scope);
+      if (exact) return exact;
+    }
+    return (
+      homeRoots.find((r) => r.scope === "sandbox") ||
+      homeRoots.find((r) => r.scope === "global") ||
+      homeRoots[0] ||
+      roots[0] ||
+      null
+    );
+  }
+
+  _getManagedRootDirs(workspaceDir = this.workspaceDir) {
+    const roots = this._getConfigRoots(workspaceDir);
+    const dirs = [];
+    for (const r of roots) {
+      if (r.kind === "home") {
+        if (r.geminiDir) dirs.push(resolve(r.geminiDir));
+        if (r.configDir) dirs.push(resolve(r.configDir));
+        if (Array.isArray(r.extraSkillBuckets)) {
+          for (const b of r.extraSkillBuckets) {
+            if (b.activeDir) dirs.push(resolve(dirname(b.activeDir)));
+          }
+        }
+      } else {
+        if (r.configDir) dirs.push(resolve(r.configDir));
+        if (r.workspaceDir) dirs.push(resolve(r.workspaceDir));
+      }
+    }
+    return Array.from(new Set(dirs));
+  }
+
+  _assertManagedPath(targetPath, workspaceDir = this.workspaceDir) {
+    const resolved = resolve(String(targetPath || ""));
+    const allowed = this._getManagedRootDirs(workspaceDir);
+    if (!allowed.some((d) => isPathWithinDir(resolved, d))) {
+      throw new Error("目标路径超出受管配置目录，已拦截操作");
+    }
+    return resolved;
+  }
+
+  // --- MCP CRUD ---
+
+  getMcpServerDetail({
+    scope = null,
+    serverName,
+    pluginName = null,
+    configPath = null,
+    workspaceDir = this.workspaceDir
+  }) {
+    const target = this._resolveMcpTarget({ scope, serverName, workspaceDir, pluginName, configPath });
+    const cfg = target.serversMap[serverName];
+    const profile = this._computeServerTokenProfile(serverName, cfg);
+    const isPlugin = target.scope === "plugin";
+    return {
+      ok: true,
+      name: serverName,
+      scope: target.scope,
+      scopeLabel: target.scopeLabel || getScopeLabel(target.scope),
+      pluginName: target.pluginName || null,
+      configPath: target.configPath,
+      displayPath: sanitizePath(target.configPath),
+      canEdit: !isPlugin,
+      canDelete: !isPlugin,
+      transport: cfg.url || cfg.serverUrl ? "http" : "stdio",
+      command: cfg.command || "",
+      args: Array.isArray(cfg.args) ? [...cfg.args] : [],
+      env: cfg.env && typeof cfg.env === "object" && !Array.isArray(cfg.env) ? { ...cfg.env } : {},
+      url: cfg.url || cfg.serverUrl || "",
+      headers: cfg.headers && typeof cfg.headers === "object" && !Array.isArray(cfg.headers) ? { ...cfg.headers } : {},
+      disabled: Boolean(cfg.disabled),
+      eager: Boolean(cfg.eager),
+      enabledTools: Array.isArray(cfg.enabledTools) ? [...cfg.enabledTools] : null,
+      rawConfig: { ...cfg },
+      ...profile
+    };
+  }
+
+  upsertMcpServer({
+    mode = "upsert",
+    scope = null,
+    serverName,
+    originalServerName = null,
+    configPath = null,
+    config = {},
+    replaceRaw = false,
+    workspaceDir = this.workspaceDir
+  }) {
+    const cleanName = String(serverName || "").trim();
+    if (!cleanName || !isSafeSegment(cleanName)) {
+      throw new Error("MCP 服务名无效（不能包含路径分隔符或为空）");
+    }
+    if (scope === "plugin") {
+      throw new Error("插件内置 MCP 仅支持开关与工具白名单控制，不可在此修改源码");
+    }
+
+    let targetPath = "";
+    let targetScope = scope || "sandbox";
+    let targetScopeLabel = getScopeLabel(targetScope);
+
+    if (mode === "update" && configPath) {
+      targetPath = this._assertManagedPath(configPath, workspaceDir);
+      const sources = this._getMcpConfigSources(workspaceDir);
+      const matchedSrc = sources.find((s) => resolve(s.configPath) === targetPath);
+      if (matchedSrc) {
+        if (matchedSrc.scope === "plugin") {
+          throw new Error("插件内置 MCP 不支持直接修改");
+        }
+        targetScope = matchedSrc.scope;
+        targetScopeLabel = matchedSrc.scopeLabel || getScopeLabel(matchedSrc.scope);
+      }
+    } else {
+      const root = this._resolveWritableRoot(scope, workspaceDir);
+      if (!root || !root.mcpConfig) {
+        throw new Error("未找到可写入的 mcp_config.json 目标作用域");
+      }
+      targetPath = resolve(root.mcpConfig);
+      targetScope = root.scope;
+      targetScopeLabel = root.scopeLabel || getScopeLabel(root.scope);
+    }
+
+    const doc = existsSync(targetPath) ? readJsonLoose(targetPath) : { mcpServers: {} };
+    let mapKey = "mcpServers";
+    if (!doc.mcpServers && doc.servers && typeof doc.servers === "object" && !Array.isArray(doc.servers)) {
+      mapKey = "servers";
+    }
+    if (!doc[mapKey] || typeof doc[mapKey] !== "object" || Array.isArray(doc[mapKey])) {
+      doc[mapKey] = {};
+    }
+    const serversMap = doc[mapKey];
+
+    const origName = originalServerName ? String(originalServerName).trim() : "";
+    const isRename = Boolean(origName && origName !== cleanName);
+
+    if (mode === "create" && serversMap[cleanName]) {
+      throw new Error(`该作用域已存在同名 MCP 服务 "${cleanName}"`);
+    }
+    if (isRename && serversMap[cleanName]) {
+      throw new Error(`目标名称 "${cleanName}" 已存在，请换一个名称`);
+    }
+
+    const prevEntry =
+      (origName && serversMap[origName] && typeof serversMap[origName] === "object"
+        ? serversMap[origName]
+        : serversMap[cleanName] && typeof serversMap[cleanName] === "object"
+          ? serversMap[cleanName]
+          : {}) || {};
+
+    let nextEntry;
+    if (replaceRaw && config && typeof config === "object" && !Array.isArray(config)) {
+      nextEntry = { ...config };
+    } else {
+      const patch = config && typeof config === "object" && !Array.isArray(config) ? config : {};
+      nextEntry = { ...prevEntry };
+      const transport = patch.transport === "http" ? "http" : patch.transport === "stdio" ? "stdio" : (patch.url ? "http" : "stdio");
+      if (transport === "http") {
+        const urlVal = String(patch.url || "").trim();
+        if (!urlVal) throw new Error("HTTP 模式必须填写远程服务 URL");
+        delete nextEntry.command;
+        delete nextEntry.args;
+        if ("serverUrl" in nextEntry && !("url" in nextEntry)) {
+          nextEntry.serverUrl = urlVal;
+        } else {
+          nextEntry.url = urlVal;
+          delete nextEntry.serverUrl;
+        }
+        if (patch.headers && typeof patch.headers === "object" && !Array.isArray(patch.headers)) {
+          if (Object.keys(patch.headers).length > 0) nextEntry.headers = patch.headers;
+          else delete nextEntry.headers;
+        }
+      } else {
+        const cmdVal = String(patch.command || "").trim();
+        if (!cmdVal) throw new Error("Stdio 模式必须填写启动命令 (command)");
+        delete nextEntry.url;
+        delete nextEntry.serverUrl;
+        delete nextEntry.headers;
+        nextEntry.command = cmdVal;
+        if (Array.isArray(patch.args)) {
+          nextEntry.args = patch.args.map(String).filter((x) => x.length > 0);
+        } else if (!Array.isArray(nextEntry.args)) {
+          nextEntry.args = [];
+        }
+        if (patch.env && typeof patch.env === "object" && !Array.isArray(patch.env)) {
+          if (Object.keys(patch.env).length > 0) nextEntry.env = patch.env;
+          else delete nextEntry.env;
+        }
+      }
+      if (typeof patch.eager === "boolean") nextEntry.eager = patch.eager;
+      if (typeof patch.disabled === "boolean") nextEntry.disabled = patch.disabled;
+    }
+
+    if (isRename && serversMap[origName]) {
+      delete serversMap[origName];
+    }
+    serversMap[cleanName] = nextEntry;
+
+    const backupPath = writeJsonAtomicWithBackup(targetPath, doc);
+    return {
+      ok: true,
+      mode: mode === "create" ? "create" : "update",
+      serverName: cleanName,
+      originalServerName: origName || cleanName,
+      scope: targetScope,
+      scopeLabel: targetScopeLabel,
+      configPath: targetPath,
+      backupPath
+    };
+  }
+
+  deleteMcpServer({
+    scope = null,
+    serverName,
+    pluginName = null,
+    configPath = null,
+    workspaceDir = this.workspaceDir
+  }) {
+    const target = this._resolveMcpTarget({ scope, serverName, workspaceDir, pluginName, configPath });
+    if (target.scope === "plugin") {
+      throw new Error("插件内置 MCP 不可单独删除，请改用开关或管理对应插件");
+    }
+    this._assertManagedPath(target.configPath, workspaceDir);
+    delete target.serversMap[serverName];
+    const backupPath = writeJsonAtomicWithBackup(target.configPath, target.doc);
+    return {
+      ok: true,
+      deleted: true,
+      serverName,
+      scope: target.scope,
+      scopeLabel: target.scopeLabel || getScopeLabel(target.scope),
+      configPath: target.configPath,
+      backupPath
+    };
+  }
+
+  // --- Rules CRUD ---
+
+  _findScannedRule({ ruleId = "", scope = null, configPath = null, path = null, workspaceDir = this.workspaceDir }) {
+    const rules = this.scanRules(workspaceDir);
+    const hintPath = path || configPath ? resolve(String(path || configPath)) : "";
+    if (hintPath) {
+      const byPath = rules.find((r) => resolve(r.path) === hintPath);
+      if (byPath) return byPath;
+    }
+    if (ruleId && scope) {
+      const byBoth = rules.find((r) => r.ruleId === ruleId && r.scope === scope);
+      if (byBoth) return byBoth;
+    }
+    if (ruleId) {
+      const byId = rules.find((r) => r.ruleId === ruleId);
+      if (byId) return byId;
+    }
+    return null;
+  }
+
+  getRuleDetail({ ruleId = "", scope = null, configPath = null, path = null, workspaceDir = this.workspaceDir }) {
+    const rule = this._findScannedRule({ ruleId, scope, configPath, path, workspaceDir });
+    if (!rule) throw new Error(`未找到目标规则 "${ruleId || path || ""}"`);
+    this._assertManagedPath(rule.path, workspaceDir);
+    const content = readFileSync(rule.path, "utf8");
+    const isPlugin = rule.scope === "plugin";
+    const isDeletable = !isPlugin && (rule.toggleMethod === "suffix" || rule.toggleMethod === "rules.json");
+    return {
+      ok: true,
+      ...rule,
+      displayPath: sanitizePath(rule.path),
+      content,
+      canEdit: !isPlugin,
+      canDelete: isDeletable
+    };
+  }
+
+  upsertRule({
+    mode = "upsert",
+    scope = null,
+    filename,
+    originalPath = null,
+    content = "",
+    workspaceDir = this.workspaceDir
+  }) {
+    const cleanName = normalizeRuleFilename(filename);
+    const bodyText = String(content ?? "");
+
+    if (mode === "update" && originalPath) {
+      const resolvedOrig = this._assertManagedPath(originalPath, workspaceDir);
+      if (!existsSync(resolvedOrig)) {
+        throw new Error("原规则文件不存在，可能已被移动或删除");
+      }
+      const isDisabledSuffix = resolvedOrig.endsWith(".md.disabled");
+      const origBase = isDisabledSuffix
+        ? basename(resolvedOrig).slice(0, -".disabled".length)
+        : basename(resolvedOrig);
+      const parentDir = dirname(resolvedOrig);
+      const isRootDoc =
+        (origBase === "AGENTS.md" || origBase === "GEMINI.md") &&
+        basename(parentDir) !== "rules" &&
+        basename(parentDir) !== "global_workflows";
+
+      if (origBase !== cleanName && !isRootDoc) {
+        const nextFilePath = join(parentDir, isDisabledSuffix ? `${cleanName}.disabled` : cleanName);
+        const altFilePath = join(parentDir, isDisabledSuffix ? cleanName : `${cleanName}.disabled`);
+        if (existsSync(nextFilePath) || existsSync(altFilePath)) {
+          throw new Error(`同目录下已存在同名规则 "${cleanName}"`);
+        }
+        const backupPath = `${resolvedOrig}.bak`;
+        copyFileSync(resolvedOrig, backupPath);
+        writeTextAtomicWithBackup(nextFilePath, bodyText);
+        unlinkSync(resolvedOrig);
+        return {
+          ok: true,
+          mode: "update",
+          filename: cleanName,
+          path: resolve(nextFilePath),
+          displayPath: sanitizePath(nextFilePath),
+          tokens: estimateMixedTokens(bodyText),
+          backupPath
+        };
+      }
+
+      const backupPath = writeTextAtomicWithBackup(resolvedOrig, bodyText);
+      return {
+        ok: true,
+        mode: "update",
+        filename: origBase,
+        path: resolvedOrig,
+        displayPath: sanitizePath(resolvedOrig),
+        tokens: estimateMixedTokens(bodyText),
+        backupPath
+      };
+    }
+
+    // Create new rule in target scope's rulesDir
+    const root = this._resolveWritableRoot(scope, workspaceDir);
+    if (!root || !root.rulesDir) {
+      throw new Error("未找到可写入的 Rules 目录");
+    }
+    const targetPath = resolve(join(root.rulesDir, cleanName));
+    if (existsSync(targetPath) || existsSync(`${targetPath}.disabled`)) {
+      throw new Error(`该作用域已存在同名规则 "${cleanName}"`);
+    }
+    mkdirSync(root.rulesDir, { recursive: true });
+    writeTextAtomicWithBackup(targetPath, bodyText);
+    return {
+      ok: true,
+      mode: "create",
+      filename: cleanName,
+      scope: root.scope,
+      scopeLabel: root.scopeLabel || getScopeLabel(root.scope),
+      path: targetPath,
+      displayPath: sanitizePath(targetPath),
+      tokens: estimateMixedTokens(bodyText)
+    };
+  }
+
+  deleteRule({ ruleId = "", scope = null, configPath = null, path = null, workspaceDir = this.workspaceDir }) {
+    const rule = this._findScannedRule({ ruleId, scope, configPath, path, workspaceDir });
+    if (!rule) throw new Error(`未找到目标规则 "${ruleId || path || ""}"`);
+    if (rule.scope === "plugin" || (rule.toggleMethod !== "suffix" && rule.toggleMethod !== "rules.json")) {
+      throw new Error("项目根文档或插件内建规则受保护，不可在此删除");
+    }
+    const targetPath = this._assertManagedPath(rule.path, workspaceDir);
+    const backupPath = `${targetPath}.bak`;
+    if (existsSync(targetPath)) {
+      copyFileSync(targetPath, backupPath);
+      unlinkSync(targetPath);
+    }
+
+    // Clean workspace .agents/rules.json exclude entry if present
+    if (rule.scope === "workspace" && rule.configPath && existsSync(rule.configPath)) {
+      try {
+        const doc = readJsonLoose(rule.configPath);
+        if (Array.isArray(doc?.exclude)) {
+          const rel = `.agents/rules/${rule.name}`;
+          const nextEx = doc.exclude.filter((item) => item !== rule.name && item !== rel);
+          if (nextEx.length !== doc.exclude.length) {
+            doc.exclude = nextEx;
+            writeJsonAtomicWithBackup(rule.configPath, doc);
+          }
+        }
+      } catch {}
+    }
+
+    return {
+      ok: true,
+      deleted: true,
+      ruleId: rule.ruleId,
+      name: rule.name,
+      scope: rule.scope,
+      backupPath
+    };
+  }
+
+  // --- Standalone Skills CRUD ---
+
+  _findScannedSkill({ id = "", scope = null, configPath = null, path = null, workspaceDir = this.workspaceDir }) {
+    const skills = this.scanStandaloneSkills(workspaceDir);
+    const hintPath = path || configPath ? resolve(String(path || configPath)) : "";
+    if (hintPath) {
+      const byPath = skills.find((sk) => resolve(sk.path) === hintPath);
+      if (byPath) return byPath;
+    }
+    if (id && scope) {
+      const byBoth = skills.find((sk) => (sk.id === id || sk.dirName === id) && sk.scope === scope);
+      if (byBoth) return byBoth;
+    }
+    if (id) {
+      const byId = skills.find((sk) => sk.id === id || sk.dirName === id);
+      if (byId) return byId;
+    }
+    return null;
+  }
+
+  getSkillDetail({ id = "", scope = null, configPath = null, path = null, workspaceDir = this.workspaceDir }) {
+    const sk = this._findScannedSkill({ id, scope, configPath, path, workspaceDir });
+    if (!sk) throw new Error(`未找到目标 Skill "${id || path || ""}"`);
+    this._assertManagedPath(sk.path, workspaceDir);
+    const skillMdPath = join(sk.path, "SKILL.md");
+    const content = existsSync(skillMdPath) ? readFileSync(skillMdPath, "utf8") : "";
+    return {
+      ok: true,
+      ...sk,
+      displayPath: sanitizePath(sk.path),
+      skillMdPath,
+      content,
+      canEdit: true,
+      canDelete: true
+    };
+  }
+
+  upsertSkill({
+    mode = "upsert",
+    scope = null,
+    dirName,
+    originalPath = null,
+    name = "",
+    description = "",
+    content = "",
+    workspaceDir = this.workspaceDir
+  }) {
+    const cleanDir = normalizeFolderSlug(dirName, "Skill 目录标识");
+    const rawContent = String(content ?? "");
+    const hasFm = /^---\r?\n[\s\S]*?\r?\n---/.test(rawContent);
+    const displayTitle = String(name || cleanDir).trim() || cleanDir;
+    const descText = String(description || "").trim();
+    const finalContent = hasFm
+      ? rawContent
+      : `---\nname: ${displayTitle}\ndescription: ${descText || "自定义 Antigravity Skill"}\n---\n\n${rawContent || "# " + displayTitle + "\n\n在此编写该技能的使用时机与步骤说明。\n"}`;
+
+    if (mode === "update" && originalPath) {
+      const resolvedDir = this._assertManagedPath(originalPath, workspaceDir);
+      if (!existsSync(resolvedDir)) {
+        throw new Error("原 Skill 目录不存在");
+      }
+      const skillMdPath = join(resolvedDir, "SKILL.md");
+      const backupPath = writeTextAtomicWithBackup(skillMdPath, finalContent);
+      return {
+        ok: true,
+        mode: "update",
+        dirName: basename(resolvedDir),
+        path: resolvedDir,
+        displayPath: sanitizePath(resolvedDir),
+        tokens: estimateMixedTokens(finalContent),
+        backupPath
+      };
+    }
+
+    const root = this._resolveWritableRoot(scope, workspaceDir);
+    if (!root || !root.skillsDir) {
+      throw new Error("未找到可写入的 Skills 目录");
+    }
+    const targetDir = resolve(join(root.skillsDir, cleanDir));
+    const disabledDup = root.disabledSkillsDir ? resolve(join(root.disabledSkillsDir, cleanDir)) : "";
+    if (existsSync(targetDir) || (disabledDup && existsSync(disabledDup))) {
+      throw new Error(`该作用域已存在同名 Skill "${cleanDir}"`);
+    }
+    mkdirSync(targetDir, { recursive: true });
+    writeTextAtomicWithBackup(join(targetDir, "SKILL.md"), finalContent);
+    return {
+      ok: true,
+      mode: "create",
+      id: `${root.scope}:${cleanDir}`,
+      dirName: cleanDir,
+      scope: root.scope,
+      scopeLabel: root.scopeLabel || getScopeLabel(root.scope),
+      path: targetDir,
+      displayPath: sanitizePath(targetDir),
+      tokens: estimateMixedTokens(finalContent)
+    };
+  }
+
+  deleteSkill({ id = "", scope = null, configPath = null, path = null, workspaceDir = this.workspaceDir }) {
+    const sk = this._findScannedSkill({ id, scope, configPath, path, workspaceDir });
+    if (!sk) throw new Error(`未找到目标 Skill "${id || path || ""}"`);
+    const resolvedDir = this._assertManagedPath(sk.path, workspaceDir);
+    const trashPath = moveDirToTrash(resolvedDir, ".skills-trash");
+    return {
+      ok: true,
+      deleted: true,
+      id: sk.id,
+      dirName: sk.dirName,
+      scope: sk.scope,
+      trashPath: sanitizePath(trashPath)
+    };
+  }
+
+  // --- Plugins CRUD ---
+
+  _findScannedPlugin({ id = "", scope = null, configPath = null, path = null, workspaceDir = this.workspaceDir }) {
+    const plugins = this.scanPlugins(workspaceDir);
+    const hintPath = path ? resolve(String(path)) : "";
+    if (hintPath) {
+      const byPath = plugins.find((p) => resolve(p.path) === hintPath);
+      if (byPath) return byPath;
+    }
+    if (id && scope) {
+      const byBoth = plugins.find((p) => (p.id === id || p.dirName === id) && p.scope === scope);
+      if (byBoth) return byBoth;
+    }
+    if (id) {
+      const byId = plugins.find((p) => p.id === id || p.dirName === id);
+      if (byId) return byId;
+    }
+    return null;
+  }
+
+  getPluginDetail({ id = "", scope = null, configPath = null, path = null, workspaceDir = this.workspaceDir }) {
+    const p = this._findScannedPlugin({ id, scope, configPath, path, workspaceDir });
+    if (!p) throw new Error(`未找到目标插件 "${id || path || ""}"`);
+    this._assertManagedPath(p.path, workspaceDir);
+    const manifestPath = join(p.path, "plugin.json");
+    const manifest = existsSync(manifestPath) ? readJsonSafe(manifestPath, {}) : {};
+    const isProtected = PROTECTED_PLUGIN_IDS.includes(p.dirName);
+
+    const rulesList = [];
+    const pRulesDir = join(p.path, "rules");
+    if (existsSync(pRulesDir)) {
+      try {
+        for (const ent of readdirSync(pRulesDir, { withFileTypes: true })) {
+          if (ent.isFile() && ent.name.endsWith(".md")) rulesList.push(ent.name);
+        }
+      } catch {}
+    }
+
+    const skillsList = [];
+    const pSkillsDir = join(p.path, "skills");
+    if (existsSync(pSkillsDir)) {
+      try {
+        for (const ent of readdirSync(pSkillsDir, { withFileTypes: true })) {
+          if (isDirectoryEntry(pSkillsDir, ent) && !ent.name.startsWith(".")) skillsList.push(ent.name);
+        }
+      } catch {}
+    }
+
+    return {
+      ok: true,
+      ...p,
+      displayPath: sanitizePath(p.path),
+      manifestPath,
+      manifest: manifest || {},
+      rulesList,
+      skillsList,
+      protected: isProtected,
+      canEdit: true,
+      canDelete: !isProtected
+    };
+  }
+
+  upsertPlugin({
+    mode = "upsert",
+    scope = null,
+    dirName,
+    originalPath = null,
+    name = "",
+    displayName = "",
+    version = "1.0.0",
+    description = "",
+    workspaceDir = this.workspaceDir
+  }) {
+    const cleanDir = normalizeFolderSlug(dirName, "插件目录 ID");
+    const cleanName = String(name || cleanDir).trim() || cleanDir;
+    const cleanDisplay = String(displayName || cleanName).trim() || cleanName;
+    const cleanVer = String(version || "1.0.0").trim() || "1.0.0";
+    const cleanDesc = String(description || "").trim();
+
+    if (mode === "update" && originalPath) {
+      const resolvedDir = this._assertManagedPath(originalPath, workspaceDir);
+      if (!existsSync(resolvedDir)) {
+        throw new Error("原插件目录不存在");
+      }
+      const manifestPath = join(resolvedDir, "plugin.json");
+      const prev = existsSync(manifestPath) ? readJsonSafe(manifestPath, {}) : {};
+      const nextManifest = {
+        ...(prev && typeof prev === "object" && !Array.isArray(prev) ? prev : {}),
+        name: cleanName,
+        displayName: cleanDisplay,
+        version: cleanVer,
+        description: cleanDesc
+      };
+      const backupPath = writeJsonAtomicWithBackup(manifestPath, nextManifest);
+      return {
+        ok: true,
+        mode: "update",
+        id: basename(resolvedDir),
+        dirName: basename(resolvedDir),
+        path: resolvedDir,
+        displayPath: sanitizePath(resolvedDir),
+        manifest: nextManifest,
+        backupPath
+      };
+    }
+
+    const root = this._resolveWritableRoot(scope, workspaceDir);
+    if (!root || !root.pluginsDir) {
+      throw new Error("未找到可写入的 Plugins 目录");
+    }
+    const targetDir = resolve(join(root.pluginsDir, cleanDir));
+    if (existsSync(targetDir)) {
+      throw new Error(`该作用域已存在同名插件 "${cleanDir}"`);
+    }
+    mkdirSync(targetDir, { recursive: true });
+    const manifest = {
+      name: cleanName,
+      displayName: cleanDisplay,
+      version: cleanVer,
+      description: cleanDesc
+    };
+    writeJsonAtomicWithBackup(join(targetDir, "plugin.json"), manifest);
+
+    // Enable in corresponding config.json if home scope
+    if (root.kind === "home" && root.configJson) {
+      const cfg = existsSync(root.configJson) ? readJsonSafe(root.configJson, {}) : {};
+      if (!cfg.plugins || typeof cfg.plugins !== "object" || Array.isArray(cfg.plugins)) {
+        cfg.plugins = {};
+      }
+      cfg.plugins[cleanDir] = { enabled: true };
+      writeJsonAtomicWithBackup(root.configJson, cfg);
+    }
+
+    return {
+      ok: true,
+      mode: "create",
+      id: cleanDir,
+      dirName: cleanDir,
+      scope: root.scope,
+      scopeLabel: root.scopeLabel || getScopeLabel(root.scope),
+      path: targetDir,
+      displayPath: sanitizePath(targetDir),
+      manifest
+    };
+  }
+
+  deletePlugin({ id = "", scope = null, configPath = null, path = null, workspaceDir = this.workspaceDir }) {
+    const p = this._findScannedPlugin({ id, scope, configPath, path, workspaceDir });
+    if (!p) throw new Error(`未找到目标插件 "${id || path || ""}"`);
+    if (PROTECTED_PLUGIN_IDS.includes(p.dirName)) {
+      throw new Error(`核心插件 "${p.dirName}" 受保护，不可删除`);
+    }
+    const resolvedDir = this._assertManagedPath(p.path, workspaceDir);
+    const trashPath = moveDirToTrash(resolvedDir, ".plugins-trash");
+
+    // Clean plugins[dirName] entry from config.json if present
+    if (p.configPath && p.configPath.endsWith(".json") && existsSync(p.configPath)) {
+      try {
+        const cfg = readJsonLoose(p.configPath);
+        if (cfg?.plugins && typeof cfg.plugins === "object" && p.dirName in cfg.plugins) {
+          delete cfg.plugins[p.dirName];
+          writeJsonAtomicWithBackup(p.configPath, cfg);
+        }
+      } catch {}
+    }
+
+    return {
+      ok: true,
+      deleted: true,
+      id: p.id,
+      dirName: p.dirName,
+      scope: p.scope,
+      trashPath: sanitizePath(trashPath)
+    };
   }
 
   listPresets(dataDir = this.dataDir, opts = {}) {

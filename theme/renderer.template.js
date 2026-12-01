@@ -2592,11 +2592,22 @@ html[data-agy-theme="off"][data-agy-dark="1"] #agy-cc-status-btn.open {
 }
 #agy-cc-status-btn .agy-cc-eco-pill,
 #agy-cc-status-btn .agy-cc-diet-pill {
+  display: inline-flex;
+  align-items: center;
   padding: 1.5px 5px;
   border-radius: 999px;
   font-size: 10px;
   font-weight: 700;
   line-height: 1.15;
+  white-space: nowrap;
+  word-break: keep-all;
+  flex-shrink: 0;
+}
+#agy-cc-status-btn .agy-cc-cache,
+#agy-cc-status-btn .agy-cc-quota {
+  white-space: nowrap;
+  word-break: keep-all;
+  flex-shrink: 0;
 }
 #agy-cc-status-btn .agy-cc-eco-pill {
   background: rgba(16, 185, 129, 0.14);
@@ -2645,22 +2656,89 @@ html[data-agy-dark="1"] #agy-eco-slider-bar {
   cursor: pointer;
   padding: 0;
 }
-.surface-composer .agy-composer-model-btn[data-agy-eco-active="1"]::after {
-  content: "省流建议:低/中";
-  display: inline-flex;
-  align-items: center;
-  margin-left: 5px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(16, 185, 129, 0.14);
-  color: #059669;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.2;
+/* Prevent vertical text squishing & duplicate eco pill when sidebar/drawer narrows composer */
+.surface-composer .agy-composer-model-btn {
+  white-space: nowrap;
+  word-break: keep-all;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-html[data-agy-dark="1"] .surface-composer .agy-composer-model-btn[data-agy-eco-active="1"]::after {
-  background: rgba(16, 185, 129, 0.20);
-  color: #6ee7b7;
+.surface-composer[data-agy-bar-density="compact"] .agy-composer-model-btn {
+  max-width: 156px;
+}
+.surface-composer[data-agy-bar-density="compact"] #agy-codex-ctx-btn {
+  gap: 6px;
+  padding: 0 6px;
+  margin-left: 2px;
+  margin-right: 2px;
+}
+.surface-composer[data-agy-bar-density="compact"] #agy-cc-status-btn {
+  gap: 4px;
+  padding: 0 6px;
+  margin-right: 2px;
+}
+.surface-composer[data-agy-bar-density="compact"] #agy-cc-status-btn .agy-cc-sep,
+.surface-composer[data-agy-bar-density="compact"] #agy-cc-status-btn .agy-cc-quota {
+  display: none;
+}
+
+.surface-composer[data-agy-bar-density="tight"] .agy-composer-model-btn {
+  max-width: 118px;
+}
+.surface-composer[data-agy-bar-density="tight"] #agy-codex-ctx-btn {
+  gap: 5px;
+  padding: 0 5px;
+  margin-left: 2px;
+  margin-right: 2px;
+  font-size: 11px;
+}
+.surface-composer[data-agy-bar-density="tight"] #agy-codex-ctx-btn .agy-qwk-item {
+  display: none;
+}
+.surface-composer[data-agy-bar-density="tight"] #agy-cc-status-btn {
+  gap: 3.5px;
+  padding: 0 5px;
+  margin-right: 2px;
+  font-size: 11px;
+}
+.surface-composer[data-agy-bar-density="tight"] #agy-cc-status-btn .agy-cc-sep,
+.surface-composer[data-agy-bar-density="tight"] #agy-cc-status-btn .agy-cc-quota,
+.surface-composer[data-agy-bar-density="tight"] #agy-cc-status-btn .agy-cc-cache-lbl {
+  display: none;
+}
+.surface-composer[data-agy-bar-density="tight"] #agy-cc-status-btn .agy-cc-eco-pill,
+.surface-composer[data-agy-bar-density="tight"] #agy-cc-status-btn .agy-cc-diet-pill {
+  padding: 1px 4px;
+  font-size: 9.5px;
+}
+
+.surface-composer[data-agy-bar-density="micro"] .agy-composer-model-btn {
+  max-width: 88px;
+}
+.surface-composer[data-agy-bar-density="micro"] #agy-codex-ctx-btn {
+  gap: 4px;
+  padding: 0 4px;
+  margin-left: 1px;
+  margin-right: 1px;
+  font-size: 10.5px;
+}
+.surface-composer[data-agy-bar-density="micro"] #agy-codex-ctx-btn .agy-q5h-item,
+.surface-composer[data-agy-bar-density="micro"] #agy-codex-ctx-btn .agy-qwk-item {
+  display: none;
+}
+.surface-composer[data-agy-bar-density="micro"] #agy-cc-status-btn {
+  gap: 3px;
+  padding: 0 4px;
+  margin-right: 1px;
+  font-size: 10.5px;
+}
+.surface-composer[data-agy-bar-density="micro"] #agy-cc-status-btn .agy-cc-sep,
+.surface-composer[data-agy-bar-density="micro"] #agy-cc-status-btn .agy-cc-quota,
+.surface-composer[data-agy-bar-density="micro"] #agy-cc-status-btn .agy-cc-cache-lbl,
+.surface-composer[data-agy-bar-density="micro"] #agy-cc-status-btn .agy-cc-eco-pill,
+.surface-composer[data-agy-bar-density="micro"] #agy-cc-status-btn .agy-cc-diet-pill {
+  display: none;
 }
 
 /* --- Bottom Bar Tri-Metric Telemetry Strip (Context / 5h Quota / Weekly Quota) --- */
@@ -2684,6 +2762,8 @@ html[data-agy-dark="1"] .surface-composer .agy-composer-model-btn[data-agy-eco-a
   cursor: pointer;
   user-select: none;
   flex-shrink: 0;
+  white-space: nowrap;
+  word-break: keep-all;
   transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
 }
 #agy-codex-ctx-btn:active {
@@ -5525,21 +5605,28 @@ html[data-agy-dark="1"] .agy-cc-preset-pill {
 
 .agy-cc-row-card {
   border-radius: 10px;
-  padding: 10px 11px;
-  background: rgba(255, 255, 255, 0.44);
-  border: 1px solid rgba(15, 23, 42, 0.07);
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.48);
+  border: 1px solid rgba(15, 23, 42, 0.075);
   margin-bottom: 8px;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 .agy-cc-row-card:last-child {
   margin-bottom: 0;
+}
+.agy-cc-row-card:hover {
+  border-color: rgba(15, 23, 42, 0.14);
 }
 .agy-cc-row-card.is-highlighted {
   border-color: #dc2626;
   box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18);
 }
 html[data-agy-dark="1"] .agy-cc-row-card {
-  background: rgba(255, 255, 255, 0.035);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.038);
+  border-color: rgba(255, 255, 255, 0.085);
+}
+html[data-agy-dark="1"] .agy-cc-row-card:hover {
+  border-color: rgba(255, 255, 255, 0.16);
 }
 .agy-cc-row-main {
   display: flex;
@@ -5573,6 +5660,447 @@ html[data-agy-dark="1"] .agy-cc-row-card {
   gap: 6px;
   margin-left: auto;
   max-width: 100%;
+}
+/* Tidy 2-Line Row Layout for Controls CRUD */
+.agy-cc-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.agy-cc-row-title-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: left;
+  font-weight: 700;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--gs-ink, #1b1f24);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.12s ease;
+}
+.agy-cc-row-title-btn:hover {
+  color: var(--gs-accent, #1a73e8);
+}
+.agy-cc-row-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.agy-cc-icon-mini {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: rgba(128, 138, 155, 0.10);
+  color: var(--gs-ink-2, #525d6d);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+html[data-agy-dark="1"] .agy-cc-icon-mini {
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(226, 232, 240, 0.78);
+}
+.agy-cc-icon-mini:hover {
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.13));
+  border-color: var(--gs-accent, #1a73e8);
+  color: var(--gs-accent, #1a73e8);
+}
+.agy-cc-row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+}
+.agy-cc-meta-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.agy-cc-meta-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.agy-cc-link-pill {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 138, 155, 0.22);
+  background: transparent;
+  color: var(--gs-ink-2, #525d6d);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+html[data-agy-dark="1"] .agy-cc-link-pill {
+  border-color: rgba(255, 255, 255, 0.13);
+  color: rgba(226, 232, 240, 0.80);
+}
+.agy-cc-link-pill:hover {
+  border-color: var(--gs-accent, #1a73e8);
+  color: var(--gs-accent, #1a73e8);
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.10));
+}
+.agy-cc-link-pill.danger {
+  border-color: rgba(220, 38, 38, 0.30);
+  background: rgba(220, 38, 38, 0.09);
+  color: #dc2626;
+}
+html[data-agy-dark="1"] .agy-cc-link-pill.danger {
+  color: #fca5a5;
+}
+.agy-cc-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.agy-cc-btn-add {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--gs-accent, #1a73e8);
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.11));
+  color: var(--gs-accent, #1a73e8);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+}
+html[data-agy-dark="1"] .agy-cc-btn-add {
+  background: rgba(96, 165, 250, 0.14);
+  border-color: rgba(96, 165, 250, 0.42);
+  color: #93c5fd;
+}
+.agy-cc-btn-add:hover {
+  background: var(--gs-accent, #1a73e8);
+  color: #ffffff;
+}
+html[data-agy-theme="codex"][data-agy-dark="1"] .agy-cc-btn-add:hover,
+html[data-agy-theme="off"][data-agy-dark="1"] .agy-cc-btn-add:hover {
+  background: #f3f3f6;
+  border-color: #f3f3f6;
+  color: #111113;
+}
+.agy-cc-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12px 0 7px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(128, 138, 155, 0.22);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--gs-ink-2, #525d6d);
+}
+/* Search & Scope Filter Bar */
+.agy-cc-filter-card {
+  padding: 10px 12px;
+}
+.agy-cc-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.agy-cc-search-icon {
+  position: absolute;
+  left: 10px;
+  font-size: 12px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.agy-cc-search-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 28px 0 28px;
+  border-radius: 8px;
+  border: 1px solid var(--gs-line, rgba(15, 23, 42, 0.12));
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--gs-ink, #1b1f24);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.14s ease;
+}
+html[data-agy-dark="1"] .agy-cc-search-input {
+  background: rgba(15, 18, 26, 0.65);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--gs-ink, #eef1f6);
+}
+.agy-cc-search-input:focus {
+  border-color: var(--gs-accent, #1a73e8);
+}
+.agy-cc-search-clear {
+  position: absolute;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(128, 138, 155, 0.20);
+  color: var(--gs-ink, #1b1f24);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.agy-cc-scope-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.agy-cc-scope-chip {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: rgba(128, 138, 155, 0.11);
+  color: var(--gs-ink-2, #525d6d);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+html[data-agy-dark="1"] .agy-cc-scope-chip {
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(226, 232, 240, 0.78);
+}
+.agy-cc-scope-chip.active {
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.15));
+  border-color: var(--gs-accent, #1a73e8);
+  color: var(--gs-accent, #1a73e8);
+}
+html[data-agy-dark="1"] .agy-cc-scope-chip.active {
+  background: rgba(96, 165, 250, 0.18);
+  border-color: rgba(96, 165, 250, 0.50);
+  color: #93c5fd;
+}
+/* Slide-Over CRUD Editor Sheet (Full-width inside Drawer — Zero Crowding!) */
+.agy-cc-crud-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--gs-bg, #f8fafc);
+  transform: translate3d(102%, 0, 0);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+.agy-cc-crud-sheet *,
+.agy-cc-crud-sheet *::before,
+.agy-cc-crud-sheet *::after {
+  box-sizing: border-box;
+}
+html[data-agy-theme="claude"]:not([data-agy-dark="1"]) .agy-cc-crud-sheet {
+  background: #faf6f0;
+}
+html[data-agy-dark="1"] .agy-cc-crud-sheet {
+  background: #141720;
+}
+.agy-cc-crud-sheet.open {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.agy-cc-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  flex-shrink: 0;
+}
+html[data-agy-dark="1"] .agy-cc-sheet-head {
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+}
+.agy-cc-sheet-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.agy-cc-sheet-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gs-ink, #1b1f24);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agy-cc-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 15px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.agy-cc-sheet-body::-webkit-scrollbar {
+  width: 6px;
+}
+.agy-cc-sheet-body::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(128, 138, 155, 0.28);
+}
+.agy-cc-sheet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.55);
+}
+html[data-agy-dark="1"] .agy-cc-sheet-foot {
+  border-top-color: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.025);
+}
+.agy-cc-sheet-foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+}
+.agy-cc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.agy-cc-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.agy-cc-field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--gs-ink, #1b1f24);
+}
+.agy-cc-field-hint {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--gs-ink-3, #64748b);
+}
+.agy-cc-sheet-textarea {
+  width: 100%;
+  min-height: 210px;
+  padding: 10px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--gs-line, rgba(15, 23, 42, 0.14));
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--gs-ink, #1b1f24);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.55;
+  resize: vertical;
+  outline: none;
+}
+html[data-agy-dark="1"] .agy-cc-sheet-textarea {
+  background: rgba(9, 12, 18, 0.72);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--gs-ink, #eef1f6);
+}
+.agy-cc-sheet-textarea:focus {
+  border-color: var(--gs-accent, #1a73e8);
+}
+.agy-cc-sheet-textarea.compact {
+  min-height: 76px;
+}
+.agy-cc-sheet-path {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(128, 138, 155, 0.09);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  color: var(--gs-ink-2, #525d6d);
+  word-break: break-all;
+}
+.agy-cc-sheet-summary {
+  padding: 10px 11px;
+  border-radius: 9px;
+  background: rgba(128, 138, 155, 0.08);
+  border: 1px solid rgba(128, 138, 155, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.agy-cc-sheet-error {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(220, 38, 38, 0.10);
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  color: #dc2626;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+html[data-agy-dark="1"] .agy-cc-sheet-error {
+  color: #fca5a5;
+}
+.agy-cc-btn.danger-solid {
+  background: #dc2626;
+  border-color: transparent;
+  color: #ffffff;
+}
+.agy-cc-btn.danger-solid:hover:not(:disabled) {
+  opacity: 0.90;
+  color: #ffffff;
+}
+.agy-cc-check-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--gs-ink, #1b1f24);
+  cursor: pointer;
 }
 .agy-cc-tools-drawer {
   margin-top: 9px;
@@ -8174,13 +8702,30 @@ function mountMuseHakimi() {
   }
 }
 
+function syncComposerBarDensity(composer) {
+  const el = composer || document.querySelector('.surface-composer');
+  if (!el) return;
+  try {
+    const w = el.getBoundingClientRect().width;
+    if (!w || w <= 0) return;
+    const density = w < 480 ? 'micro' : (w < 620 ? 'tight' : (w < 760 ? 'compact' : 'full'));
+    if (el.getAttribute('data-agy-bar-density') !== density) {
+      el.setAttribute('data-agy-bar-density', density);
+    }
+  } catch (_) {}
+}
+
 function bindComposerResizeObserver(composer) {
   if (!composer) return;
+  syncComposerBarDensity(composer);
   if (lastObservedComposer === composer) return;
   lastObservedComposer = composer;
   if (typeof ResizeObserver !== 'undefined') {
     if (!composerResizeObs) {
-      composerResizeObs = new ResizeObserver(() => scheduleLayoutMuseStage());
+      composerResizeObs = new ResizeObserver(() => {
+        syncComposerBarDensity(lastObservedComposer);
+        scheduleLayoutMuseStage();
+      });
     }
     composerResizeObs.disconnect();
     composerResizeObs.observe(composer);
@@ -9643,6 +10188,11 @@ if (!window.__AGY_GLOBAL_LISTENERS__) {
         event.stopPropagation();
         return;
       }
+      if (typeof closeCrudSheet === 'function' && closeCrudSheet()) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (typeof closeControlCenter === 'function' && closeControlCenter(true)) {
         event.preventDefault();
         event.stopPropagation();
@@ -9934,7 +10484,7 @@ if (typeof AGY_TELEMETRY_TOKEN !== 'undefined' && typeof AGY_TELEMETRY_TOKEN ===
   window.__agyTelemetryToken = '';
 }
 
-function connectTelemetryStream() {
+function connectTelemetryStream(forcedConvTitle) {
   if (window.__agyTelemetryRetryTimer) {
     window.clearTimeout(window.__agyTelemetryRetryTimer);
     window.__agyTelemetryRetryTimer = 0;
@@ -9943,7 +10493,12 @@ function connectTelemetryStream() {
     try { window.__agyTelemetryES.close(); } catch (_) {}
     window.__agyTelemetryES = null;
   }
-  const url = buildPulseUrl('/api/events?conv=auto&view=compact');
+  const convTitle = typeof forcedConvTitle === 'string'
+    ? forcedConvTitle.trim()
+    : (typeof detectActiveConversationTitleFromDom === 'function' ? detectActiveConversationTitleFromDom() : '');
+  window.__agyTelemetryConvTitle = convTitle;
+  const titleParam = convTitle ? ('&convTitle=' + encodeURIComponent(convTitle)) : '';
+  const url = buildPulseUrl('/api/events?conv=auto&view=compact' + titleParam);
   if (!url) return;
   try {
     const es = new EventSource(url);
@@ -9954,9 +10509,23 @@ function connectTelemetryStream() {
     es.onerror = () => {
       try { es.close(); } catch (_) {}
       if (window.__agyTelemetryES === es) window.__agyTelemetryES = null;
-      window.__agyTelemetryRetryTimer = window.setTimeout(connectTelemetryStream, 4000);
+      window.__agyTelemetryRetryTimer = window.setTimeout(() => connectTelemetryStream(), 4000);
     };
   } catch (_) {}
+}
+
+function syncTelemetryStreamConvTitle(nextTitle) {
+  const clean = String(nextTitle || '').trim();
+  if (!normalizeTelemetryPort(window.__agyTelemetryPort)) return;
+  if (window.__agyTelemetryES && (window.__agyTelemetryConvTitle || '') === clean) return;
+  if (window.__agyTelemetrySwitchTimer) {
+    window.clearTimeout(window.__agyTelemetrySwitchTimer);
+  }
+  window.__agyTelemetrySwitchTimer = window.setTimeout(() => {
+    window.__agyTelemetrySwitchTimer = 0;
+    if (window.__agyTelemetryES && (window.__agyTelemetryConvTitle || '') === clean) return;
+    connectTelemetryStream(clean);
+  }, 40);
 }
 
 window.__agySetTelemetry = function(nextPort, nextToken) {
@@ -13358,6 +13927,17 @@ const ccState = {
   expandedServers: new Set(),
   highlightKey: '',
   savingPreset: false,
+  controlsFilter: { query: '', scope: 'all' },
+  crudSheet: {
+    open: false,
+    kind: '',
+    mode: 'create',
+    loading: false,
+    saving: false,
+    confirmDelete: false,
+    error: '',
+    data: null
+  },
   rollingTarget: 0,
   rollingCurrent: 0,
   rollingRafId: 0,
@@ -13368,6 +13948,9 @@ const ccState = {
   deferredPanelsTimer: 0,
   lastObservedConvTitle: '',
   convSwitchTimer: 0,
+  convSwitchFollowupTimer: 0,
+  lastConvCheckAt: 0,
+  fetchSeq: 0,
   viewPillTimer: 0,
   sheenTimer: 0,
   subPulseTimer: 0,
@@ -13686,6 +14269,18 @@ function cleanDomConversationTitle(rawText) {
   return txt.length > 96 ? txt.slice(0, 96) : txt;
 }
 
+function extractSidebarRowTitle(row) {
+  if (!row || isOwnControlElement(row)) return '';
+  try {
+    const titleNode = row.querySelector('[data-testid*="title"], .truncate, [class*="truncate"]');
+    const raw = titleNode ? titleNode.textContent : (row.innerText ? row.innerText.split('\n')[0] : row.textContent);
+    const t = cleanDomConversationTitle(raw);
+    if (t) return t;
+    return cleanDomConversationTitle(row.textContent);
+  } catch (_) {}
+  return '';
+}
+
 function detectActiveConversationTitleFromDom() {
   try {
     const directSelectors = [
@@ -13966,12 +14561,13 @@ function getControlCenterViewModel() {
   const todaySavedTokens = Number(srv.todaySavedTokens ?? srv.savedTodayTokens ?? ccTel.todaySavedTokens ?? 0);
   const ctrlTotals = srv.totals || srv.controlsSummary || {};
   const residentToolsTokens = Number(
-    ctrlTotals.estimatedResidentContextTokens ??
     srv.residentToolsTokens ??
+    ctrlTotals.estimatedResidentContextTokens ??
     srv.residentOverheadTokens ??
     ccTel.residentToolsTokens ??
     0
   );
+  const perTurnSavedTokens = Number(srv.perTurnSavedTokens ?? ccTel.perTurnSavedTokens ?? 0);
   const estimatedPerTurnSavings = Number(srv.estimatedPerTurnSavings ?? srv.perTurnSavedTokens ?? ccState.rollingTarget ?? 0);
 
   const settingsObj = srv.settings || srv.toolbox || ccTel.toolbox || {};
@@ -14043,6 +14639,7 @@ function getControlCenterViewModel() {
       : { code: 'warn', label: '待激活', color: '#f59e0b' },
     todaySavedTokens,
     residentToolsTokens,
+    perTurnSavedTokens,
     estimatedPerTurnSavings,
     findings: viewState.mode === 'live' ? findings : [],
     auditBaseline: srv.auditBaseline || null,
@@ -14129,8 +14726,16 @@ function updateControlCenterStatusButton(payload) {
   if (dotEl && dotEl.getAttribute('data-grade') !== grade.code) {
     dotEl.setAttribute('data-grade', grade.code);
   }
-  const cacheText = '缓存 ' + (cachePct !== null ? (cachePct + '%') : '--%');
-  if (cacheEl && cacheEl.textContent !== cacheText) cacheEl.textContent = cacheText;
+  const cachePctStr = cachePct !== null ? (cachePct + '%') : '--%';
+  if (cacheEl) {
+    const cacheValEl = cacheEl.querySelector('.agy-cc-cache-val');
+    if (cacheValEl) {
+      if (cacheValEl.textContent !== cachePctStr) cacheValEl.textContent = cachePctStr;
+    } else {
+      const cacheText = '缓存 ' + cachePctStr;
+      if (cacheEl.textContent !== cacheText) cacheEl.textContent = cacheText;
+    }
+  }
   const quotaText = '配额 ' + (quotaPct !== null ? (quotaPct + '%') : '--%');
   if (quotaEl && quotaEl.textContent !== quotaText) quotaEl.textContent = quotaText;
 
@@ -14190,86 +14795,148 @@ async function loadToolboxSettingsOnce(force) {
 async function refreshControlCenterState(opts) {
   const silent = Boolean(opts && opts.silent);
   const refreshQuota = Boolean(opts && opts.refreshQuota);
+  const fastSwitch = Boolean(opts && opts.fastSwitch);
+  const reqSeq = ++ccState.fetchSeq;
   if (!silent) {
     ccState.loading = true;
     renderControlCenter();
   }
-  const wsParam = ccState.ignorePreview.workspacePath ? ('&workspace=' + encodeURIComponent(ccState.ignorePreview.workspacePath)) : '';
-  const domTitle = detectActiveConversationTitleFromDom();
+  const wsParam = (ccState.ignorePreview.userEdited && ccState.ignorePreview.workspacePath)
+    ? ('&workspace=' + encodeURIComponent(ccState.ignorePreview.workspacePath))
+    : '';
+  const domTitle = (opts && typeof opts.convTitle === 'string')
+    ? opts.convTitle.trim()
+    : detectActiveConversationTitleFromDom();
   const titleParam = domTitle ? ('&convTitle=' + encodeURIComponent(domTitle)) : '';
   const ovUrl = '/api/control-center/overview?conv=auto' + (refreshQuota ? '&refresh=1' : '') + wsParam + titleParam;
   const ctUrl = '/api/control-center/controls?conv=auto' + wsParam + titleParam;
+  syncTelemetryStreamConvTitle(domTitle);
 
-  const [ovRes, ctRes] = await Promise.all([ccFetchJson(ovUrl), ccFetchJson(ctUrl)]);
-  ccState.loading = false;
-  ccState.hasAttemptedFetch = true;
+  const applyResponseState = (ovRes, ctRes) => {
+    if (reqSeq !== ccState.fetchSeq) return;
+    ccState.loading = false;
+    ccState.hasAttemptedFetch = true;
 
-  const ovReady = Boolean(ovRes.ok && ovRes.data && ovRes.data.ok === true);
-  ccState.sidecarV14Ready = ovReady;
+    const ovReady = Boolean(ovRes && ovRes.ok && ovRes.data && ovRes.data.ok === true);
+    if (ovRes) ccState.sidecarV14Ready = ovReady;
 
-  const prevConvId = ccState.serverState && ccState.serverState.activeConversationId;
-  const nextConvId = ovRes.ok && ovRes.data ? ovRes.data.activeConversationId : prevConvId;
-  if (prevConvId && nextConvId && prevConvId !== nextConvId) {
-    ccState.cacheBustPromptPreview = { visible: false, text: '', copied: false };
-    ccState.loopHandoffPreview = { visible: false, text: '', copied: false, loading: false };
-    ccState.handoffPreview = { visible: false, text: '', copied: false, loading: false };
+    const prevConvId = ccState.serverState && ccState.serverState.activeConversationId;
+    const nextConvId = ovRes && ovRes.ok && ovRes.data ? ovRes.data.activeConversationId : prevConvId;
+    if (prevConvId && nextConvId && prevConvId !== nextConvId) {
+      ccState.cacheBustPromptPreview = { visible: false, text: '', copied: false };
+      ccState.loopHandoffPreview = { visible: false, text: '', copied: false, loading: false };
+      ccState.handoffPreview = { visible: false, text: '', copied: false, loading: false };
+    }
+
+    const merged = Object.assign({}, ccState.serverState || {});
+    if (ovRes && ovRes.ok && ovRes.data) Object.assign(merged, ovRes.data);
+    if (ctRes && ctRes.ok && ctRes.data) Object.assign(merged, ctRes.data);
+    if (ctRes && ctRes.ok && ctRes.data && ctRes.data.totals && Number.isFinite(Number(ctRes.data.totals.estimatedResidentContextTokens))) {
+      merged.residentToolsTokens = Math.max(0, Math.round(Number(ctRes.data.totals.estimatedResidentContextTokens)));
+    } else if (ovRes && ovRes.ok && ovRes.data && Number.isFinite(Number(ovRes.data.residentToolsTokens))) {
+      merged.residentToolsTokens = Math.max(0, Math.round(Number(ovRes.data.residentToolsTokens)));
+    }
+
+    if ((ovRes && ovRes.ok && ovRes.data) || (ctRes && ctRes.ok && ctRes.data)) {
+      ccState.serverState = merged;
+      ccState.lastFetchedAt = Date.now();
+      const tb = merged.settings || merged.toolbox;
+      if (tb) {
+        if (typeof tb.autoEcoThinking === 'boolean') ccState.autoEco.enabled = tb.autoEcoThinking;
+        if (Number(tb.longConvThreshold) > 0) ccState.autoEco.longConvThreshold = Number(tb.longConvThreshold);
+        const rawTrunc2 = typeof tb.terminalTruncateEnabled === 'boolean' ? tb.terminalTruncateEnabled : tb.terminalTruncator;
+        if (typeof rawTrunc2 === 'boolean') ccState.autoEco.terminalTruncator = rawTrunc2;
+        writeLocalToolboxPrefs(ccState.autoEco);
+      }
+      const autoWs = merged.workspaceDir || (Array.isArray(merged.recentWorkspaces) && merged.recentWorkspaces[0]) || '';
+      if (autoWs && (!ccState.ignorePreview.userEdited || !ccState.ignorePreview.workspacePath)) {
+        ccState.ignorePreview.workspacePath = autoWs;
+      }
+      const perTurn = Number(merged.estimatedPerTurnSavings ?? merged.perTurnSavedTokens ?? 0);
+      if (perTurn > 0) animateRollingSavings(perTurn);
+    }
+
+    if (ovRes) {
+      if (ovReady) {
+        ccState.offlineNotice = '';
+      } else {
+        const errRes = !ovRes.ok ? ovRes : (ctRes && !ctRes.ok ? ctRes : ovRes);
+        if (errRes.error === 'endpoint_not_json') {
+          ccState.offlineNotice = '旧版 gemini-pulse 后台服务尚未重启，完全退出（Cmd+Q）并重新打开 Antigravity 一次即可激活 v1.4 全部开关与只读账本接口（当前展示实时遥测降级视图）。';
+        } else if (errRes.status === 0) {
+          ccState.offlineNotice = '未检测到 gemini-pulse 本地控制服务，当前展示已缓存的实时遥测数据。';
+        } else {
+          ccState.offlineNotice = '控制中心 v1.4 接口暂未就绪（' + String((ovRes.data && ovRes.data.message) || errRes.error || 'degraded') + '），当前处于安全降级模式。';
+        }
+      }
+    }
+    updateControlCenterStatusButton(window.__agyLastTelemetry);
+    if (ccState.isOpen) renderControlCenter(fastSwitch && !ctRes ? { activeOnly: true } : undefined);
+  };
+
+  const ovPromise = ccFetchJson(ovUrl);
+  const ctPromise = ccFetchJson(ctUrl);
+
+  if (fastSwitch && ccState.activeTab === 'overview') {
+    const ovRes = await ovPromise;
+    applyResponseState(ovRes, null);
+    const ctRes = await ctPromise;
+    applyResponseState(ovRes, ctRes);
+    return;
   }
 
-  const merged = Object.assign({}, ccState.serverState || {});
-  if (ovRes.ok && ovRes.data) Object.assign(merged, ovRes.data);
-  if (ctRes.ok && ctRes.data) Object.assign(merged, ctRes.data);
-
-  if ((ovRes.ok && ovRes.data) || (ctRes.ok && ctRes.data)) {
-    ccState.serverState = merged;
-    ccState.lastFetchedAt = Date.now();
-    const tb = merged.settings || merged.toolbox;
-    if (tb) {
-      if (typeof tb.autoEcoThinking === 'boolean') ccState.autoEco.enabled = tb.autoEcoThinking;
-      if (Number(tb.longConvThreshold) > 0) ccState.autoEco.longConvThreshold = Number(tb.longConvThreshold);
-      const rawTrunc2 = typeof tb.terminalTruncateEnabled === 'boolean' ? tb.terminalTruncateEnabled : tb.terminalTruncator;
-      if (typeof rawTrunc2 === 'boolean') ccState.autoEco.terminalTruncator = rawTrunc2;
-      writeLocalToolboxPrefs(ccState.autoEco);
-    }
-    const autoWs = merged.workspaceDir || (Array.isArray(merged.recentWorkspaces) && merged.recentWorkspaces[0]) || '';
-    if (autoWs && (!ccState.ignorePreview.userEdited || !ccState.ignorePreview.workspacePath)) {
-      ccState.ignorePreview.workspacePath = autoWs;
-    }
-    const perTurn = Number(merged.estimatedPerTurnSavings ?? merged.perTurnSavedTokens ?? 0);
-    if (perTurn > 0) animateRollingSavings(perTurn);
-  }
-
-  if (ovReady) {
-    ccState.offlineNotice = '';
-  } else {
-    const errRes = !ovRes.ok ? ovRes : (!ctRes.ok ? ctRes : ovRes);
-    if (errRes.error === 'endpoint_not_json') {
-      ccState.offlineNotice = '旧版 gemini-pulse 后台服务尚未重启，完全退出（Cmd+Q）并重新打开 Antigravity 一次即可激活 v1.4 全部开关与只读账本接口（当前展示实时遥测降级视图）。';
-    } else if (errRes.status === 0) {
-      ccState.offlineNotice = '未检测到 gemini-pulse 本地控制服务，当前展示已缓存的实时遥测数据。';
-    } else {
-      ccState.offlineNotice = '控制中心 v1.4 接口暂未就绪（' + String((ovRes.data && ovRes.data.message) || errRes.error || 'degraded') + '），当前处于安全降级模式。';
-    }
-  }
-  updateControlCenterStatusButton(window.__agyLastTelemetry);
-  if (ccState.isOpen) renderControlCenter();
+  const [ovRes, ctRes] = await Promise.all([ovPromise, ctPromise]);
+  applyResponseState(ovRes, ctRes);
 }
 
 function syncControlCenterFromTelemetry(payload) {
   if (!ccState.isOpen) return;
   if (!ccState.serverState) ccState.serverState = {};
-  if (payload.metrics) ccState.serverState.metrics = payload.metrics;
+
+  const currentConvId = ccState.serverState.activeConversationId || '';
+  const incomingConvId = payload.activeConversationId || (payload.controlCenter && payload.controlCenter.activeConversationId) || '';
+  const isConvMismatch = Boolean(currentConvId && incomingConvId && currentConvId !== incomingConvId);
+
   if (payload.quota) ccState.serverState.quota = payload.quota;
   if (payload.controlCenter && typeof payload.controlCenter === 'object') {
     const cc = payload.controlCenter;
-    if (cc.audit) ccState.serverState.audit = cc.audit;
-    if (cc.auditBaseline !== undefined) ccState.serverState.auditBaseline = cc.auditBaseline;
-    if (cc.archivedTurnsCount !== undefined) ccState.serverState.archivedTurnsCount = cc.archivedTurnsCount;
-    if (cc.healthScore !== undefined) ccState.serverState.healthScore = cc.healthScore;
     if (cc.todaySavedTokens !== undefined) ccState.serverState.todaySavedTokens = cc.todaySavedTokens;
-    if (cc.residentToolsTokens !== undefined) ccState.serverState.residentToolsTokens = cc.residentToolsTokens;
+    if (cc.perTurnSavedTokens !== undefined) ccState.serverState.perTurnSavedTokens = cc.perTurnSavedTokens;
+    if (!isConvMismatch) {
+      if (cc.audit) ccState.serverState.audit = cc.audit;
+      if (cc.auditBaseline !== undefined) ccState.serverState.auditBaseline = cc.auditBaseline;
+      if (cc.archivedTurnsCount !== undefined) ccState.serverState.archivedTurnsCount = cc.archivedTurnsCount;
+      if (cc.healthScore !== undefined) ccState.serverState.healthScore = cc.healthScore;
+      if (cc.tokenBreakdown && typeof cc.tokenBreakdown === 'object') {
+        ccState.serverState.tokenBreakdown = cc.tokenBreakdown;
+      }
+      if (cc.residentToolsTokens !== undefined) {
+        const nextRes = Math.max(0, Math.round(Number(cc.residentToolsTokens)));
+        ccState.serverState.residentToolsTokens = nextRes;
+        if (ccState.serverState.controlsSummary && typeof ccState.serverState.controlsSummary === 'object') {
+          ccState.serverState.controlsSummary.estimatedResidentContextTokens = nextRes;
+        }
+        if (ccState.serverState.totals && typeof ccState.serverState.totals === 'object') {
+          ccState.serverState.totals.estimatedResidentContextTokens = nextRes;
+        }
+      }
+    }
+  }
+  if (!isConvMismatch) {
+    if (payload.metrics) ccState.serverState.metrics = payload.metrics;
+  } else {
+    // Mismatched SSE payload: never overwrite current window's metrics/score; resync DOM title cleanly if needed
+    scheduleControlCenterConvSync();
   }
   if (ccState.activeTab === 'overview') {
     renderOverviewPanelOnly();
+    const drawer = document.getElementById('agy-cc-drawer');
+    const navStatEl = drawer && drawer.querySelector('.agy-cc-nav-status');
+    if (navStatEl && !ccState.loading) {
+      const vm = getControlCenterViewModel();
+      const nextStat = '常驻开销 ~' + fmtCompact(vm.residentToolsTokens) + ' tok/轮';
+      if (navStatEl.textContent !== nextStat) navStatEl.textContent = nextStat;
+    }
   }
   syncDietBannerOnly();
 }
@@ -14332,23 +14999,61 @@ function triggerControlCenterSwitchFeedback(kind, customLabel) {
   }
 }
 
-function scheduleControlCenterConvSync() {
-  if (!ccState.isOpen) return;
-  window.clearTimeout(ccState.convSwitchTimer);
-  ccState.convSwitchTimer = window.setTimeout(() => {
-    if (!ccState.isOpen) return;
-    const nextTitle = detectActiveConversationTitleFromDom();
-    if (!nextTitle) return;
-    if (!ccState.lastObservedConvTitle) {
-      ccState.lastObservedConvTitle = nextTitle;
-      return;
+function syncActiveConversationNow(opts) {
+  const explicitTitle = opts && typeof opts.explicitTitle === 'string' ? opts.explicitTitle.trim() : '';
+  const forceRefresh = Boolean(opts && opts.forceRefresh);
+  const nextTitle = explicitTitle || detectActiveConversationTitleFromDom();
+  ccState.lastConvCheckAt = Date.now();
+
+  // Keep SSE stream pinned to the active window/conversation even when the drawer is closed
+  syncTelemetryStreamConvTitle(nextTitle);
+
+  const prevTitle = ccState.lastObservedConvTitle || '';
+  const changed = nextTitle !== prevTitle;
+  if (!prevTitle && nextTitle && !forceRefresh && !explicitTitle) {
+    ccState.lastObservedConvTitle = nextTitle;
+    return false;
+  }
+
+  if (changed) {
+    ccState.lastObservedConvTitle = nextTitle;
+    if (ccState.isOpen) {
+      triggerControlCenterSwitchFeedback('window', nextTitle || '新会话');
+      void refreshControlCenterState({ silent: true, fastSwitch: true, convTitle: nextTitle });
     }
-    if (nextTitle !== ccState.lastObservedConvTitle) {
-      ccState.lastObservedConvTitle = nextTitle;
-      triggerControlCenterSwitchFeedback('window', nextTitle);
-      void refreshControlCenterState({ silent: true });
-    }
-  }, 220);
+    return true;
+  }
+
+  if (forceRefresh && ccState.isOpen) {
+    void refreshControlCenterState({ silent: true, fastSwitch: true, convTitle: nextTitle });
+    return true;
+  }
+  return false;
+}
+
+function scheduleControlCenterConvSync(opts) {
+  const fromClick = Boolean(opts && opts.fromClick);
+  const explicitTitle = opts && typeof opts.explicitTitle === 'string' ? opts.explicitTitle.trim() : '';
+
+  // Fast leading-edge check: if DOM title already changed (or click gave us the title), switch at 0ms!
+  if (explicitTitle || fromClick || (Date.now() - (ccState.lastConvCheckAt || 0)) >= 140) {
+    const switched = syncActiveConversationNow({ explicitTitle, forceRefresh: Boolean(opts && opts.forceRefresh) });
+    if (switched && !fromClick) return;
+  }
+
+  // Non-starving short follow-up checks (NEVER clear an existing timer on DOM mutations!)
+  if (!ccState.convSwitchTimer) {
+    ccState.convSwitchTimer = window.setTimeout(() => {
+      ccState.convSwitchTimer = 0;
+      syncActiveConversationNow();
+    }, fromClick ? 55 : 140);
+  }
+  if (fromClick && !ccState.convSwitchFollowupTimer) {
+    ccState.convSwitchFollowupTimer = window.setTimeout(() => {
+      ccState.convSwitchFollowupTimer = 0;
+      syncActiveConversationNow();
+    }, 240);
+  }
 }
 
 function setControlCenterTab(tab, opts) {
@@ -14588,7 +15293,7 @@ function renderOverviewHtml(vm) {
       '<div class="agy-cc-card agy-cc-kpi-card">' +
         '<div class="agy-cc-card-title">今日已省 Token</div>' +
         '<div class="agy-cc-kpi-num">' + escHtml(fmtCompact(vm.todaySavedTokens)) + '</div>' +
-        '<div class="agy-cc-kpi-meta">精确累计：' + vm.todaySavedTokens.toLocaleString('zh-CN') + ' Tokens</div>' +
+        '<div class="agy-cc-kpi-meta">精确累计：' + vm.todaySavedTokens.toLocaleString('zh-CN') + ' Tokens' + (vm.perTurnSavedTokens > 0 ? (' · 每轮省 ~' + escHtml(fmtCompact(vm.perTurnSavedTokens))) : '') + '</div>' +
       '</div>' +
       '<div class="agy-cc-card agy-cc-kpi-card">' +
         '<div class="agy-cc-card-title">常驻工具开销</div>' +
@@ -14656,8 +15361,44 @@ function renderOverviewHtml(vm) {
   );
 }
 
+function matchesControlsFilter(item, query, scopeFilter) {
+  if (scopeFilter && scopeFilter !== 'all') {
+    const sc = String(item.scope || '').toLowerCase();
+    if (sc !== scopeFilter) return false;
+  }
+  if (!query) return true;
+  const q = query.toLowerCase();
+  const hay = [
+    item.name,
+    item.displayName,
+    item.filename,
+    item.dirName,
+    item.id,
+    item.ruleId,
+    item.description,
+    item.scopeLabel,
+    item.command,
+    item.url,
+    item.pluginName
+  ].filter(Boolean).join(' ').toLowerCase();
+  return hay.includes(q);
+}
+
+function estimateLocalMixedTokens(text) {
+  const raw = String(text || '');
+  if (!raw) return 0;
+  const cjk = (raw.match(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/g) || []).length;
+  const other = raw.length - cjk;
+  return Math.max(0, Math.ceil(cjk / 1.5 + other / 4));
+}
+
 function renderControlsHtml(vm) {
   const isV14Ready = Boolean(ccState.sidecarV14Ready);
+  const filterState = ccState.controlsFilter || { query: '', scope: 'all' };
+  const rawQuery = String(filterState.query || '');
+  const query = rawQuery.trim();
+  const scopeFilter = String(filterState.scope || 'all');
+
   const v14WarnHtml = !isV14Ready
     ? '<div class="agy-cc-card agy-cc-notice-card">' +
         '⚠ 未连上新版 gemini-pulse v1.4 后台（当前仍由旧版进程占端口或服务未重启），暂无法读取本地 MCP / Rules / Plugins / Skills。请在终端执行 <code>pkill -f "gemini-pulse/sidecars/pulse/server.mjs"</code> 并完全退出（Cmd+Q）重开 Antigravity 后点击右上角刷新。' +
@@ -14685,16 +15426,57 @@ function renderControlsHtml(vm) {
         : '<button type="button" class="agy-cc-btn" data-cc-act="start-save-preset">+ 存为自定义预设</button>') +
     '</div>';
 
-  // MCP Two-Level List
+  // Collect available scopes for tidy filter bar
+  const scopeMap = new Map();
+  const allItems = [...vm.mcpServers, ...vm.rules, ...vm.plugins, ...vm.skills];
+  for (let i = 0; i < allItems.length; i++) {
+    const it = allItems[i];
+    if (!it || !it.scope) continue;
+    const sc = String(it.scope).toLowerCase();
+    if (!scopeMap.has(sc)) scopeMap.set(sc, it.scopeLabel || fmtScopeZh(sc, it));
+  }
+  const scopeChipsHtml = scopeMap.size > 1
+    ? '<div class="agy-cc-scope-bar">' +
+        '<button type="button" class="agy-cc-scope-chip' + (scopeFilter === 'all' ? ' active' : '') + '" data-cc-act="crud-set-scope" data-scope-val="all">全部</button>' +
+        Array.from(scopeMap.entries()).map(([sc, label]) =>
+          '<button type="button" class="agy-cc-scope-chip' + (scopeFilter === sc ? ' active' : '') + '" data-cc-act="crud-set-scope" data-scope-val="' + escHtml(sc) + '">' + escHtml(label) + '</button>'
+        ).join('') +
+      '</div>'
+    : '';
+
+  const ICON_SEARCH = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>';
+  const ICON_EDIT = '<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  const ICON_VIEW = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+  const filterBarHtml =
+    '<div class="agy-cc-card agy-cc-filter-card">' +
+      '<div class="agy-cc-search-wrap">' +
+        '<span class="agy-cc-search-icon" aria-hidden="true">' + ICON_SEARCH + '</span>' +
+        '<input type="text" id="agy-cc-controls-search" class="agy-cc-search-input" value="' + escHtml(rawQuery) + '" placeholder="筛选 MCP / Rules / Plugins / Skills…" />' +
+        (rawQuery ? '<button type="button" class="agy-cc-search-clear" data-cc-act="crud-clear-search" title="清空筛选">×</button>' : '') +
+      '</div>' +
+      scopeChipsHtml +
+    '</div>';
+
+  const filteredMcp = vm.mcpServers.filter((s) => matchesControlsFilter(s, query, scopeFilter));
+  const filteredRules = vm.rules.filter((r) => matchesControlsFilter(r, query, scopeFilter));
+  const filteredPlugins = vm.plugins.filter((p) => matchesControlsFilter(p, query, scopeFilter));
+  const filteredSkills = vm.skills.filter((sk) => matchesControlsFilter(sk, query, scopeFilter));
+  const hasFilter = Boolean(query || scopeFilter !== 'all');
+
+  // MCP Two-Level List (Tidy 2-line layout + CRUD edit button)
   let mcpHtml = '';
   if (!vm.mcpServers.length) {
-    mcpHtml = '<div class="agy-cc-kpi-meta">' + (isV14Ready ? '未扫描到已配置的 MCP 服务器。' : '未连上新版 v1.4 后台，暂无法读取本地 MCP 服务器。') + '</div>';
+    mcpHtml = '<div class="agy-cc-kpi-meta">' + (isV14Ready ? '暂未配置 MCP 服务，点击右上角「+ 新增」即可添加。' : '未连上新版 v1.4 后台，暂无法读取本地 MCP 服务器。') + '</div>';
+  } else if (!filteredMcp.length) {
+    mcpHtml = '<div class="agy-cc-kpi-meta">当前筛选条件下无匹配 MCP 服务。</div>';
   } else {
-    mcpHtml = vm.mcpServers.map((s, idx) => {
+    mcpHtml = filteredMcp.map((s, idx) => {
       const sKey = String(s.id || (s.scope + ':' + (s.name || idx)));
       const serverName = String(s.name || sKey);
       const enabled = s.disabled !== undefined ? !Boolean(s.disabled) : (s.enabled !== undefined ? Boolean(s.enabled) : true);
       const isEager = Boolean(s.eager);
+      const isPluginMcp = s.scope === 'plugin';
       const tokens = Number(s.activeSchemaTokens ?? s.totalSchemaTokens ?? s.tokens ?? s.estimatedTokens ?? 0);
       const tools = Array.isArray(s.tools) ? s.tools : [];
       const enabledToolsSet = Array.isArray(s.enabledTools)
@@ -14729,19 +15511,22 @@ function renderControlsHtml(vm) {
 
       return (
         '<div class="agy-cc-row-card' + (highlighted ? ' is-highlighted' : '') + '" data-cc-item-key="' + escHtml(sKey) + '">' +
-          '<div class="agy-cc-row-main">' +
-            '<div class="agy-cc-row-left">' +
-              '<div class="agy-cc-row-title-line">' +
-                '<span class="agy-cc-row-name">' + escHtml(serverName) + '</span>' +
-                '<span class="agy-cc-badge neutral">' + escHtml(s.scopeLabel || fmtScopeZh(s.scope, s)) + '</span>' +
-                '<span class="agy-cc-badge fair">~' + escHtml(fmtCompact(tokens)) + ' tok/轮</span>' +
-                (isEager ? '<span class="agy-cc-badge danger">Eager 预加载预警</span>' : '') +
-              '</div>' +
-            '</div>' +
-            '<div class="agy-cc-row-right">' +
-              (isEager ? '<button type="button" class="agy-cc-btn danger-soft" data-cc-act="set-mcp-lazy" data-server-key="' + escHtml(sKey) + '">一键切回 Lazy</button>' : '') +
-              '<button type="button" class="agy-cc-btn" data-cc-act="expand-mcp-tools" data-server-key="' + escHtml(sKey) + '">' + (expanded ? '收起白名单' : '展开工具白名单') + ' (' + enabledCount + '/' + totalCount + ')</button>' +
+          '<div class="agy-cc-row-top">' +
+            '<button type="button" class="agy-cc-row-title-btn" data-cc-act="crud-open-edit" data-crud-kind="mcp" data-server-key="' + escHtml(sKey) + '" data-item-name="' + escHtml(serverName) + '" data-scope="' + escHtml(s.scope || '') + '" data-plugin-name="' + escHtml(s.pluginName || '') + '" data-config-path="' + escHtml(s.configPath || '') + '" title="' + escHtml(serverName) + '（点击查看或编辑）">' + escHtml(serverName) + '</button>' +
+            '<div class="agy-cc-row-ops">' +
+              '<button type="button" class="agy-cc-icon-mini" data-cc-act="crud-open-edit" data-crud-kind="mcp" data-server-key="' + escHtml(sKey) + '" data-item-name="' + escHtml(serverName) + '" data-scope="' + escHtml(s.scope || '') + '" data-plugin-name="' + escHtml(s.pluginName || '') + '" data-config-path="' + escHtml(s.configPath || '') + '" title="' + (isPluginMcp ? '查看详情' : '查看 / 编辑 / 删除') + '" aria-label="编辑 MCP">' + (isPluginMcp ? ICON_VIEW : ICON_EDIT) + '</button>' +
               '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-mcp" data-server-key="' + escHtml(sKey) + '" title="启用/停用该 MCP 服务"></button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="agy-cc-row-meta">' +
+            '<div class="agy-cc-meta-tags">' +
+              '<span class="agy-cc-badge neutral">' + escHtml(s.scopeLabel || fmtScopeZh(s.scope, s)) + '</span>' +
+              '<span class="agy-cc-badge fair">~' + escHtml(fmtCompact(tokens)) + ' tok/轮</span>' +
+              (isEager ? '<span class="agy-cc-badge danger">Eager</span>' : '') +
+            '</div>' +
+            '<div class="agy-cc-meta-actions">' +
+              (isEager ? '<button type="button" class="agy-cc-link-pill danger" data-cc-act="set-mcp-lazy" data-server-key="' + escHtml(sKey) + '">切 Lazy</button>' : '') +
+              '<button type="button" class="agy-cc-link-pill" data-cc-act="expand-mcp-tools" data-server-key="' + escHtml(sKey) + '">' + (expanded ? '收起' : '白名单') + ' ' + enabledCount + '/' + totalCount + (expanded ? ' ▴' : ' ▾') + '</button>' +
             '</div>' +
           '</div>' +
           toolsDrawerHtml +
@@ -14750,18 +15535,23 @@ function renderControlsHtml(vm) {
     }).join('');
   }
 
-  // Rules & Inline Bombs
+  // Rules & Inline Bombs (Tidy 2-line layout + CRUD edit button)
   let rulesHtml = '';
   if (!vm.rules.length) {
-    rulesHtml = '<div class="agy-cc-kpi-meta">' + (isV14Ready ? '未探测到 Rules 规则文件。' : '未连上新版 v1.4 后台，暂无法读取本地 Rules 规则文件。') + '</div>';
+    rulesHtml = '<div class="agy-cc-kpi-meta">' + (isV14Ready ? '暂无 Rules 规则文件，点击右上角「+ 新增」创建。' : '未连上新版 v1.4 后台，暂无法读取本地 Rules 规则文件。') + '</div>';
+  } else if (!filteredRules.length) {
+    rulesHtml = '<div class="agy-cc-kpi-meta">当前筛选条件下无匹配规则。</div>';
   } else {
-    rulesHtml = vm.rules.map((r, idx) => {
+    rulesHtml = filteredRules.map((r, idx) => {
       const rKey = String(r.ruleId || r.id || r.filePath || r.name || ('rule_' + idx));
+      const rName = String(r.filename || r.name || rKey);
       const enabled = r.enabled !== false;
       const canToggle = r.canToggle !== false;
+      const isPluginRule = r.scope === 'plugin';
       const tokens = Number(r.tokens ?? r.estimatedTokens ?? 0);
       const bombs = Array.isArray(r.inlineBombs) ? r.inlineBombs : (Array.isArray(r.bombs) ? r.bombs : []);
       const highlighted = ccState.highlightKey && (ccState.highlightKey === rKey || ccState.highlightKey === r.filePath || ccState.highlightKey === r.filename);
+      const rPath = String(r.path || r.filePath || r.configPath || '');
 
       const bombsHtml = bombs.map((b) => {
         const lineNo = b.line || b.lineNumber || '?';
@@ -14771,26 +15561,27 @@ function renderControlsHtml(vm) {
         return (
           '<div class="agy-cc-bomb-box">' +
             '<span>💣 第 ' + escHtml(String(lineNo)) + ' 行 · 内联文件 <code>' + escHtml(refFile) + '</code> · ~' + escHtml(fmtCompact(bTok)) + ' tok</span>' +
-            '<button type="button" class="agy-cc-btn danger-soft" data-cc-act="copy-text" data-copy-val="' + escHtml(copySuggestion) + '">建议改用 @filename 按需引用</button>' +
+            '<button type="button" class="agy-cc-btn danger-soft" data-cc-act="copy-text" data-copy-val="' + escHtml(copySuggestion) + '">改用 @filename 引用</button>' +
           '</div>'
         );
       }).join('');
 
       return (
         '<div class="agy-cc-row-card' + (highlighted ? ' is-highlighted' : '') + '" data-cc-item-key="' + escHtml(rKey) + '">' +
-          '<div class="agy-cc-row-main">' +
-            '<div class="agy-cc-row-left">' +
-              '<div class="agy-cc-row-title-line">' +
-                '<span class="agy-cc-row-name">' + escHtml(r.filename || r.name || rKey) + '</span>' +
-                '<span class="agy-cc-badge neutral">' + escHtml(r.scopeLabel || fmtScopeZh(r.scope, r)) + '</span>' +
-                '<span class="agy-cc-badge fair">~' + escHtml(fmtCompact(tokens)) + ' tok</span>' +
-                (bombs.length ? '<span class="agy-cc-badge danger">内联炸弹 ×' + bombs.length + '</span>' : '') +
-              '</div>' +
-            '</div>' +
-            '<div class="agy-cc-row-right">' +
+          '<div class="agy-cc-row-top">' +
+            '<button type="button" class="agy-cc-row-title-btn" data-cc-act="crud-open-edit" data-crud-kind="rule" data-rule-key="' + escHtml(rKey) + '" data-scope="' + escHtml(r.scope || '') + '" data-config-path="' + escHtml(r.configPath || '') + '" data-item-path="' + escHtml(rPath) + '" title="' + escHtml(rName) + '（点击查看或编辑）">' + escHtml(rName) + '</button>' +
+            '<div class="agy-cc-row-ops">' +
+              '<button type="button" class="agy-cc-icon-mini" data-cc-act="crud-open-edit" data-crud-kind="rule" data-rule-key="' + escHtml(rKey) + '" data-scope="' + escHtml(r.scope || '') + '" data-config-path="' + escHtml(r.configPath || '') + '" data-item-path="' + escHtml(rPath) + '" title="' + (isPluginRule ? '查看规则内容' : '查看 / 编辑 / 删除') + '" aria-label="编辑规则">' + (isPluginRule ? ICON_VIEW : ICON_EDIT) + '</button>' +
               (canToggle
-                ? '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-rule" data-rule-key="' + escHtml(rKey) + '" data-scope="' + escHtml(r.scope || '') + '" data-config-path="' + escHtml(r.configPath || r.filePath || r.path || '') + '" title="启用/停用该规则"></button>'
-                : '<span class="agy-cc-badge neutral">项目只读</span>') +
+                ? '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-rule" data-rule-key="' + escHtml(rKey) + '" data-scope="' + escHtml(r.scope || '') + '" data-config-path="' + escHtml(rPath) + '" title="启用/停用该规则"></button>'
+                : '<span class="agy-cc-badge neutral">' + (isPluginRule ? '随插件' : '只读') + '</span>') +
+            '</div>' +
+          '</div>' +
+          '<div class="agy-cc-row-meta">' +
+            '<div class="agy-cc-meta-tags">' +
+              '<span class="agy-cc-badge neutral">' + escHtml(r.scopeLabel || fmtScopeZh(r.scope, r)) + '</span>' +
+              '<span class="agy-cc-badge fair">~' + escHtml(fmtCompact(tokens)) + ' tok</span>' +
+              (bombs.length ? '<span class="agy-cc-badge danger">内联炸弹 ×' + bombs.length + '</span>' : '') +
             '</div>' +
           '</div>' +
           bombsHtml +
@@ -14799,13 +15590,16 @@ function renderControlsHtml(vm) {
     }).join('');
   }
 
-  // Plugins & Skills
+  // Plugins (Tidy 2-line layout + CRUD edit button)
   let pluginsHtml = '';
   if (!vm.plugins.length) {
     pluginsHtml = '<div class="agy-cc-kpi-meta">' + (isV14Ready ? '暂无已安装插件记录。' : '未连上新版 v1.4 后台，暂无法读取已安装插件。') + '</div>';
+  } else if (!filteredPlugins.length) {
+    pluginsHtml = '<div class="agy-cc-kpi-meta">当前筛选条件下无匹配插件。</div>';
   } else {
-    pluginsHtml = vm.plugins.map((p, idx) => {
+    pluginsHtml = filteredPlugins.map((p, idx) => {
       const pKey = String(p.id || p.dirName || p.name || ('plugin_' + idx));
+      const pTitle = String(p.displayName || p.name || pKey);
       const enabled = p.enabled !== false;
       const canToggle = p.canToggle !== false;
       const rulesTok = Number(p.ruleTokens ?? p.rulesTokens ?? p.residentRulesTokens ?? 0);
@@ -14813,20 +15607,21 @@ function renderControlsHtml(vm) {
       const skillsCount = Number(p.skillCount ?? p.skillsCount ?? (Array.isArray(p.skills) ? p.skills.length : 0));
       return (
         '<div class="agy-cc-row-card">' +
-          '<div class="agy-cc-row-main">' +
-            '<div class="agy-cc-row-left">' +
-              '<div class="agy-cc-row-title-line">' +
-                '<span class="agy-cc-row-name">' + escHtml(p.displayName || p.name || pKey) + '</span>' +
-                '<span class="agy-cc-badge neutral">' + escHtml(p.scopeLabel || fmtScopeZh(p.scope || 'plugin', p)) + '</span>' +
-                '<span class="agy-cc-badge fair">常驻 Rules ~' + escHtml(fmtCompact(rulesTok)) + ' tok</span>' +
-                '<span class="agy-cc-badge neutral">按需 Skills ' + skillsCount + ' 个</span>' +
-                hooks.map((h) => '<span class="agy-cc-badge warn">Hook: ' + escHtml(String(h)) + '</span>').join('') +
-              '</div>' +
-            '</div>' +
-            '<div class="agy-cc-row-right">' +
+          '<div class="agy-cc-row-top">' +
+            '<button type="button" class="agy-cc-row-title-btn" data-cc-act="crud-open-edit" data-crud-kind="plugin" data-plugin-key="' + escHtml(pKey) + '" data-scope="' + escHtml(p.scope || '') + '" data-config-path="' + escHtml(p.configPath || '') + '" data-item-path="' + escHtml(p.path || '') + '" title="' + escHtml(pTitle) + '（点击查看或编辑）">' + escHtml(pTitle) + '</button>' +
+            '<div class="agy-cc-row-ops">' +
+              '<button type="button" class="agy-cc-icon-mini" data-cc-act="crud-open-edit" data-crud-kind="plugin" data-plugin-key="' + escHtml(pKey) + '" data-scope="' + escHtml(p.scope || '') + '" data-config-path="' + escHtml(p.configPath || '') + '" data-item-path="' + escHtml(p.path || '') + '" title="查看 / 编辑 / 删除插件" aria-label="编辑插件">' + ICON_EDIT + '</button>' +
               (canToggle
                 ? '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-plugin" data-plugin-key="' + escHtml(pKey) + '" data-scope="' + escHtml(p.scope || '') + '" data-config-path="' + escHtml(p.configPath || p.path || '') + '" title="启用/停用该插件"></button>'
-                : '<span class="agy-cc-badge neutral">工作区插件</span>') +
+                : '<span class="agy-cc-badge neutral">工作区</span>') +
+            '</div>' +
+          '</div>' +
+          '<div class="agy-cc-row-meta">' +
+            '<div class="agy-cc-meta-tags">' +
+              '<span class="agy-cc-badge neutral">' + escHtml(p.scopeLabel || fmtScopeZh(p.scope || 'plugin', p)) + '</span>' +
+              '<span class="agy-cc-badge fair">Rules ~' + escHtml(fmtCompact(rulesTok)) + '</span>' +
+              '<span class="agy-cc-badge neutral">Skills ' + skillsCount + '</span>' +
+              hooks.map((h) => '<span class="agy-cc-badge warn">Hook: ' + escHtml(String(h)) + '</span>').join('') +
             '</div>' +
           '</div>' +
         '</div>'
@@ -14834,26 +15629,36 @@ function renderControlsHtml(vm) {
     }).join('');
   }
 
+  // Standalone Skills (Tidy 2-line layout + CRUD edit button)
   let skillsHtml = '';
+  const skillsHeaderHtml =
+    '<div class="agy-cc-subhead">' +
+      '<span>独立 Skills 技能' + (vm.skills.length ? ('（' + (hasFilter ? (filteredSkills.length + '/' + vm.skills.length) : vm.skills.length) + '）') : '') + '</span>' +
+      (isV14Ready ? '<button type="button" class="agy-cc-btn-add" data-cc-act="crud-open-create" data-crud-kind="skill">+ Skill</button>' : '') +
+    '</div>';
   if (!vm.skills.length) {
-    skillsHtml = '<div class="agy-cc-kpi-meta" style="margin-top:8px;">' + (isV14Ready ? '暂无独立 Skills 技能。' : '未连上新版 v1.4 后台，暂无法读取独立 Skills。') + '</div>';
+    skillsHtml = skillsHeaderHtml + '<div class="agy-cc-kpi-meta">' + (isV14Ready ? '暂无独立 Skills，点击右侧「+ Skill」即可新建。' : '未连上新版 v1.4 后台，暂无法读取独立 Skills。') + '</div>';
+  } else if (!filteredSkills.length) {
+    skillsHtml = skillsHeaderHtml + '<div class="agy-cc-kpi-meta">当前筛选条件下无匹配独立 Skill。</div>';
   } else {
-    skillsHtml = '<div style="margin-top:10px;font-weight:700;font-size:12px;margin-bottom:6px;">独立 Skills 开关</div>' + vm.skills.map((sk, idx) => {
+    skillsHtml = skillsHeaderHtml + filteredSkills.map((sk, idx) => {
       const skKey = String(sk.id || sk.dirName || sk.name || ('skill_' + idx));
+      const skTitle = String(sk.name || skKey);
       const enabled = sk.enabled !== false;
       const tok = Number(sk.tokens ?? sk.estimatedTokens ?? 0);
       return (
         '<div class="agy-cc-row-card">' +
-          '<div class="agy-cc-row-main">' +
-            '<div class="agy-cc-row-left">' +
-              '<div class="agy-cc-row-title-line">' +
-                '<span class="agy-cc-row-name">' + escHtml(sk.name || skKey) + '</span>' +
-                '<span class="agy-cc-badge neutral">' + escHtml(sk.scopeLabel || fmtScopeZh(sk.scope, sk)) + '</span>' +
-                (tok > 0 ? '<span class="agy-cc-badge fair">~' + escHtml(fmtCompact(tok)) + ' tok</span>' : '') +
-              '</div>' +
+          '<div class="agy-cc-row-top">' +
+            '<button type="button" class="agy-cc-row-title-btn" data-cc-act="crud-open-edit" data-crud-kind="skill" data-skill-key="' + escHtml(skKey) + '" data-scope="' + escHtml(sk.scope || '') + '" data-config-path="' + escHtml(sk.configPath || '') + '" data-item-path="' + escHtml(sk.path || '') + '" title="' + escHtml(skTitle) + '（点击查看或编辑）">' + escHtml(skTitle) + '</button>' +
+            '<div class="agy-cc-row-ops">' +
+              '<button type="button" class="agy-cc-icon-mini" data-cc-act="crud-open-edit" data-crud-kind="skill" data-skill-key="' + escHtml(skKey) + '" data-scope="' + escHtml(sk.scope || '') + '" data-config-path="' + escHtml(sk.configPath || '') + '" data-item-path="' + escHtml(sk.path || '') + '" title="查看 / 编辑 / 删除 Skill" aria-label="编辑 Skill">' + ICON_EDIT + '</button>' +
+              '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-skill" data-skill-key="' + escHtml(skKey) + '" data-scope="' + escHtml(sk.scope || '') + '" data-config-path="' + escHtml(sk.configPath || sk.path || '') + '" title="启用/停用该 Skill"></button>' +
             '</div>' +
-            '<div class="agy-cc-row-right">' +
-              '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-skill" data-skill-key="' + escHtml(skKey) + '" data-scope="' + escHtml(sk.scope || '') + '" data-config-path="' + escHtml(sk.configPath || sk.path || '') + '"></button>' +
+          '</div>' +
+          '<div class="agy-cc-row-meta">' +
+            '<div class="agy-cc-meta-tags">' +
+              '<span class="agy-cc-badge neutral">' + escHtml(sk.scopeLabel || fmtScopeZh(sk.scope, sk)) + '</span>' +
+              (tok > 0 ? '<span class="agy-cc-badge fair">~' + escHtml(fmtCompact(tok)) + ' tok</span>' : '') +
             '</div>' +
           '</div>' +
         '</div>'
@@ -14901,22 +15706,51 @@ function renderControlsHtml(vm) {
       '</div>' +
     '</details>';
 
+  const mcpCountLabel = !isV14Ready && !vm.mcpServers.length
+    ? '待连接'
+    : (hasFilter ? (filteredMcp.length + '/' + vm.mcpServers.length) : ('共 ' + vm.mcpServers.length));
+  const ruleCountLabel = !isV14Ready && !vm.rules.length
+    ? '待连接'
+    : (hasFilter ? (filteredRules.length + '/' + vm.rules.length) : ('共 ' + vm.rules.length));
+  const pluginCountLabel = !isV14Ready && !vm.plugins.length
+    ? '待连接'
+    : (hasFilter ? (filteredPlugins.length + '/' + vm.plugins.length) : ('共 ' + vm.plugins.length));
+
   return (
     v14WarnHtml +
     '<div class="agy-cc-card">' +
-      '<div class="agy-cc-card-head"><span class="agy-cc-card-title">一键场景 Presets</span><span class="agy-cc-kpi-meta">切换即刻重算常驻开销并联动桌宠庆祝</span></div>' +
+      '<div class="agy-cc-card-head"><span class="agy-cc-card-title">一键场景 Presets</span><span class="agy-cc-kpi-meta">切换即刻重算开销</span></div>' +
       presetsHtml +
     '</div>' +
+    filterBarHtml +
     '<div class="agy-cc-card">' +
-      '<div class="agy-cc-card-head"><span class="agy-cc-card-title">MCP 两级控制（Server 开关 &amp; 单工具白名单）</span><span class="agy-cc-kpi-meta">' + (!isV14Ready && !vm.mcpServers.length ? '待连接后台' : ('共 ' + vm.mcpServers.length + ' 个服务')) + '</span></div>' +
+      '<div class="agy-cc-card-head">' +
+        '<span class="agy-cc-card-title">MCP 两级控制</span>' +
+        '<div class="agy-cc-head-right">' +
+          '<span class="agy-cc-kpi-meta">' + escHtml(mcpCountLabel) + '</span>' +
+          (isV14Ready ? '<button type="button" class="agy-cc-btn-add" data-cc-act="crud-open-create" data-crud-kind="mcp">+ 新增</button>' : '') +
+        '</div>' +
+      '</div>' +
       mcpHtml +
     '</div>' +
     '<div class="agy-cc-card">' +
-      '<div class="agy-cc-card-head"><span class="agy-cc-card-title">Rules 规则开关与内联炸弹检测</span><span class="agy-cc-kpi-meta">' + (!isV14Ready && !vm.rules.length ? '待连接后台' : ('共 ' + vm.rules.length + ' 条规则')) + '</span></div>' +
+      '<div class="agy-cc-card-head">' +
+        '<span class="agy-cc-card-title">Rules 规则与炸弹检测</span>' +
+        '<div class="agy-cc-head-right">' +
+          '<span class="agy-cc-kpi-meta">' + escHtml(ruleCountLabel) + '</span>' +
+          (isV14Ready ? '<button type="button" class="agy-cc-btn-add" data-cc-act="crud-open-create" data-crud-kind="rule">+ 新增</button>' : '') +
+        '</div>' +
+      '</div>' +
       rulesHtml +
     '</div>' +
     '<div class="agy-cc-card">' +
-      '<div class="agy-cc-card-head"><span class="agy-cc-card-title">Plugins &amp; Skills 分类开关</span><span class="agy-cc-kpi-meta">清晰隔离常驻 Rules、Hooks 与按需 Skills</span></div>' +
+      '<div class="agy-cc-card-head">' +
+        '<span class="agy-cc-card-title">Plugins &amp; Skills</span>' +
+        '<div class="agy-cc-head-right">' +
+          '<span class="agy-cc-kpi-meta">' + escHtml(pluginCountLabel) + '</span>' +
+          (isV14Ready ? '<button type="button" class="agy-cc-btn-add" data-cc-act="crud-open-create" data-crud-kind="plugin">+ 插件</button>' : '') +
+        '</div>' +
+      '</div>' +
       pluginsHtml +
       skillsHtml +
     '</div>' +
@@ -15079,6 +15913,10 @@ function renderSingleControlCenterPanel(tabKey, vm) {
     return;
   }
   const prevScroll = panel.scrollTop;
+  const activeEl = document.activeElement;
+  const preserveId = activeEl && panel.contains(activeEl) && activeEl.id ? activeEl.id : '';
+  const selStart = preserveId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
+  const selEnd = preserveId && typeof activeEl.selectionEnd === 'number' ? activeEl.selectionEnd : null;
   const diagWasOpen = tabKey === 'controls' && Boolean(panel.querySelector('.agy-cc-diag-box[open]'));
   panel.innerHTML = html;
   ccState.lastPanelHtml[tabKey] = html;
@@ -15087,6 +15925,15 @@ function renderSingleControlCenterPanel(tabKey, vm) {
     if (nextDiag) nextDiag.open = true;
   }
   panel.scrollTop = prevScroll;
+  if (preserveId) {
+    const restored = document.getElementById(preserveId);
+    if (restored && typeof restored.focus === 'function') {
+      restored.focus({ preventScroll: true });
+      if (selStart !== null && typeof restored.setSelectionRange === 'function') {
+        try { restored.setSelectionRange(selStart, selEnd ?? selStart); } catch (_) {}
+      }
+    }
+  }
 }
 
 function renderOverviewPanelOnly() {
@@ -15349,6 +16196,605 @@ async function handleFindingFix(finding) {
 function findMcpServerByKey(sKey) {
   const vm = getControlCenterViewModel();
   return vm.mcpServers.find((x, idx) => String(x.id || (x.scope + ':' + (x.name || idx))) === sKey || x.name === sKey) || null;
+}
+
+function getCrudScopeOptions(vm, allowWorkspace) {
+  const roots = Array.isArray(ccState.serverState && ccState.serverState.scannedRoots)
+    ? ccState.serverState.scannedRoots
+    : [];
+  const opts = [];
+  const seen = new Set();
+  for (let i = 0; i < roots.length; i++) {
+    const r = roots[i];
+    if (!r || !r.scope) continue;
+    if (r.scope === 'workspace' && !allowWorkspace) continue;
+    if (r.scope === 'workspace' && !vm.workspacePath) continue;
+    if (seen.has(r.scope)) continue;
+    seen.add(r.scope);
+    opts.push({ scope: r.scope, label: r.scopeLabel || fmtScopeZh(r.scope, r) });
+  }
+  if (!opts.length) {
+    opts.push({ scope: 'sandbox', label: '预览版沙盒' });
+    opts.push({ scope: 'global', label: '系统全局' });
+  }
+  if (allowWorkspace && vm.workspacePath && !seen.has('workspace')) {
+    opts.push({ scope: 'workspace', label: '当前项目' });
+  }
+  return opts;
+}
+
+function getCrudKindLabel(kind) {
+  if (kind === 'mcp') return 'MCP 服务';
+  if (kind === 'rule') return 'Rule 规则';
+  if (kind === 'skill') return '独立 Skill';
+  if (kind === 'plugin') return '插件';
+  return '配置项';
+}
+
+function ensureCrudSheetState() {
+  if (!ccState.crudSheet) {
+    ccState.crudSheet = {
+      open: false,
+      kind: '',
+      mode: 'create',
+      loading: false,
+      saving: false,
+      confirmDelete: false,
+      error: '',
+      data: null
+    };
+  }
+  return ccState.crudSheet;
+}
+
+function renderCrudSheet() {
+  const sheet = document.getElementById('agy-cc-crud-sheet');
+  if (!sheet) return;
+  const st = ensureCrudSheetState();
+  if (!st.open) {
+    sheet.classList.remove('open');
+    sheet.setAttribute('aria-hidden', 'true');
+    return;
+  }
+
+  const vm = getControlCenterViewModel();
+  const kindLabel = getCrudKindLabel(st.kind);
+  const isCreate = st.mode === 'create';
+  const d = st.data || {};
+  const canEdit = isCreate || d.canEdit !== false;
+  const canDelete = !isCreate && d.canDelete !== false;
+  const titleText = (isCreate ? '新增 ' : (canEdit ? '编辑 ' : '查看 ')) + kindLabel;
+
+  let bodyHtml = '';
+  if (st.loading) {
+    bodyHtml = '<div class="agy-cc-kpi-meta" style="padding:20px 0;text-align:center;">正在读取配置详情…</div>';
+  } else {
+    const errHtml = st.error ? '<div class="agy-cc-sheet-error">' + escHtml(st.error) + '</div>' : '';
+    const scopeOpts = getCrudScopeOptions(vm, st.kind !== 'plugin');
+    const selectedScope = d.scope || (scopeOpts[0] && scopeOpts[0].scope) || 'sandbox';
+    const scopeFieldHtml = isCreate
+      ? '<div class="agy-cc-field">' +
+          '<label class="agy-cc-field-label" for="agy-cc-crud-scope">写入作用域</label>' +
+          '<select id="agy-cc-crud-scope" class="agy-cc-select" style="width:100%;flex:0 0 auto;">' +
+            scopeOpts.map((o) => '<option value="' + escHtml(o.scope) + '"' + (o.scope === selectedScope ? ' selected' : '') + '>' + escHtml(o.label) + '</option>').join('') +
+          '</select>' +
+        '</div>'
+      : (d.displayPath
+          ? '<div class="agy-cc-field">' +
+              '<div class="agy-cc-field-label"><span>配置路径</span><span class="agy-cc-badge neutral">' + escHtml(d.scopeLabel || fmtScopeZh(d.scope, d)) + '</span></div>' +
+              '<div class="agy-cc-sheet-path">' + escHtml(d.displayPath) + '</div>' +
+            '</div>'
+          : '');
+
+    if (st.kind === 'mcp') {
+      const transport = d.transport === 'http' ? 'http' : 'stdio';
+      const argsText = Array.isArray(d.args) ? d.args.join('\n') : String(d.argsText || '');
+      const envText = d.env && typeof d.env === 'object'
+        ? Object.entries(d.env).map(([k, v]) => k + '=' + String(v ?? '')).join('\n')
+        : String(d.envText || '');
+      const headersText = d.headers && typeof d.headers === 'object' && Object.keys(d.headers).length
+        ? JSON.stringify(d.headers, null, 2)
+        : String(d.headersText || '');
+      const rawJsonText = d.rawConfig ? JSON.stringify(d.rawConfig, null, 2) : '';
+
+      bodyHtml =
+        errHtml +
+        scopeFieldHtml +
+        '<div class="agy-cc-field">' +
+          '<label class="agy-cc-field-label" for="agy-cc-crud-name">服务名称 (Server ID)</label>' +
+          '<input type="text" id="agy-cc-crud-name" class="agy-cc-input full" value="' + escHtml(d.name || '') + '" placeholder="例如：context7 或 filesystem" ' + (!canEdit ? 'disabled' : '') + ' />' +
+        '</div>' +
+        '<div class="agy-cc-field">' +
+          '<div class="agy-cc-field-label"><span>通信模式</span></div>' +
+          '<div class="agy-cc-seg-group">' +
+            '<button type="button" class="agy-cc-seg-btn' + (transport === 'stdio' ? ' active' : '') + '" data-cc-act="crud-set-transport" data-transport="stdio"' + (!canEdit ? ' disabled' : '') + '>Stdio 命令行</button>' +
+            '<button type="button" class="agy-cc-seg-btn' + (transport === 'http' ? ' active' : '') + '" data-cc-act="crud-set-transport" data-transport="http"' + (!canEdit ? ' disabled' : '') + '>HTTP / SSE</button>' +
+          '</div>' +
+        '</div>' +
+        (transport === 'stdio'
+          ? '<div class="agy-cc-field">' +
+              '<label class="agy-cc-field-label" for="agy-cc-crud-cmd">启动命令 (command)</label>' +
+              '<input type="text" id="agy-cc-crud-cmd" class="agy-cc-input full" value="' + escHtml(d.command || '') + '" placeholder="例如：npx 或 node / uvx" ' + (!canEdit ? 'disabled' : '') + ' />' +
+            '</div>' +
+            '<div class="agy-cc-field">' +
+              '<label class="agy-cc-field-label" for="agy-cc-crud-args">命令参数 (args · 每行一项)</label>' +
+              '<textarea id="agy-cc-crud-args" class="agy-cc-sheet-textarea compact" placeholder="-y&#10;@upstash/context7-mcp" ' + (!canEdit ? 'disabled' : '') + '>' + escHtml(argsText) + '</textarea>' +
+            '</div>' +
+            '<div class="agy-cc-field">' +
+              '<label class="agy-cc-field-label" for="agy-cc-crud-env">环境变量 (可选 · KEY=VALUE 每行一项)</label>' +
+              '<textarea id="agy-cc-crud-env" class="agy-cc-sheet-textarea compact" placeholder="API_KEY=xxx" ' + (!canEdit ? 'disabled' : '') + '>' + escHtml(envText) + '</textarea>' +
+            '</div>'
+          : '<div class="agy-cc-field">' +
+              '<label class="agy-cc-field-label" for="agy-cc-crud-url">远程服务地址 (url)</label>' +
+              '<input type="text" id="agy-cc-crud-url" class="agy-cc-input full" value="' + escHtml(d.url || '') + '" placeholder="https://example.com/mcp" ' + (!canEdit ? 'disabled' : '') + ' />' +
+            '</div>' +
+            '<div class="agy-cc-field">' +
+              '<label class="agy-cc-field-label" for="agy-cc-crud-headers">请求头 JSON (可选)</label>' +
+              '<textarea id="agy-cc-crud-headers" class="agy-cc-sheet-textarea compact" placeholder=\'{"Authorization": "Bearer ..."}\' ' + (!canEdit ? 'disabled' : '') + '>' + escHtml(headersText) + '</textarea>' +
+            '</div>') +
+        '<label class="agy-cc-check-row">' +
+          '<input type="checkbox" id="agy-cc-crud-eager" ' + (d.eager ? 'checked' : '') + (!canEdit ? ' disabled' : '') + ' />' +
+          '<span>预加载全部工具 Schema (eager · 默认建议关闭以省流)</span>' +
+        '</label>' +
+        (!isCreate && rawJsonText
+          ? '<details class="agy-cc-diag-box" style="margin-top:2px;">' +
+              '<summary class="agy-cc-diag-summary">高级 · 查看原始 JSON 配置</summary>' +
+              '<div class="agy-cc-diag-body"><pre class="agy-cc-diff-box" style="margin-top:6px;">' + escHtml(rawJsonText) + '</pre></div>' +
+            '</details>'
+          : '');
+    } else if (st.kind === 'rule') {
+      const content = String(d.content ?? '');
+      const tokEst = estimateLocalMixedTokens(content);
+      const isRootDoc = !isCreate && (d.name === 'AGENTS.md' || d.name === 'GEMINI.md') && d.toggleMethod === 'readonly';
+      const bombs = Array.isArray(d.inlineBombs) ? d.inlineBombs : [];
+      const bombsNotice = bombs.length
+        ? '<div class="agy-cc-bomb-box" style="margin-top:0;"><span>💣 检测到 ' + bombs.length + ' 处内联炸弹（~' + escHtml(fmtCompact(Number(d.inlineBombTokens || 0))) + ' tok），建议改写为 <code>@filename</code> 按需引用。</span></div>'
+        : '';
+
+      bodyHtml =
+        errHtml +
+        scopeFieldHtml +
+        bombsNotice +
+        '<div class="agy-cc-field">' +
+          '<label class="agy-cc-field-label" for="agy-cc-crud-filename"><span>规则文件名 (*.md)</span><span class="agy-cc-badge fair" id="agy-cc-crud-tok-badge">~' + escHtml(fmtCompact(tokEst)) + ' tok</span></label>' +
+          '<input type="text" id="agy-cc-crud-filename" class="agy-cc-input full" value="' + escHtml(d.name || '') + '" placeholder="例如：code-style.md" ' + (!canEdit || isRootDoc ? 'disabled' : '') + ' />' +
+        '</div>' +
+        '<div class="agy-cc-field">' +
+          '<label class="agy-cc-field-label" for="agy-cc-crud-content">规则正文（Markdown）</label>' +
+          '<textarea id="agy-cc-crud-content" class="agy-cc-sheet-textarea" placeholder="# 规则标题&#10;&#10;在此编写始终注入的简洁约束…" ' + (!canEdit ? 'readonly' : '') + '>' + escHtml(content) + '</textarea>' +
+          '<span class="agy-cc-field-hint">保存前自动生成 .bak 备份；精简常驻规则可直接降低每轮输入 Token。</span>' +
+        '</div>';
+    } else if (st.kind === 'skill') {
+      const content = String(d.content ?? '');
+      const tokEst = estimateLocalMixedTokens(content);
+      bodyHtml =
+        errHtml +
+        scopeFieldHtml +
+        '<div class="agy-cc-field-row">' +
+          '<div class="agy-cc-field">' +
+            '<label class="agy-cc-field-label" for="agy-cc-crud-dirname">目录标识 (Slug)</label>' +
+            '<input type="text" id="agy-cc-crud-dirname" class="agy-cc-input full" value="' + escHtml(d.dirName || '') + '" placeholder="my-skill" ' + (!isCreate ? 'disabled' : '') + ' />' +
+          '</div>' +
+          '<div class="agy-cc-field">' +
+            '<label class="agy-cc-field-label" for="agy-cc-crud-skillname">技能名称</label>' +
+            '<input type="text" id="agy-cc-crud-skillname" class="agy-cc-input full" value="' + escHtml(d.name || '') + '" placeholder="代码审查助手" />' +
+          '</div>' +
+        '</div>' +
+        (isCreate
+          ? '<div class="agy-cc-field">' +
+              '<label class="agy-cc-field-label" for="agy-cc-crud-desc">触发描述 (description)</label>' +
+              '<input type="text" id="agy-cc-crud-desc" class="agy-cc-input full" value="' + escHtml(d.description || '') + '" placeholder="何时激活此按需技能（一句话）" />' +
+            '</div>'
+          : '') +
+        '<div class="agy-cc-field">' +
+          '<label class="agy-cc-field-label" for="agy-cc-crud-content"><span>SKILL.md 正文</span><span class="agy-cc-badge fair" id="agy-cc-crud-tok-badge">~' + escHtml(fmtCompact(tokEst)) + ' tok</span></label>' +
+          '<textarea id="agy-cc-crud-content" class="agy-cc-sheet-textarea" placeholder="---&#10;name: my-skill&#10;description: 描述何时触发&#10;---&#10;&#10;# 步骤说明">' + escHtml(content) + '</textarea>' +
+          '<span class="agy-cc-field-hint">独立 Skills 按需加载，删除时将安全移入 .skills-trash 以便随时找回。</span>' +
+        '</div>';
+    } else if (st.kind === 'plugin') {
+      const rulesList = Array.isArray(d.rulesList) ? d.rulesList : [];
+      const skillsList = Array.isArray(d.skillsList) ? d.skillsList : [];
+      const hooks = Array.isArray(d.hooks) ? d.hooks : [];
+      const mcps = Array.isArray(d.mcpServerNames) ? d.mcpServerNames : [];
+
+      bodyHtml =
+        errHtml +
+        scopeFieldHtml +
+        '<div class="agy-cc-field-row">' +
+          '<div class="agy-cc-field">' +
+            '<label class="agy-cc-field-label" for="agy-cc-crud-dirname">插件目录 ID</label>' +
+            '<input type="text" id="agy-cc-crud-dirname" class="agy-cc-input full" value="' + escHtml(d.dirName || '') + '" placeholder="my-plugin" ' + (!isCreate ? 'disabled' : '') + ' />' +
+          '</div>' +
+          '<div class="agy-cc-field">' +
+            '<label class="agy-cc-field-label" for="agy-cc-crud-version">版本号</label>' +
+            '<input type="text" id="agy-cc-crud-version" class="agy-cc-input full" value="' + escHtml(d.version || '1.0.0') + '" placeholder="1.0.0" />' +
+          '</div>' +
+        '</div>' +
+        '<div class="agy-cc-field">' +
+          '<label class="agy-cc-field-label" for="agy-cc-crud-display">显示名称</label>' +
+          '<input type="text" id="agy-cc-crud-display" class="agy-cc-input full" value="' + escHtml(d.displayName || d.name || '') + '" placeholder="我的自定义插件" />' +
+        '</div>' +
+        '<div class="agy-cc-field">' +
+          '<label class="agy-cc-field-label" for="agy-cc-crud-desc">插件描述</label>' +
+          '<textarea id="agy-cc-crud-desc" class="agy-cc-sheet-textarea compact" placeholder="简要说明该插件包含的能力与用途…">' + escHtml(d.description || '') + '</textarea>' +
+        '</div>' +
+        (!isCreate
+          ? '<div class="agy-cc-sheet-summary">' +
+              '<div><strong>插件包含资产：</strong></div>' +
+              '<div class="agy-cc-kpi-meta">常驻 Rules：' + (rulesList.length ? escHtml(rulesList.join('、')) : '无') + '</div>' +
+              '<div class="agy-cc-kpi-meta">按需 Skills：' + (skillsList.length ? escHtml(skillsList.join('、')) : '无') + '</div>' +
+              '<div class="agy-cc-kpi-meta">生命周期 Hooks：' + (hooks.length ? escHtml(hooks.join('、')) : '无') + '</div>' +
+              '<div class="agy-cc-kpi-meta">内置 MCP：' + (mcps.length ? escHtml(mcps.join('、')) : '无') + '</div>' +
+            '</div>'
+          : '<div class="agy-cc-field-hint">将在插件目录生成标准 plugin.json 并自动写入 config.json 启用，无损保留其余配置。</div>');
+    }
+  }
+
+  let footLeftHtml = '';
+  if (!isCreate) {
+    if (canDelete) {
+      footLeftHtml = st.confirmDelete
+        ? '<div style="display:inline-flex;align-items:center;gap:6px;">' +
+            '<button type="button" class="agy-cc-btn danger-solid" data-cc-act="crud-delete"' + (st.saving ? ' disabled' : '') + '>' + (st.saving ? '删除中…' : '确认删除') + '</button>' +
+            '<button type="button" class="agy-cc-btn" data-cc-act="crud-cancel-delete">取消</button>' +
+          '</div>'
+        : '<button type="button" class="agy-cc-btn danger-soft" data-cc-act="crud-delete"' + (st.saving ? ' disabled' : '') + '>删除</button>';
+    } else {
+      footLeftHtml = '<span class="agy-cc-kpi-meta">' + (d.protected ? '核心插件受保护' : '只读 / 受保护') + '</span>';
+    }
+  }
+
+  sheet.innerHTML =
+    '<div class="agy-cc-sheet-head">' +
+      '<div class="agy-cc-sheet-head-left">' +
+        '<button type="button" class="agy-cc-btn agy-cc-btn-xs" data-cc-act="crud-close">← 返回</button>' +
+        '<span class="agy-cc-sheet-title">' + escHtml(titleText) + '</span>' +
+      '</div>' +
+      '<span class="agy-cc-badge neutral">' + escHtml(kindLabel) + '</span>' +
+    '</div>' +
+    '<div class="agy-cc-sheet-body">' + bodyHtml + '</div>' +
+    '<div class="agy-cc-sheet-foot">' +
+      footLeftHtml +
+      '<div class="agy-cc-sheet-foot-right">' +
+        '<button type="button" class="agy-cc-btn" data-cc-act="crud-close">关闭</button>' +
+        (canEdit && !st.loading
+          ? '<button type="button" class="agy-cc-btn primary" data-cc-act="crud-save"' + (st.saving ? ' disabled' : '') + '>' + (st.saving ? '保存中…' : (isCreate ? '创建' : '保存')) + '</button>'
+          : '') +
+      '</div>' +
+    '</div>';
+
+  sheet.classList.add('open');
+  sheet.setAttribute('aria-hidden', 'false');
+}
+
+function closeCrudSheet() {
+  const st = ensureCrudSheetState();
+  if (!st.open) return false;
+  st.open = false;
+  st.loading = false;
+  st.saving = false;
+  st.confirmDelete = false;
+  st.error = '';
+  st.data = null;
+  renderCrudSheet();
+  return true;
+}
+
+async function openCrudSheetCreate(kind) {
+  const vm = getControlCenterViewModel();
+  const st = ensureCrudSheetState();
+  const scopes = getCrudScopeOptions(vm, kind !== 'plugin');
+  const defaultScope = (scopes[0] && scopes[0].scope) || 'sandbox';
+  st.open = true;
+  st.kind = kind;
+  st.mode = 'create';
+  st.loading = false;
+  st.saving = false;
+  st.confirmDelete = false;
+  st.error = '';
+  if (kind === 'mcp') {
+    st.data = { scope: defaultScope, name: '', transport: 'stdio', command: 'npx', args: [], env: {}, url: '', headers: {}, eager: false };
+  } else if (kind === 'rule') {
+    st.data = { scope: defaultScope, name: '', content: '# 规则标题\n\n- 在此编写简洁、明确的约束。\n' };
+  } else if (kind === 'skill') {
+    st.data = { scope: defaultScope, dirName: '', name: '', description: '', content: '' };
+  } else {
+    st.data = { scope: defaultScope, dirName: '', name: '', displayName: '', version: '1.0.0', description: '' };
+  }
+  renderCrudSheet();
+}
+
+async function openCrudSheetEdit(kind, actEl) {
+  const vm = getControlCenterViewModel();
+  const st = ensureCrudSheetState();
+  st.open = true;
+  st.kind = kind;
+  st.mode = 'edit';
+  st.loading = true;
+  st.saving = false;
+  st.confirmDelete = false;
+  st.error = '';
+  st.data = null;
+  renderCrudSheet();
+
+  let endpoint = '';
+  let payload = { workspaceDir: vm.workspacePath };
+  if (kind === 'mcp') {
+    endpoint = '/api/control-center/mcp/detail';
+    payload = {
+      ...payload,
+      serverName: actEl.dataset.itemName || '',
+      scope: actEl.dataset.scope || null,
+      pluginName: actEl.dataset.pluginName || null,
+      configPath: actEl.dataset.configPath || null
+    };
+  } else if (kind === 'rule') {
+    endpoint = '/api/control-center/rule/detail';
+    payload = {
+      ...payload,
+      ruleId: actEl.dataset.ruleKey || '',
+      scope: actEl.dataset.scope || null,
+      configPath: actEl.dataset.configPath || null,
+      path: actEl.dataset.itemPath || null
+    };
+  } else if (kind === 'skill') {
+    endpoint = '/api/control-center/skill/detail';
+    payload = {
+      ...payload,
+      id: actEl.dataset.skillKey || '',
+      scope: actEl.dataset.scope || null,
+      configPath: actEl.dataset.configPath || null,
+      path: actEl.dataset.itemPath || null
+    };
+  } else if (kind === 'plugin') {
+    endpoint = '/api/control-center/plugin/detail';
+    payload = {
+      ...payload,
+      id: actEl.dataset.pluginKey || '',
+      scope: actEl.dataset.scope || null,
+      configPath: actEl.dataset.configPath || null,
+      path: actEl.dataset.itemPath || null
+    };
+  }
+
+  const res = await ccFetchJson(endpoint, { method: 'POST', body: payload });
+  st.loading = false;
+  if (res.ok && res.data && res.data.ok !== false) {
+    st.data = res.data;
+  } else {
+    st.error = (res.data && res.data.error) || res.error || '读取配置详情失败';
+    st.data = { canEdit: false, canDelete: false };
+  }
+  renderCrudSheet();
+}
+
+function captureCrudFormDraft() {
+  const st = ensureCrudSheetState();
+  if (!st.data) st.data = {};
+  const scopeEl = document.getElementById('agy-cc-crud-scope');
+  if (scopeEl) st.data.scope = scopeEl.value;
+  if (st.kind === 'mcp') {
+    const nameEl = document.getElementById('agy-cc-crud-name');
+    const cmdEl = document.getElementById('agy-cc-crud-cmd');
+    const argsEl = document.getElementById('agy-cc-crud-args');
+    const envEl = document.getElementById('agy-cc-crud-env');
+    const urlEl = document.getElementById('agy-cc-crud-url');
+    const headersEl = document.getElementById('agy-cc-crud-headers');
+    const eagerEl = document.getElementById('agy-cc-crud-eager');
+    if (nameEl) st.data.name = nameEl.value;
+    if (cmdEl) st.data.command = cmdEl.value;
+    if (argsEl) {
+      st.data.argsText = argsEl.value;
+      st.data.args = argsEl.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    }
+    if (envEl) {
+      st.data.envText = envEl.value;
+      st.data.env = null;
+    }
+    if (urlEl) st.data.url = urlEl.value;
+    if (headersEl) {
+      st.data.headersText = headersEl.value;
+      st.data.headers = null;
+    }
+    if (eagerEl) st.data.eager = eagerEl.checked;
+  } else if (st.kind === 'rule') {
+    const fnEl = document.getElementById('agy-cc-crud-filename');
+    const ctEl = document.getElementById('agy-cc-crud-content');
+    if (fnEl) st.data.name = fnEl.value;
+    if (ctEl) st.data.content = ctEl.value;
+  } else if (st.kind === 'skill') {
+    const dnEl = document.getElementById('agy-cc-crud-dirname');
+    const nmEl = document.getElementById('agy-cc-crud-skillname');
+    const dsEl = document.getElementById('agy-cc-crud-desc');
+    const ctEl = document.getElementById('agy-cc-crud-content');
+    if (dnEl) st.data.dirName = dnEl.value;
+    if (nmEl) st.data.name = nmEl.value;
+    if (dsEl) st.data.description = dsEl.value;
+    if (ctEl) st.data.content = ctEl.value;
+  } else if (st.kind === 'plugin') {
+    const dnEl = document.getElementById('agy-cc-crud-dirname');
+    const dpEl = document.getElementById('agy-cc-crud-display');
+    const vrEl = document.getElementById('agy-cc-crud-version');
+    const dsEl = document.getElementById('agy-cc-crud-desc');
+    if (dnEl) st.data.dirName = dnEl.value;
+    if (dpEl) st.data.displayName = dpEl.value;
+    if (vrEl) st.data.version = vrEl.value;
+    if (dsEl) st.data.description = dsEl.value;
+  }
+}
+
+async function submitCrudSheet() {
+  captureCrudFormDraft();
+  const st = ensureCrudSheetState();
+  const vm = getControlCenterViewModel();
+  const d = st.data || {};
+  const isCreate = st.mode === 'create';
+  const scopeVal = (document.getElementById('agy-cc-crud-scope')?.value) || d.scope || 'sandbox';
+  st.error = '';
+
+  let endpoint = '';
+  let body = null;
+  let successMsg = '';
+
+  if (st.kind === 'mcp') {
+    const serverName = String(document.getElementById('agy-cc-crud-name')?.value || '').trim();
+    const transport = d.transport === 'http' ? 'http' : 'stdio';
+    const eager = Boolean(document.getElementById('agy-cc-crud-eager')?.checked);
+    const cfg = { transport, eager };
+    if (transport === 'stdio') {
+      cfg.command = String(document.getElementById('agy-cc-crud-cmd')?.value || '').trim();
+      const rawArgs = String(document.getElementById('agy-cc-crud-args')?.value || '');
+      cfg.args = rawArgs.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const rawEnv = String(document.getElementById('agy-cc-crud-env')?.value || '');
+      const envObj = {};
+      for (const line of rawEnv.split(/\r?\n/)) {
+        const t = line.trim();
+        if (!t || t.startsWith('#')) continue;
+        const eq = t.indexOf('=');
+        if (eq > 0) envObj[t.slice(0, eq).trim()] = t.slice(eq + 1).trim();
+      }
+      cfg.env = envObj;
+    } else {
+      cfg.url = String(document.getElementById('agy-cc-crud-url')?.value || '').trim();
+      const rawHdr = String(document.getElementById('agy-cc-crud-headers')?.value || '').trim();
+      if (rawHdr) {
+        try {
+          const parsed = JSON.parse(rawHdr);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            throw new Error('请求头必须是 JSON 对象');
+          }
+          cfg.headers = parsed;
+        } catch (e) {
+          st.error = '请求头 JSON 格式错误：' + String(e && e.message || e);
+          renderCrudSheet();
+          return;
+        }
+      } else {
+        cfg.headers = {};
+      }
+    }
+    endpoint = '/api/control-center/mcp/upsert';
+    body = {
+      mode: isCreate ? 'create' : 'update',
+      scope: scopeVal,
+      serverName,
+      originalServerName: isCreate ? null : d.name,
+      configPath: isCreate ? null : (d.configPath || null),
+      config: cfg,
+      workspaceDir: vm.workspacePath
+    };
+    successMsg = isCreate ? ('已新增 MCP 服务「' + serverName + '」') : ('已保存 MCP 服务「' + serverName + '」');
+  } else if (st.kind === 'rule') {
+    const filename = String(document.getElementById('agy-cc-crud-filename')?.value || d.name || '').trim();
+    const content = String(document.getElementById('agy-cc-crud-content')?.value ?? '');
+    endpoint = '/api/control-center/rule/upsert';
+    body = {
+      mode: isCreate ? 'create' : 'update',
+      scope: scopeVal,
+      filename,
+      originalPath: isCreate ? null : (d.path || null),
+      content,
+      workspaceDir: vm.workspacePath
+    };
+    successMsg = isCreate ? ('已新增规则「' + filename + '」') : ('已保存规则「' + filename + '」');
+  } else if (st.kind === 'skill') {
+    const dirName = String(document.getElementById('agy-cc-crud-dirname')?.value || d.dirName || '').trim();
+    const name = String(document.getElementById('agy-cc-crud-skillname')?.value || dirName).trim();
+    const description = String(document.getElementById('agy-cc-crud-desc')?.value || '').trim();
+    const content = String(document.getElementById('agy-cc-crud-content')?.value ?? '');
+    endpoint = '/api/control-center/skill/upsert';
+    body = {
+      mode: isCreate ? 'create' : 'update',
+      scope: scopeVal,
+      dirName,
+      originalPath: isCreate ? null : (d.path || null),
+      name,
+      description,
+      content,
+      workspaceDir: vm.workspacePath
+    };
+    successMsg = isCreate ? ('已新增 Skill「' + name + '」') : ('已保存 Skill「' + name + '」');
+  } else if (st.kind === 'plugin') {
+    const dirName = String(document.getElementById('agy-cc-crud-dirname')?.value || d.dirName || '').trim();
+    const displayName = String(document.getElementById('agy-cc-crud-display')?.value || dirName).trim();
+    const version = String(document.getElementById('agy-cc-crud-version')?.value || '1.0.0').trim();
+    const description = String(document.getElementById('agy-cc-crud-desc')?.value || '').trim();
+    endpoint = '/api/control-center/plugin/upsert';
+    body = {
+      mode: isCreate ? 'create' : 'update',
+      scope: scopeVal,
+      dirName,
+      originalPath: isCreate ? null : (d.path || null),
+      name: d.name || dirName,
+      displayName,
+      version,
+      description,
+      workspaceDir: vm.workspacePath
+    };
+    successMsg = isCreate ? ('已新增插件「' + displayName + '」') : ('已更新插件「' + displayName + '」');
+  }
+
+  st.saving = true;
+  renderCrudSheet();
+  const res = await ccFetchJson(endpoint, { method: 'POST', body });
+  st.saving = false;
+  if (res.ok && res.data && res.data.ok !== false) {
+    closeCrudSheet();
+    await refreshControlCenterState({ silent: true });
+    showControlCenterToast(successMsg + '（已自动备份 .bak）');
+  } else {
+    st.error = (res.data && res.data.error) || res.error || '保存失败，请检查输入';
+    renderCrudSheet();
+  }
+}
+
+async function deleteCrudSheetItem() {
+  const st = ensureCrudSheetState();
+  const vm = getControlCenterViewModel();
+  const d = st.data || {};
+  if (!st.confirmDelete) {
+    captureCrudFormDraft();
+    st.confirmDelete = true;
+    renderCrudSheet();
+    return;
+  }
+
+  let endpoint = '';
+  let body = { workspaceDir: vm.workspacePath };
+  let label = '';
+
+  if (st.kind === 'mcp') {
+    endpoint = '/api/control-center/mcp/delete';
+    body = { ...body, scope: d.scope, pluginName: d.pluginName || null, serverName: d.name, configPath: d.configPath || null };
+    label = 'MCP 服务「' + (d.name || '') + '」已删除（已留 .bak 备份）';
+  } else if (st.kind === 'rule') {
+    endpoint = '/api/control-center/rule/delete';
+    body = { ...body, ruleId: d.ruleId, scope: d.scope, configPath: d.configPath || null, path: d.path || null };
+    label = '规则「' + (d.name || '') + '」已删除（已留 .bak 备份）';
+  } else if (st.kind === 'skill') {
+    endpoint = '/api/control-center/skill/delete';
+    body = { ...body, id: d.id, scope: d.scope, configPath: d.configPath || null, path: d.path || null };
+    label = 'Skill「' + (d.name || d.dirName || '') + '」已移入 .skills-trash 回收站';
+  } else if (st.kind === 'plugin') {
+    endpoint = '/api/control-center/plugin/delete';
+    body = { ...body, id: d.id, scope: d.scope, configPath: d.configPath || null, path: d.path || null };
+    label = '插件「' + (d.displayName || d.dirName || '') + '」已移入 .plugins-trash 回收站';
+  }
+
+  st.saving = true;
+  st.error = '';
+  renderCrudSheet();
+  const res = await ccFetchJson(endpoint, { method: 'POST', body });
+  st.saving = false;
+  if (res.ok && res.data && res.data.ok !== false) {
+    closeCrudSheet();
+    await refreshControlCenterState({ silent: true });
+    showControlCenterToast(label);
+  } else {
+    st.confirmDelete = false;
+    st.error = (res.data && res.data.error) || res.error || '删除失败';
+    renderCrudSheet();
+  }
 }
 
 async function handleControlCenterAction(actEl, event) {
@@ -15777,6 +17223,53 @@ async function handleControlCenterAction(actEl, event) {
     } else {
       showControlCenterToast('恢复全历史失败：' + ((res.data && res.data.message) || res.error || '服务未就绪'));
     }
+    return;
+  }
+  if (act === 'crud-clear-search') {
+    if (!ccState.controlsFilter) ccState.controlsFilter = { query: '', scope: 'all' };
+    ccState.controlsFilter.query = '';
+    renderSingleControlCenterPanel('controls', getControlCenterViewModel());
+    document.getElementById('agy-cc-controls-search')?.focus();
+    return;
+  }
+  if (act === 'crud-set-scope') {
+    if (!ccState.controlsFilter) ccState.controlsFilter = { query: '', scope: 'all' };
+    ccState.controlsFilter.scope = actEl.dataset.scopeVal || 'all';
+    renderSingleControlCenterPanel('controls', getControlCenterViewModel());
+    return;
+  }
+  if (act === 'crud-open-create') {
+    await openCrudSheetCreate(actEl.dataset.crudKind || 'mcp');
+    return;
+  }
+  if (act === 'crud-open-edit') {
+    await openCrudSheetEdit(actEl.dataset.crudKind || 'mcp', actEl);
+    return;
+  }
+  if (act === 'crud-close') {
+    closeCrudSheet();
+    return;
+  }
+  if (act === 'crud-set-transport') {
+    captureCrudFormDraft();
+    const st = ensureCrudSheetState();
+    if (st.data) st.data.transport = actEl.dataset.transport === 'http' ? 'http' : 'stdio';
+    renderCrudSheet();
+    return;
+  }
+  if (act === 'crud-save') {
+    await submitCrudSheet();
+    return;
+  }
+  if (act === 'crud-delete') {
+    await deleteCrudSheetItem();
+    return;
+  }
+  if (act === 'crud-cancel-delete') {
+    const st = ensureCrudSheetState();
+    st.confirmDelete = false;
+    renderCrudSheet();
+    return;
   }
 }
 
@@ -15843,7 +17336,8 @@ function ensureControlCenterDrawer() {
         '<div class="agy-cc-tab-panel" data-cc-panel="controls"></div>' +
         '<div class="agy-cc-tab-panel" data-cc-panel="toolbox"></div>' +
       '</div>' +
-    '</div>';
+    '</div>' +
+    '<div id="agy-cc-crud-sheet" class="agy-cc-crud-sheet" aria-hidden="true"></div>';
 
   drawer.addEventListener('click', (e) => {
     const tabBtn = e.target instanceof Element ? e.target.closest('.agy-cc-tab-btn') : null;
@@ -15883,6 +17377,13 @@ function ensureControlCenterDrawer() {
     } else if (e.target && e.target.id === 'agy-cc-ws-input') {
       ccState.ignorePreview.workspacePath = e.target.value;
       ccState.ignorePreview.userEdited = true;
+    } else if (e.target && e.target.id === 'agy-cc-controls-search') {
+      if (!ccState.controlsFilter) ccState.controlsFilter = { query: '', scope: 'all' };
+      ccState.controlsFilter.query = e.target.value;
+      renderSingleControlCenterPanel('controls', getControlCenterViewModel());
+    } else if (e.target && e.target.id === 'agy-cc-crud-content') {
+      const tokEl = document.getElementById('agy-cc-crud-tok-badge');
+      if (tokEl) tokEl.textContent = '~' + fmtCompact(estimateLocalMixedTokens(e.target.value)) + ' tok';
     }
   });
 
@@ -15990,11 +17491,14 @@ function openControlCenter(tab, opts) {
 function closeControlCenter(restoreFocus) {
   const drawer = document.getElementById('agy-cc-drawer');
   if (!drawer || (!ccState.isOpen && !drawer.classList.contains('open'))) return false;
+  closeCrudSheet();
   ccState.isOpen = false;
   window.clearTimeout(ccState.deferredPanelsTimer);
   ccState.deferredPanelsTimer = 0;
   window.clearTimeout(ccState.convSwitchTimer);
   ccState.convSwitchTimer = 0;
+  window.clearTimeout(ccState.convSwitchFollowupTimer);
+  ccState.convSwitchFollowupTimer = 0;
   window.clearTimeout(ccState.viewPillTimer);
   ccState.viewPillTimer = 0;
   window.clearTimeout(ccState.sheenTimer);
@@ -16355,7 +17859,7 @@ function mountCodexRingAndTopTheme() {
         ccBtn.setAttribute('aria-expanded', String(document.getElementById('agy-cc-drawer')?.classList.contains('open') === true));
         ccBtn.innerHTML =
           '<span class="agy-cc-dot" data-grade="good"></span>' +
-          '<span class="agy-cc-cache">缓存 --%</span>' +
+          '<span class="agy-cc-cache"><span class="agy-cc-cache-lbl">缓存 </span><span class="agy-cc-cache-val">--%</span></span>' +
           '<span class="agy-cc-sep">·</span>' +
           '<span class="agy-cc-quota">配额 --%</span>' +
           '<span class="agy-cc-eco-pill is-hidden">省流</span>' +
@@ -16451,19 +17955,35 @@ function ensureObserver() {
     scheduleSyncModelBadges();
     tryTriggerStageEntrance();
     scheduleWallpaperShellSync(360);
-    if (ccState.isOpen) scheduleControlCenterConvSync();
+    scheduleControlCenterConvSync();
     if (window.__agyUpdateState && window.__agyUpdateState.available && !document.getElementById('agy-kit-update-wrap')) {
       syncSidebarUpdatePill();
     }
   }
 
-  window.addEventListener('resize', () => scheduleWallpaperShellSync(260), { passive: true });
+  window.addEventListener('resize', () => {
+    syncComposerBarDensity();
+    scheduleWallpaperShellSync(260);
+  }, { passive: true });
+  window.addEventListener('focus', () => {
+    syncActiveConversationNow({ forceRefresh: ccState.isOpen });
+  }, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      syncActiveConversationNow({ forceRefresh: ccState.isOpen });
+    }
+  }, { passive: true });
   document.addEventListener('click', (e) => {
-    if (!ccState.isOpen) return;
     const t = e.target instanceof Element ? e.target : null;
     if (!t || isOwnControlElement(t)) return;
-    if (t.closest('div[role="navigation"], [data-testid="conversation-row-sidebar"]')) {
-      scheduleControlCenterConvSync();
+    const clickedRow = t.closest('[data-testid="conversation-row-sidebar"]');
+    if (clickedRow) {
+      const rowTitle = extractSidebarRowTitle(clickedRow);
+      scheduleControlCenterConvSync({ fromClick: true, explicitTitle: rowTitle });
+      return;
+    }
+    if (t.closest('div[role="navigation"]')) {
+      scheduleControlCenterConvSync({ fromClick: true });
     }
   }, { passive: true, capture: true });
 
@@ -16474,7 +17994,7 @@ function ensureObserver() {
       if (syncSignedOutOverlayCleanup()) return;
       syncHakimiStateNow();
       checkLiveDomStallForSupervisor();
-      if (ccState.isOpen) scheduleControlCenterConvSync();
+      scheduleControlCenterConvSync();
     }, 850);
   }
 

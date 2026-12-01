@@ -493,4 +493,168 @@ describe("Token Control Center E2E (Sandboxed Sidecar HTTP)", () => {
     assert.ok(restoredRuleIds.has("WASTE_CACHE_BUST"), "Historical WASTE_CACHE_BUST should be restored");
     assert.ok(restoredRuleIds.has("WASTE_OVERTHINK"), "Historical WASTE_OVERTHINK should be restored");
   });
+
+  it("supports full CRUD lifecycle for MCP, Rules, Skills, and Plugins with backups and safety guards", async () => {
+    // 1. MCP CRUD (create -> detail -> update/rename -> delete)
+    const mcpCreate = await requestJson(port, "/api/control-center/mcp/upsert", {
+      method: "POST",
+      token,
+      body: {
+        mode: "create",
+        scope: "global",
+        serverName: "crud-mcp",
+        config: { transport: "stdio", command: "npx", args: ["-y", "@example/crud-mcp"], env: { API_KEY: "demo" }, eager: false },
+        workspaceDir: fakeWorkspace
+      }
+    });
+    assert.equal(mcpCreate.status, 200);
+    assert.equal(mcpCreate.data.ok, true);
+
+    const mcpDetail = await requestJson(port, "/api/control-center/mcp/detail", {
+      method: "POST",
+      token,
+      body: { scope: "global", serverName: "crud-mcp", workspaceDir: fakeWorkspace }
+    });
+    assert.equal(mcpDetail.status, 200);
+    assert.equal(mcpDetail.data.command, "npx");
+    assert.deepEqual(mcpDetail.data.args, ["-y", "@example/crud-mcp"]);
+    assert.equal(mcpDetail.data.env.API_KEY, "demo");
+
+    const mcpUpdate = await requestJson(port, "/api/control-center/mcp/upsert", {
+      method: "POST",
+      token,
+      body: {
+        mode: "update",
+        scope: "global",
+        serverName: "crud-mcp-v2",
+        originalServerName: "crud-mcp",
+        configPath: mcpDetail.data.configPath,
+        config: { transport: "http", url: "https://example.com/mcp", eager: true },
+        workspaceDir: fakeWorkspace
+      }
+    });
+    assert.equal(mcpUpdate.status, 200);
+    assert.equal(mcpUpdate.data.serverName, "crud-mcp-v2");
+
+    const mcpDel = await requestJson(port, "/api/control-center/mcp/delete", {
+      method: "POST",
+      token,
+      body: { scope: "global", serverName: "crud-mcp-v2", configPath: mcpDetail.data.configPath, workspaceDir: fakeWorkspace }
+    });
+    assert.equal(mcpDel.status, 200);
+    assert.equal(mcpDel.data.deleted, true);
+
+    // 2. Rule CRUD (create -> detail -> update -> delete + .bak backup)
+    const ruleCreate = await requestJson(port, "/api/control-center/rule/upsert", {
+      method: "POST",
+      token,
+      body: { mode: "create", scope: "global", filename: "crud-style", content: "# Style\nKeep code clean.\n", workspaceDir: fakeWorkspace }
+    });
+    assert.equal(ruleCreate.status, 200);
+    assert.equal(ruleCreate.data.filename, "crud-style.md");
+
+    const ruleDetail = await requestJson(port, "/api/control-center/rule/detail", {
+      method: "POST",
+      token,
+      body: { ruleId: "global-rule:crud-style.md", scope: "global", path: ruleCreate.data.path, workspaceDir: fakeWorkspace }
+    });
+    assert.equal(ruleDetail.status, 200);
+    assert.match(ruleDetail.data.content, /Keep code clean/);
+
+    const ruleUpdate = await requestJson(port, "/api/control-center/rule/upsert", {
+      method: "POST",
+      token,
+      body: { mode: "update", scope: "global", filename: "crud-style.md", originalPath: ruleDetail.data.path, content: "# Updated\nZero clutter.\n", workspaceDir: fakeWorkspace }
+    });
+    assert.equal(ruleUpdate.status, 200);
+    assert.equal(existsSync(`${ruleDetail.data.path}.bak`), true);
+
+    const ruleDel = await requestJson(port, "/api/control-center/rule/delete", {
+      method: "POST",
+      token,
+      body: { ruleId: ruleDetail.data.ruleId, scope: "global", path: ruleDetail.data.path, workspaceDir: fakeWorkspace }
+    });
+    assert.equal(ruleDel.status, 200);
+    assert.equal(ruleDel.data.deleted, true);
+    assert.equal(existsSync(ruleDetail.data.path), false);
+
+    // 3. Skill CRUD (create -> detail -> update -> safe delete to .skills-trash)
+    const skCreate = await requestJson(port, "/api/control-center/skill/upsert", {
+      method: "POST",
+      token,
+      body: { mode: "create", scope: "global", dirName: "crud-skill", name: "CRUD 技能", description: "测试技能", content: "# Guide\nStep 1", workspaceDir: fakeWorkspace }
+    });
+    assert.equal(skCreate.status, 200);
+    assert.equal(skCreate.data.dirName, "crud-skill");
+
+    const skDetail = await requestJson(port, "/api/control-center/skill/detail", {
+      method: "POST",
+      token,
+      body: { id: "global:crud-skill", scope: "global", path: skCreate.data.path, workspaceDir: fakeWorkspace }
+    });
+    assert.equal(skDetail.status, 200);
+    assert.match(skDetail.data.content, /CRUD 技能/);
+
+    const skUpdate = await requestJson(port, "/api/control-center/skill/upsert", {
+      method: "POST",
+      token,
+      body: { mode: "update", scope: "global", dirName: "crud-skill", originalPath: skDetail.data.path, content: "---\nname: CRUD 技能 v2\ndescription: 已更新\n---\n\n# v2\n", workspaceDir: fakeWorkspace }
+    });
+    assert.equal(skUpdate.status, 200);
+
+    const skDel = await requestJson(port, "/api/control-center/skill/delete", {
+      method: "POST",
+      token,
+      body: { id: "global:crud-skill", scope: "global", path: skDetail.data.path, workspaceDir: fakeWorkspace }
+    });
+    assert.equal(skDel.status, 200);
+    assert.equal(skDel.data.deleted, true);
+    assert.match(skDel.data.trashPath, /\.skills-trash/);
+    assert.equal(existsSync(skDetail.data.path), false);
+
+    // 4. Plugin CRUD (create -> detail -> update -> safe delete to .plugins-trash + protected core plugin guard)
+    const plCreate = await requestJson(port, "/api/control-center/plugin/upsert", {
+      method: "POST",
+      token,
+      body: { mode: "create", scope: "global", dirName: "crud-plugin", displayName: "自定义测试插件", version: "1.0.0", description: "初版", workspaceDir: fakeWorkspace }
+    });
+    assert.equal(plCreate.status, 200);
+    assert.equal(plCreate.data.dirName, "crud-plugin");
+
+    const plDetail = await requestJson(port, "/api/control-center/plugin/detail", {
+      method: "POST",
+      token,
+      body: { id: "crud-plugin", scope: "global", path: plCreate.data.path, workspaceDir: fakeWorkspace }
+    });
+    assert.equal(plDetail.status, 200);
+    assert.equal(plDetail.data.displayName, "自定义测试插件");
+    assert.equal(plDetail.data.canDelete, true);
+
+    const plUpdate = await requestJson(port, "/api/control-center/plugin/upsert", {
+      method: "POST",
+      token,
+      body: { mode: "update", scope: "global", dirName: "crud-plugin", originalPath: plDetail.data.path, displayName: "自定义测试插件 v2", version: "1.1.0", description: "已升级", workspaceDir: fakeWorkspace }
+    });
+    assert.equal(plUpdate.status, 200);
+    assert.equal(plUpdate.data.manifest.version, "1.1.0");
+
+    const plDel = await requestJson(port, "/api/control-center/plugin/delete", {
+      method: "POST",
+      token,
+      body: { id: "crud-plugin", scope: "global", path: plDetail.data.path, workspaceDir: fakeWorkspace }
+    });
+    assert.equal(plDel.status, 200);
+    assert.equal(plDel.data.deleted, true);
+    assert.match(plDel.data.trashPath, /\.plugins-trash/);
+    assert.equal(existsSync(plDetail.data.path), false);
+
+    // Protected path traversal rejection
+    const badPathRes = await requestJson(port, "/api/control-center/rule/upsert", {
+      method: "POST",
+      token,
+      body: { mode: "update", scope: "global", filename: "evil.md", originalPath: "/etc/hosts", content: "nope", workspaceDir: fakeWorkspace }
+    });
+    assert.equal(badPathRes.status, 400);
+    assert.equal(badPathRes.data.ok, false);
+  });
 });
