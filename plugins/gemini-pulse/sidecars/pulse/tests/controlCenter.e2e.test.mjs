@@ -427,4 +427,70 @@ describe("Token Control Center E2E (Sandboxed Sidecar HTTP)", () => {
       "Valid JSONC file should not produce parseErrors"
     );
   });
+
+  it("supports non-invasive audit baseline reset (archives historical turns) and clear (restores full history)", async () => {
+    // 1. Reset baseline for conv-e2e
+    const resetRes = await requestJson(port, "/api/control-center/audit/baseline", {
+      method: "POST",
+      token,
+      body: { action: "reset", convId: "conv-e2e" }
+    });
+    assert.equal(resetRes.status, 200);
+    assert.equal(resetRes.data.ok, true);
+    assert.equal(resetRes.data.action, "reset");
+    assert.equal(resetRes.data.convId, "conv-e2e");
+    assert.ok(resetRes.data.baseline && resetRes.data.baseline.sinceStepIndex >= 3);
+
+    // Partial settings patch must not wipe auditBaselines
+    const patchRes = await requestJson(port, "/api/control-center/toolbox/settings", {
+      method: "POST",
+      token,
+      body: { autoEcoThinking: true }
+    });
+    assert.equal(patchRes.status, 200);
+    assert.ok(patchRes.data.settings.auditBaselines["conv-e2e"]);
+
+    // 2. Fetch overview and verify historical turn rules cleared while static/totals preserved
+    const ovAfterReset = await requestJson(
+      port,
+      `/api/control-center/overview?conv=conv-e2e&workspace=${encodeURIComponent(fakeWorkspace)}`,
+      { token }
+    );
+    assert.equal(ovAfterReset.status, 200);
+    assert.ok(ovAfterReset.data.auditBaseline, "auditBaseline should be present after reset");
+    assert.ok(ovAfterReset.data.archivedTurnsCount >= 2, "archivedTurnsCount should be >= 2");
+    assert.equal(ovAfterReset.data.snapshot.totals.freshInputTokens, 34000);
+
+    const resetRuleIds = new Set(ovAfterReset.data.audit.findings.map((f) => f.ruleId));
+    assert.equal(resetRuleIds.has("WASTE_CACHE_BUST"), false, "Historical WASTE_CACHE_BUST should be cleared");
+    assert.equal(resetRuleIds.has("WASTE_OVERTHINK"), false, "Historical WASTE_OVERTHINK should be cleared");
+
+    // Verify immutable read-only SQLite still created zero lock files
+    assert.equal(existsSync(join(fakeAgy, "conversations", "conv-e2e.db-wal")), false);
+    assert.equal(existsSync(join(fakeAgy, "conversations", "conv-e2e.db-shm")), false);
+
+    // 3. Clear baseline and verify full history rules are restored
+    const clearRes = await requestJson(port, "/api/control-center/audit/baseline", {
+      method: "POST",
+      token,
+      body: { action: "clear", convId: "conv-e2e" }
+    });
+    assert.equal(clearRes.status, 200);
+    assert.equal(clearRes.data.ok, true);
+    assert.equal(clearRes.data.action, "clear");
+    assert.equal(clearRes.data.baseline, null);
+
+    const ovAfterClear = await requestJson(
+      port,
+      `/api/control-center/overview?conv=conv-e2e&workspace=${encodeURIComponent(fakeWorkspace)}`,
+      { token }
+    );
+    assert.equal(ovAfterClear.status, 200);
+    assert.equal(ovAfterClear.data.auditBaseline, null);
+    assert.equal(ovAfterClear.data.archivedTurnsCount, 0);
+
+    const restoredRuleIds = new Set(ovAfterClear.data.audit.findings.map((f) => f.ruleId));
+    assert.ok(restoredRuleIds.has("WASTE_CACHE_BUST"), "Historical WASTE_CACHE_BUST should be restored");
+    assert.ok(restoredRuleIds.has("WASTE_OVERTHINK"), "Historical WASTE_OVERTHINK should be restored");
+  });
 });

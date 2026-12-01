@@ -22,12 +22,15 @@ import {
 } from "./telemetry.mjs";
 import {
   buildHandoffSummary,
+  clearAuditBaseline,
   generateAntigravityIgnore,
+  getAuditBaseline,
   getCreditsLockStatus,
   getTodaySavedTokens,
   loadControlCenterSettings,
   recordSavedTokens,
   saveControlCenterSettings,
+  setAuditBaseline,
   setCreditsLock,
   truncateTerminalOutput
 } from "./toolbox/tokenToolbox.mjs";
@@ -124,7 +127,56 @@ let ccSummaryCache = {
 };
 let pendingCcSummary = null;
 
-function extractControlCenterMetrics({ audit, snapshot, telemetryPayload, settings, credits, quotaSource }) {
+/**
+ * Filter conversation turns and compaction events strictly after a non-invasive audit baseline.
+ * Preserves snapshot.totals for the 4-color SQLite ledger while isolating turn-level waste detection.
+ */
+function filterSnapshotByBaseline(snapshot, baseline) {
+  if (!snapshot || !baseline || typeof baseline !== "object") {
+    return { auditSnapshot: snapshot, archivedTurnsCount: 0 };
+  }
+  const sinceStep = Number(baseline.sinceStepIndex);
+  const sinceTs = Number(baseline.sinceTimestampMs);
+  const hasSinceStep = Number.isFinite(sinceStep);
+  const hasSinceTs = Number.isFinite(sinceTs) && sinceTs > 0;
+
+  const keepItem = (item) => {
+    if (!item || typeof item !== "object") return false;
+    if (typeof item.stepIndex === "number" && Number.isFinite(item.stepIndex)) {
+      return hasSinceStep ? item.stepIndex > sinceStep : true;
+    }
+    const ts = Number(item.timestampMs || 0);
+    if (hasSinceTs && ts > 0) {
+      return ts > sinceTs;
+    }
+    return false;
+  };
+
+  const rawTurns = Array.isArray(snapshot.turns) ? snapshot.turns : [];
+  const filteredTurns = rawTurns.filter(keepItem);
+  const rawCompactions = Array.isArray(snapshot.compactionEvents) ? snapshot.compactionEvents : [];
+  const filteredCompactions = rawCompactions.filter(keepItem);
+
+  return {
+    auditSnapshot: {
+      ...snapshot,
+      turns: filteredTurns,
+      compactionEvents: filteredCompactions
+    },
+    archivedTurnsCount: Math.max(0, rawTurns.length - filteredTurns.length)
+  };
+}
+
+function extractControlCenterMetrics({
+  audit,
+  snapshot,
+  telemetryPayload,
+  settings,
+  credits,
+  quotaSource,
+  auditBaseline = null,
+  archivedTurnsCount = 0
+}) {
   const m = telemetryPayload?.metrics || null;
   const fallbackAlert = Boolean(
     (m?.contextPct || 0) >= 80 ||
@@ -224,7 +276,9 @@ function extractControlCenterMetrics({ audit, snapshot, telemetryPayload, settin
     hakimiAlert,
     autoEcoThinking: Boolean(settings.autoEcoThinking),
     longConvThreshold: settings.longConvThreshold,
-    quotaSource
+    quotaSource,
+    auditBaseline: auditBaseline || null,
+    archivedTurnsCount: Number(archivedTurnsCount || 0)
   };
 }
 
@@ -239,6 +293,8 @@ async function computeControlCenterSummary(convId, telemetryPayload) {
   let snapshot = null;
   let audit = null;
   let quotaSource = fallbackQuotaSource;
+  let auditBaseline = null;
+  let archivedTurnsCount = 0;
 
   try {
     const mods = await loadControlCenterModules();
@@ -265,9 +321,16 @@ async function computeControlCenterSummary(convId, telemetryPayload) {
       const controls = ctrlRes.status === "fulfilled" ? ctrlRes.value : null;
       const q = quotaSnap.status === "fulfilled" ? quotaSnap.value : null;
       if (q?.quotaSource) quotaSource = q.quotaSource;
+      const targetConvId =
+        snapshot?.activeConversationId ||
+        snapshot?.conversationId ||
+        (convId && convId !== "auto" && convId !== "all" ? convId : null);
+      auditBaseline = targetConvId ? getAuditBaseline(DATA_DIR, targetConvId) : null;
+      const filtered = filterSnapshotByBaseline(snapshot, auditBaseline);
+      archivedTurnsCount = filtered.archivedTurnsCount;
       audit = await Promise.resolve(
         runWasteAudit({
-          snapshot,
+          snapshot: filtered.auditSnapshot,
           controls,
           quota: q,
           thresholds: settings.customThresholds
@@ -284,7 +347,9 @@ async function computeControlCenterSummary(convId, telemetryPayload) {
     telemetryPayload,
     settings,
     credits,
-    quotaSource
+    quotaSource,
+    auditBaseline,
+    archivedTurnsCount
   });
 }
 
@@ -456,9 +521,11 @@ function resolveWorkspaceParam(explicit, convId = "auto", recentWorkspaces = nul
   return list[0] || "";
 }
 
-function resolveConvByParams(url) {
-  const rawConv = url.searchParams.get("conv") || "auto";
-  const convTitle = String(url.searchParams.get("convTitle") || "").trim();
+function resolveConvByParams(url, body = null) {
+  const rawConv = String(
+    body?.convId || body?.conv || url?.searchParams?.get("convId") || url?.searchParams?.get("conv") || "auto"
+  ).trim() || "auto";
+  const convTitle = String(body?.convTitle || url?.searchParams?.get("convTitle") || "").trim();
   if (rawConv === "auto" && convTitle) {
     const matched = resolveConversationIdByTitle(convTitle);
     if (matched?.id) {
@@ -551,16 +618,23 @@ async function handleControlCenterRoute(req, res, url) {
         snapshot.totals.cacheHitPct = tokenBreakdown.cacheHitRate;
       }
 
+      const activeConversationId =
+        snapshot?.activeConversationId || snapshot?.conversationId || (convId !== "auto" ? convId : null);
+      const targetConvId =
+        snapshot?.activeConversationId ||
+        snapshot?.conversationId ||
+        (convId && convId !== "auto" && convId !== "all" ? convId : null);
+      const auditBaseline = targetConvId ? getAuditBaseline(DATA_DIR, targetConvId) : null;
+      const { auditSnapshot, archivedTurnsCount } = filterSnapshotByBaseline(snapshot, auditBaseline);
+
       const audit = await Promise.resolve(
         runWasteAudit({
-          snapshot,
+          snapshot: auditSnapshot,
           controls,
           quota: quotaSnap,
           thresholds: settings.customThresholds
         })
       );
-      const activeConversationId =
-        snapshot?.activeConversationId || snapshot?.conversationId || (convId !== "auto" ? convId : null);
       const finalActiveTitle =
         activeTitle ||
         (activeConversationId ? buildContextMeta({ convId: activeConversationId })?.title || "" : "");
@@ -580,6 +654,8 @@ async function handleControlCenterRoute(req, res, url) {
         tokenBreakdown,
         snapshot,
         audit,
+        auditBaseline: auditBaseline || null,
+        archivedTurnsCount,
         guardrails,
         controlsSummary: controls?.totals || null,
         quota: quotaSnap,
@@ -948,6 +1024,77 @@ async function handleControlCenterRoute(req, res, url) {
     }
     const result = buildHandoffSummary({ convId, agyDir: AGY_DIR, brainDir: BRAIN_DIR, snapshot });
     sendJson(res, result.ok ? 200 : 404, result);
+    return true;
+  }
+
+  if (path === "/api/control-center/audit/baseline" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const action = String(body.action || "").trim().toLowerCase();
+    if (action !== "reset" && action !== "clear") {
+      sendJson(res, 400, { ok: false, error: "invalid_action", message: "action 必须为 reset 或 clear" });
+      return true;
+    }
+
+    const { convId: resolvedConvId } = resolveConvByParams(url, body);
+    const mods = await loadControlCenterModules();
+    const collectAuditSnapshot = mods.sqliteReader?.collectAuditSnapshot;
+
+    let snapshot = null;
+    if (typeof collectAuditSnapshot === "function") {
+      try {
+        snapshot = await Promise.resolve(
+          collectAuditSnapshot({
+            agyDir: AGY_DIR,
+            brainDir: BRAIN_DIR,
+            convId: resolvedConvId,
+            homeDir: HOME,
+            maxConversations: 15
+          })
+        );
+      } catch {}
+    }
+
+    const targetConvId =
+      snapshot?.activeConversationId ||
+      snapshot?.conversationId ||
+      (resolvedConvId && resolvedConvId !== "auto" && resolvedConvId !== "all" ? resolvedConvId : "");
+
+    if (!targetConvId) {
+      sendJson(res, 400, {
+        ok: false,
+        error: "conversation_not_found",
+        message: "未定位到当前活跃会话，无法更新体检基线"
+      });
+      return true;
+    }
+
+    if (action === "reset") {
+      let maxStepIndex = 0;
+      const turns = Array.isArray(snapshot?.turns) ? snapshot.turns : [];
+      for (let i = 0; i < turns.length; i++) {
+        const idx = typeof turns[i]?.stepIndex === "number" && Number.isFinite(turns[i].stepIndex)
+          ? turns[i].stepIndex
+          : i;
+        if (idx > maxStepIndex) maxStepIndex = idx;
+      }
+      const compactions = Array.isArray(snapshot?.compactionEvents) ? snapshot.compactionEvents : [];
+      for (const ce of compactions) {
+        if (typeof ce?.stepIndex === "number" && Number.isFinite(ce.stepIndex) && ce.stepIndex > maxStepIndex) {
+          maxStepIndex = ce.stepIndex;
+        }
+      }
+      const baseline = setAuditBaseline(DATA_DIR, targetConvId, {
+        sinceStepIndex: maxStepIndex,
+        sinceTimestampMs: Date.now()
+      });
+      invalidateControlCenterCache();
+      sendJson(res, 200, { ok: true, action: "reset", convId: targetConvId, baseline });
+      return true;
+    }
+
+    clearAuditBaseline(DATA_DIR, targetConvId);
+    invalidateControlCenterCache();
+    sendJson(res, 200, { ok: true, action: "clear", convId: targetConvId, baseline: null });
     return true;
   }
 

@@ -787,8 +787,29 @@ const DEFAULT_CONTROL_CENTER_SETTINGS = {
   terminalTruncateEnabled: true,
   headLines: 30,
   tailLines: 50,
-  customThresholds: null
+  customThresholds: null,
+  auditBaselines: {}
 };
+
+function normalizeAuditBaselines(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [cid, entry] of Object.entries(raw)) {
+    const key = String(cid || "").trim();
+    if (!key || !entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const stepRaw = Number(entry.sinceStepIndex);
+    const tsRaw = Number(entry.sinceTimestampMs);
+    const sinceStepIndex = Number.isFinite(stepRaw) ? Math.max(0, Math.floor(stepRaw)) : 0;
+    const sinceTimestampMs = Number.isFinite(tsRaw) && tsRaw > 0 ? Math.floor(tsRaw) : 0;
+    const setAt = typeof entry.setAt === "string" && entry.setAt ? entry.setAt : "";
+    out[key] = {
+      sinceStepIndex,
+      sinceTimestampMs,
+      setAt
+    };
+  }
+  return out;
+}
 
 function normalizeControlCenterSettings(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
@@ -814,13 +835,14 @@ function normalizeControlCenterSettings(raw) {
     terminalTruncateEnabled: src.terminalTruncateEnabled !== undefined ? Boolean(src.terminalTruncateEnabled) : true,
     headLines,
     tailLines,
-    customThresholds
+    customThresholds,
+    auditBaselines: normalizeAuditBaselines(src.auditBaselines)
   };
 }
 
 export function loadControlCenterSettings(dataDir) {
   const settingsPath = join(String(dataDir || "."), "control-center-settings.json");
-  let persisted = { ...DEFAULT_CONTROL_CENTER_SETTINGS };
+  let persisted = normalizeControlCenterSettings(DEFAULT_CONTROL_CENTER_SETTINGS);
   try {
     if (existsSync(settingsPath)) {
       const raw = JSON.parse(readFileSync(settingsPath, "utf8"));
@@ -842,15 +864,67 @@ export function saveControlCenterSettings(dataDir, patch) {
   const dir = String(dataDir || ".");
   const settingsPath = join(dir, "control-center-settings.json");
   const current = loadControlCenterSettings(dir);
+  const safePatch = patch && typeof patch === "object" ? { ...patch } : {};
+  if (safePatch.auditBaselines === undefined || safePatch.auditBaselines === null) {
+    delete safePatch.auditBaselines;
+  }
   const merged = normalizeControlCenterSettings({
     ...current,
-    ...(patch && typeof patch === "object" ? patch : {})
+    ...safePatch
   });
   try {
     mkdirSync(dirname(settingsPath), { recursive: true });
     writeFileSync(settingsPath, JSON.stringify(merged, null, 2) + "\n", "utf8");
   } catch {}
   return loadControlCenterSettings(dir);
+}
+
+/**
+ * Read the per-conversation audit baseline from control-center-settings.json (never touches conversations/*.db).
+ */
+export function getAuditBaseline(dataDir, convId) {
+  const cid = String(convId || "").trim();
+  if (!cid || cid === "auto" || cid === "all") return null;
+  const settings = loadControlCenterSettings(dataDir);
+  const baselines = settings.auditBaselines && typeof settings.auditBaselines === "object"
+    ? settings.auditBaselines
+    : {};
+  return baselines[cid] || null;
+}
+
+/**
+ * Persist a per-conversation audit baseline into control-center-settings.json.
+ */
+export function setAuditBaseline(dataDir, convId, { sinceStepIndex = 0, sinceTimestampMs = Date.now() } = {}) {
+  const cid = String(convId || "").trim();
+  if (!cid || cid === "auto" || cid === "all") return null;
+  const current = loadControlCenterSettings(dataDir);
+  const nextBaselines = { ...(current.auditBaselines || {}) };
+  const stepNum = Number(sinceStepIndex);
+  const tsNum = Number(sinceTimestampMs);
+  const entry = {
+    sinceStepIndex: Number.isFinite(stepNum) ? Math.max(0, Math.floor(stepNum)) : 0,
+    sinceTimestampMs: Number.isFinite(tsNum) && tsNum > 0 ? Math.floor(tsNum) : Date.now(),
+    setAt: new Date().toISOString()
+  };
+  nextBaselines[cid] = entry;
+  const saved = saveControlCenterSettings(dataDir, { auditBaselines: nextBaselines });
+  return saved.auditBaselines?.[cid] || entry;
+}
+
+/**
+ * Remove a per-conversation audit baseline from control-center-settings.json.
+ */
+export function clearAuditBaseline(dataDir, convId) {
+  const cid = String(convId || "").trim();
+  if (!cid || cid === "auto" || cid === "all") return { ok: true };
+  const current = loadControlCenterSettings(dataDir);
+  const nextBaselines = { ...(current.auditBaselines || {}) };
+  if (Object.prototype.hasOwnProperty.call(nextBaselines, cid)) {
+    delete nextBaselines[cid];
+    saveControlCenterSettings(dataDir, { auditBaselines: nextBaselines });
+  }
+  return { ok: true };
 }
 
 function localDateKey(nowMs = Date.now()) {

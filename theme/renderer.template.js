@@ -5343,6 +5343,32 @@ html[data-agy-dark="1"] .agy-cc-finding-item {
 html[data-agy-dark="1"] .agy-cc-ok-banner {
   color: #6ee7b7;
 }
+.agy-cc-baseline-banner {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.09);
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  color: #047857;
+  font-size: 11.5px;
+  line-height: 1.45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+html[data-agy-dark="1"] .agy-cc-baseline-banner {
+  background: rgba(16, 185, 129, 0.13);
+  border-color: rgba(16, 185, 129, 0.30);
+  color: #6ee7b7;
+}
+.agy-cc-btn-xs {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 11px;
+}
 
 .agy-cc-btn {
   height: 28px;
@@ -13996,6 +14022,8 @@ function getControlCenterViewModel() {
     residentToolsTokens,
     estimatedPerTurnSavings,
     findings: viewState.mode === 'live' ? findings : [],
+    auditBaseline: srv.auditBaseline || null,
+    archivedTurnsCount: Number(srv.archivedTurnsCount || 0),
     guardrails: srv.guardrails || {},
     quota,
     activePool,
@@ -14197,6 +14225,8 @@ function syncControlCenterFromTelemetry(payload) {
   if (payload.controlCenter && typeof payload.controlCenter === 'object') {
     const cc = payload.controlCenter;
     if (cc.audit) ccState.serverState.audit = cc.audit;
+    if (cc.auditBaseline !== undefined) ccState.serverState.auditBaseline = cc.auditBaseline;
+    if (cc.archivedTurnsCount !== undefined) ccState.serverState.archivedTurnsCount = cc.archivedTurnsCount;
     if (cc.healthScore !== undefined) ccState.serverState.healthScore = cc.healthScore;
     if (cc.todaySavedTokens !== undefined) ccState.serverState.todaySavedTokens = cc.todaySavedTokens;
     if (cc.residentToolsTokens !== undefined) ccState.serverState.residentToolsTokens = cc.residentToolsTokens;
@@ -14569,9 +14599,20 @@ function renderOverviewHtml(vm) {
       '<div class="agy-cc-card-head">' +
         '<span class="agy-cc-card-title">7 大红灯浪费账单</span>' +
         (isLive
-          ? '<span class="agy-cc-badge ' + (vm.findings.length ? 'danger' : 'good') + '">' + (vm.findings.length ? (vm.findings.length + ' 项待优化') : '全绿通过') + '</span>'
+          ? '<div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              (!vm.auditBaseline
+                ? '<button type="button" class="agy-cc-btn agy-cc-btn-xs" data-cc-act="reset-audit-baseline" title="仅归档当前已发生的历史轮次，从此轮起重新监测新浪费，绝不改动数据库">从此轮起重新体检</button>'
+                : '') +
+              '<span class="agy-cc-badge ' + (vm.findings.length ? 'danger' : 'good') + '">' + (vm.findings.length ? (vm.findings.length + ' 项待优化') : '全绿通过') + '</span>' +
+            '</div>'
           : '<span class="agy-cc-badge warn">待重启激活</span>') +
       '</div>' +
+      (isLive && vm.auditBaseline
+        ? '<div class="agy-cc-baseline-banner">' +
+            '<span>已从第 ' + escHtml(String(Number(vm.auditBaseline.sinceStepIndex || 0))) + ' 步起重新体检（已归档 ' + escHtml(String(Number(vm.archivedTurnsCount || 0))) + ' 轮历史记录，仅监测新轮次，绝不改动数据库）</span>' +
+            '<button type="button" class="agy-cc-btn agy-cc-btn-xs" data-cc-act="clear-audit-baseline">恢复查看全历史</button>' +
+          '</div>'
+        : '') +
       findingsHtml +
     '</div>'
   );
@@ -15637,6 +15678,43 @@ async function handleControlCenterAction(actEl, event) {
       await refreshControlCenterState({ silent: true });
     } else {
       showControlCenterToast('锁定失败：' + (res.error || '服务未就绪'));
+    }
+    return;
+  }
+  if (act === 'reset-audit-baseline') {
+    const prevScore = Number(vm.healthScore || 0);
+    const domTitle = detectActiveConversationTitleFromDom();
+    const res = await ccFetchJson('/api/control-center/audit/baseline', {
+      method: 'POST',
+      body: { action: 'reset', convId: 'auto', convTitle: domTitle }
+    });
+    if (res.ok) {
+      await refreshControlCenterState({ silent: true });
+      const nextVm = getControlCenterViewModel();
+      showControlCenterToast('已重置体检基线：旧历史已归档，从此轮起监测新浪费（可随时恢复全历史）');
+      if (Number(nextVm.healthScore || 0) > prevScore && window.__AGY_HAKIMI__) {
+        if (typeof window.__AGY_HAKIMI__.celebrate === 'function') {
+          window.__AGY_HAKIMI__.celebrate('spin', '基线已重置，轻装再出发！');
+        } else if (typeof window.__AGY_HAKIMI__.celebrateSavings === 'function') {
+          window.__AGY_HAKIMI__.celebrateSavings(0, '基线重置');
+        }
+      }
+    } else {
+      showControlCenterToast('重置基线失败：' + ((res.data && res.data.message) || res.error || '服务未就绪'));
+    }
+    return;
+  }
+  if (act === 'clear-audit-baseline') {
+    const domTitle = detectActiveConversationTitleFromDom();
+    const res = await ccFetchJson('/api/control-center/audit/baseline', {
+      method: 'POST',
+      body: { action: 'clear', convId: 'auto', convTitle: domTitle }
+    });
+    if (res.ok) {
+      await refreshControlCenterState({ silent: true });
+      showControlCenterToast('已恢复显示本会话完整历史账单');
+    } else {
+      showControlCenterToast('恢复全历史失败：' + ((res.data && res.data.message) || res.error || '服务未就绪'));
     }
   }
 }
