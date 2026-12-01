@@ -2554,13 +2554,28 @@ html[data-agy-dark="1"] #hakimi-say[data-alert="1"] .hakimi-say-cta {
   user-select: none;
   flex-shrink: 0;
   white-space: nowrap;
-  transition: background-color 0.11s ease, color 0.11s ease, border-color 0.11s ease;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
 }
-#agy-cc-status-btn:hover,
-#agy-cc-status-btn.open {
+#agy-cc-status-btn:active {
+  transform: scale(0.96);
+}
+#agy-cc-status-btn:hover {
   background: var(--gs-accent-soft, rgba(26, 115, 232, 0.08));
   color: var(--gs-ink, #1f1f1f);
   border-color: var(--gs-line, rgba(128, 138, 155, 0.22));
+}
+#agy-cc-status-btn.open {
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.14));
+  color: var(--gs-accent, #1a73e8);
+  border-color: var(--gs-accent, rgba(26, 115, 232, 0.55));
+  box-shadow: 0 0 0 1px var(--gs-accent-soft, rgba(26, 115, 232, 0.22)), 0 2px 8px var(--gs-accent-soft, rgba(26, 115, 232, 0.18));
+}
+html[data-agy-theme="codex"][data-agy-dark="1"] #agy-cc-status-btn.open,
+html[data-agy-theme="off"][data-agy-dark="1"] #agy-cc-status-btn.open {
+  background: rgba(255, 255, 255, 0.14);
+  color: #f3f3f6;
+  border-color: rgba(243, 243, 246, 0.55);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 2px 8px rgba(0, 0, 0, 0.28);
 }
 #agy-cc-status-btn .agy-cc-dot {
   width: 7px;
@@ -2669,13 +2684,28 @@ html[data-agy-dark="1"] .surface-composer .agy-composer-model-btn[data-agy-eco-a
   cursor: pointer;
   user-select: none;
   flex-shrink: 0;
-  transition: background-color 0.11s ease, color 0.11s ease, border-color 0.11s ease;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
 }
-#agy-codex-ctx-btn:hover,
-#agy-codex-ctx-btn.drawer-open {
+#agy-codex-ctx-btn:active {
+  transform: scale(0.96);
+}
+#agy-codex-ctx-btn:hover {
   background: var(--gs-accent-soft, rgba(26, 115, 232, 0.08));
   color: var(--gs-ink, #1f1f1f);
   border-color: var(--gs-line, rgba(128, 138, 155, 0.22));
+}
+#agy-codex-ctx-btn.drawer-open {
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.14));
+  color: var(--gs-accent, #1a73e8);
+  border-color: var(--gs-accent, rgba(26, 115, 232, 0.55));
+  box-shadow: 0 0 0 1px var(--gs-accent-soft, rgba(26, 115, 232, 0.22)), 0 2px 8px var(--gs-accent-soft, rgba(26, 115, 232, 0.18));
+}
+html[data-agy-theme="codex"][data-agy-dark="1"] #agy-codex-ctx-btn.drawer-open,
+html[data-agy-theme="off"][data-agy-dark="1"] #agy-codex-ctx-btn.drawer-open {
+  background: rgba(255, 255, 255, 0.14);
+  color: #f3f3f6;
+  border-color: rgba(243, 243, 246, 0.55);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 2px 8px rgba(0, 0, 0, 0.28);
 }
 #agy-codex-ctx-btn .agy-tm-metric {
   display: inline-flex;
@@ -2874,10 +2904,13 @@ html[data-agy-dark="1"] .cpop-alert {
   box-shadow: -6px 0 24px rgba(15, 23, 42, 0.08);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   contain: layout style;
-  will-change: transform;
-  transform: translate3d(102%, 0, 0);
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.18s step-end;
+  will-change: transform, opacity;
+  transform-origin: right center;
+  transform: translate3d(104%, 0, 0) scale(0.985);
+  opacity: 0;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.20s ease, visibility 0.24s step-end;
   visibility: hidden;
   pointer-events: none;
 }
@@ -2885,10 +2918,39 @@ html[data-agy-dark="1"] #agy-pulse-drawer {
   box-shadow: -8px 0 28px rgba(0, 0, 0, 0.42);
 }
 #agy-pulse-drawer.open {
-  transform: translate3d(0, 0, 0);
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s step-start;
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.20s ease, visibility 0s step-start;
   visibility: visible;
   pointer-events: auto;
+}
+.pulse-switch-sheen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  pointer-events: none;
+  z-index: 6;
+  overflow: hidden;
+  opacity: 0;
+}
+.pulse-switch-sheen::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 55%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, var(--gs-accent, #1a73e8) 45%, #38bdf8 70%, transparent 100%);
+  transform: translate3d(-110%, 0, 0);
+}
+.pulse-switch-sheen.is-sweeping {
+  opacity: 1;
+}
+.pulse-switch-sheen.is-sweeping::after {
+  animation: agy-cc-sheen-sweep 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .pulse-drawer-head {
   height: 40px;
@@ -2898,6 +2960,7 @@ html[data-agy-dark="1"] #agy-pulse-drawer {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--gs-ink, #1f1f1f);
@@ -2906,6 +2969,48 @@ html[data-agy-dark="1"] #agy-pulse-drawer {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pulse-drawer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.pulse-switch-btn {
+  -webkit-app-region: no-drag;
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--gs-accent-soft, rgba(26, 115, 232, 0.26));
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.10));
+  color: var(--gs-accent, #1a73e8);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pulse-switch-btn:hover, .pulse-switch-btn:focus-visible {
+  border-color: var(--gs-accent, #1a73e8);
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.18));
+}
+.pulse-switch-btn:active {
+  transform: scale(0.96);
+}
+html[data-agy-theme="codex"][data-agy-dark="1"] .pulse-switch-btn,
+html[data-agy-theme="off"][data-agy-dark="1"] .pulse-switch-btn {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f3f3f6;
 }
 .pulse-close {
   -webkit-app-region: no-drag;
@@ -2923,6 +3028,10 @@ html[data-agy-dark="1"] #agy-pulse-drawer {
   justify-content: center;
   font-size: 11.5px;
   font-weight: 600;
+  transition: background-color 0.12s ease, color 0.12s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pulse-close:active {
+  transform: scale(0.96);
 }
 .pulse-close:hover, .pulse-close:focus-visible {
   background: rgba(234, 67, 53, 0.10);
@@ -4448,9 +4557,11 @@ html[data-agy-dark="1"] .agy-mb-act-btn.praise:hover { color: #6ee7b7; }
   flex-direction: column;
   overflow: hidden;
   contain: layout style;
-  will-change: transform;
-  transform: translate3d(102%, 0, 0);
-  transition: transform 0.20s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.20s step-end;
+  will-change: transform, opacity;
+  transform-origin: right center;
+  transform: translate3d(104%, 0, 0) scale(0.985);
+  opacity: 0;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.20s ease, visibility 0.24s step-end;
   visibility: hidden;
   pointer-events: none;
   backdrop-filter: blur(22px) saturate(175%);
@@ -4461,10 +4572,44 @@ html[data-agy-dark="1"] .agy-mb-act-btn.praise:hover { color: #6ee7b7; }
   font-variant-numeric: tabular-nums;
 }
 #agy-cc-drawer.open {
-  transform: translate3d(0, 0, 0);
-  transition: transform 0.20s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s step-start;
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.20s ease, visibility 0s step-start;
   visibility: visible;
   pointer-events: auto;
+}
+.agy-cc-switch-sheen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  pointer-events: none;
+  z-index: 6;
+  overflow: hidden;
+  opacity: 0;
+}
+.agy-cc-switch-sheen::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 55%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, var(--gs-accent, #1a73e8) 45%, #38bdf8 70%, transparent 100%);
+  transform: translate3d(-110%, 0, 0);
+}
+.agy-cc-switch-sheen.is-sweeping {
+  opacity: 1;
+}
+.agy-cc-switch-sheen.is-sweeping::after {
+  animation: agy-cc-sheen-sweep 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes agy-cc-sheen-sweep {
+  0% { opacity: 0.25; transform: translate3d(-110%, 0, 0); }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(200%, 0, 0); }
 }
 html:not([data-agy-theme]):not([data-agy-dark="1"]) #agy-cc-drawer,
 html[data-agy-theme="google"]:not([data-agy-dark="1"]) #agy-cc-drawer,
@@ -4514,8 +4659,8 @@ html[data-agy-theme="claude"][data-agy-dark="1"] #agy-cc-drawer {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px 10px;
+  gap: 0;
+  padding: 12px 12px 10px;
   border-bottom: 1px solid var(--gs-line-soft, rgba(15, 23, 42, 0.08));
 }
 .agy-cc-head-top {
@@ -4553,11 +4698,11 @@ html[data-agy-theme="claude"][data-agy-dark="1"] #agy-cc-drawer {
 .agy-cc-title-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 .agy-cc-title {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: -0.015em;
   color: var(--gs-ink, #1b1f24);
@@ -4570,7 +4715,7 @@ html[data-agy-theme="claude"][data-agy-dark="1"] #agy-cc-drawer {
   font-size: 10px;
   font-weight: 700;
   line-height: 1.2;
-  padding: 1.5px 6px;
+  padding: 1.5px 5.5px;
   border-radius: 999px;
   background: var(--gs-accent-soft, rgba(26, 115, 232, 0.12));
   color: var(--gs-accent, #1a73e8);
@@ -4581,21 +4726,31 @@ html[data-agy-theme="claude"][data-agy-dark="1"] #agy-cc-drawer {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: color 0.18s ease;
+}
+.agy-cc-sub.is-switching {
+  color: var(--gs-accent, #1a73e8);
+  font-weight: 600;
+  animation: agy-cc-sub-pulse 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes agy-cc-sub-pulse {
+  0% { opacity: 0.42; transform: translate3d(6px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 .agy-cc-head-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-shrink: 0;
 }
 .agy-cc-icon-btn {
-  height: 26px;
-  padding: 0 9px;
+  height: 25px;
+  padding: 0 8px;
   border-radius: 7px;
   border: 1px solid var(--gs-line, rgba(15, 23, 42, 0.13));
   background: rgba(255, 255, 255, 0.50);
   color: var(--gs-ink, #1b1f24);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
@@ -4603,10 +4758,19 @@ html[data-agy-theme="claude"][data-agy-dark="1"] #agy-cc-drawer {
   justify-content: center;
   gap: 4px;
   white-space: nowrap;
-  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.agy-cc-icon-btn:active {
+  transform: scale(0.96);
+}
+.agy-cc-icon-btn.switch-win {
+  padding: 0 7px;
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.10));
+  border-color: var(--gs-accent-soft, rgba(26, 115, 232, 0.26));
+  color: var(--gs-accent, #1a73e8);
 }
 .agy-cc-icon-btn.refresh-only {
-  width: 26px;
+  width: 25px;
   padding: 0;
   font-size: 13px;
 }
@@ -4614,6 +4778,17 @@ html[data-agy-dark="1"] .agy-cc-icon-btn {
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(255, 255, 255, 0.14);
   color: var(--gs-ink, #eef1f6);
+}
+html[data-agy-dark="1"] .agy-cc-icon-btn.switch-win {
+  background: var(--gs-accent-soft, rgba(138, 180, 248, 0.14));
+  border-color: rgba(138, 180, 248, 0.28);
+  color: var(--gs-accent, #8ab4f8);
+}
+html[data-agy-theme="codex"][data-agy-dark="1"] .agy-cc-icon-btn.switch-win,
+html[data-agy-theme="off"][data-agy-dark="1"] .agy-cc-icon-btn.switch-win {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f3f3f6;
 }
 .agy-cc-icon-btn:hover {
   border-color: var(--gs-accent, #1a73e8);
@@ -4633,7 +4808,11 @@ html[data-agy-dark="1"] .agy-cc-icon-btn.close:hover {
   align-items: center;
   justify-content: center;
   gap: 5px;
+  margin-top: 8px;
   padding: 5px 10px;
+  max-height: 36px;
+  opacity: 1;
+  overflow: hidden;
   border-radius: 9px;
   background: rgba(16, 185, 129, 0.11);
   border: 1px solid rgba(16, 185, 129, 0.28);
@@ -4641,6 +4820,8 @@ html[data-agy-dark="1"] .agy-cc-icon-btn.close:hover {
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
+  transform: translate3d(0, 0, 0);
+  transition: max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, transform 0.22s ease, margin-top 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding-top 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding-bottom 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-width 0.24s ease;
 }
 html[data-agy-dark="1"] .agy-cc-savings-ticker {
   background: rgba(16, 185, 129, 0.15);
@@ -4653,7 +4834,15 @@ html[data-agy-dark="1"] .agy-cc-savings-ticker {
   letter-spacing: -0.02em;
 }
 .agy-cc-savings-ticker.is-collapsed {
-  display: none;
+  max-height: 0;
+  opacity: 0;
+  margin-top: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-width: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translate3d(0, -4px, 0);
 }
 
 .agy-cc-diet-banner {
@@ -4687,7 +4876,7 @@ html[data-agy-dark="1"] .agy-cc-diet-banner {
   padding: 8px 14px 7px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   border-bottom: 1px solid var(--gs-line-soft, rgba(15, 23, 42, 0.07));
 }
 .agy-cc-tabs {
@@ -4712,16 +4901,18 @@ html[data-agy-dark="1"] .agy-cc-tabs {
   left: 3px;
   width: calc((100% - 6px) / 3);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.10), 0 0 0 0.5px rgba(15, 23, 42, 0.06);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.90);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.10), 0 0 0 0.5px rgba(26, 115, 232, 0.16);
   transform: translate3d(calc(var(--agy-cc-tab-idx, 0) * 100%), 0, 0);
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
   pointer-events: none;
 }
 html[data-agy-dark="1"] .agy-cc-tab-indicator {
-  background: rgba(255, 255, 255, 0.16);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.17);
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 .agy-cc-tab-btn {
   position: relative;
@@ -4741,7 +4932,10 @@ html[data-agy-dark="1"] .agy-cc-tab-indicator {
   border-radius: 999px;
   white-space: nowrap;
   min-width: 0;
-  transition: color 0.15s ease;
+  transition: color 0.15s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.agy-cc-tab-btn:active {
+  transform: scale(0.96);
 }
 .agy-cc-tab-btn.active {
   color: var(--gs-ink, #1b1f24);
@@ -4766,7 +4960,53 @@ html[data-agy-dark="1"] .agy-cc-tab-badge {
   background: rgba(248, 113, 113, 0.22);
   color: #fca5a5;
 }
+.agy-cc-nav-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.agy-cc-view-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 62%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  color: var(--gs-ink-2, #525d6d);
+  opacity: 0.86;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease, opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-agy-dark="1"] .agy-cc-view-pill {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.11);
+  color: var(--gs-ink-2, #cbd5e1);
+}
+.agy-cc-view-pill.is-switched {
+  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.14));
+  border-color: var(--gs-accent, rgba(26, 115, 232, 0.45));
+  color: var(--gs-accent, #1a73e8);
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1.02);
+}
+html[data-agy-theme="codex"][data-agy-dark="1"] .agy-cc-view-pill.is-switched,
+html[data-agy-theme="off"][data-agy-dark="1"] .agy-cc-view-pill.is-switched {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.36);
+  color: #ffffff;
+}
 .agy-cc-nav-status {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 10.5px;
   color: var(--gs-ink-3, #64748b);
   text-align: right;
@@ -4779,24 +5019,41 @@ html[data-agy-dark="1"] .agy-cc-tab-badge {
 .agy-cc-body {
   flex: 1 1 auto;
   min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+.agy-cc-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+  transform: translate3d(calc(var(--agy-cc-tab-idx, 0) * -100%), 0, 0);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.agy-cc-tab-panel {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 12px 14px 20px;
+  contain: layout style paint;
+  opacity: 0.42;
+  transform: scale(0.985);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.agy-cc-body::-webkit-scrollbar {
+.agy-cc-tab-panel::-webkit-scrollbar {
   width: 6px;
 }
-.agy-cc-body::-webkit-scrollbar-thumb {
+.agy-cc-tab-panel::-webkit-scrollbar-thumb {
   border-radius: 999px;
   background: rgba(128, 138, 155, 0.28);
 }
-.agy-cc-tab-panel {
-  display: none;
-  contain: layout style;
-}
 .agy-cc-tab-panel.active {
-  display: block;
-  animation: agy-cc-panel-in 0.16s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
 }
 @keyframes agy-cc-panel-in {
   from { opacity: 0; transform: translate3d(0, 5px, 0); }
@@ -9249,15 +9506,25 @@ function ensurePulseSideDrawer() {
   drawer.inert = true;
   drawer.setAttribute('aria-label', 'Gemini 额度与上下文');
   drawer.innerHTML =
+    '<div class="pulse-switch-sheen" aria-hidden="true"></div>' +
     '<div class="pulse-drawer-head">' +
       '<span class="pulse-drawer-title">' +
         '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gs-accent,#1a73e8)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke-opacity="0.25"/><path d="M12 3a9 9 0 1 1-8.4 12.2"/><path d="M12 7.5c.3 2.2 2.3 4.2 4.5 4.5-2.2.3-4.2 2.3-4.5 4.5-.3-2.2-2.3-4.2-4.5-4.5 2.2-.3 4.2-2.3 4.5-4.5Z" fill="var(--gs-accent,#1a73e8)" stroke="none"/></svg>' +
         '<span>Gemini 额度与上下文</span>' +
       '</span>' +
-      '<button type="button" class="pulse-close" aria-label="关闭额度面板" title="关闭额度面板（Esc）">关闭</button>' +
+      '<div class="pulse-drawer-actions">' +
+        '<button type="button" class="pulse-switch-btn" aria-label="切换到 Token 体检与控制中心" title="切换到 Token 体检与控制中心">Token 体检 ⇄</button>' +
+        '<button type="button" class="pulse-close" aria-label="关闭额度面板" title="关闭额度面板（Esc）">关闭</button>' +
+      '</div>' +
     '</div>' +
     '<iframe id="agy-pulse-iframe" title="Gemini Pulse"></iframe>';
 
+  drawer.querySelector('.pulse-switch-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (typeof openControlCenter === 'function') {
+      openControlCenter(typeof ccState === 'object' && ccState ? ccState.activeTab : 'overview', { switchedFromPulse: true });
+    }
+  });
   drawer.querySelector('.pulse-close').addEventListener('click', () => closePulseViews(true));
 
   document.body.appendChild(drawer);
@@ -9383,9 +9650,24 @@ function buildPulseUrl(pathAndQuery) {
   return 'http://127.0.0.1:' + port + pathAndQuery + tok;
 }
 
-function togglePulseSidePanel() {
+function triggerPulseDrawerSheen() {
+  const drawer = document.getElementById('agy-pulse-drawer');
+  if (!drawer) return;
+  const sheen = drawer.querySelector('.pulse-switch-sheen');
+  if (!sheen) return;
+  sheen.classList.remove('is-sweeping');
+  window.requestAnimationFrame(() => {
+    if (drawer.inert) return;
+    sheen.classList.add('is-sweeping');
+    window.setTimeout(() => sheen.classList.remove('is-sweeping'), 420);
+  });
+}
+
+function togglePulseSidePanel(opts) {
+  const existed = Boolean(document.getElementById('agy-pulse-drawer'));
   const drawer = ensurePulseSideDrawer();
-  if (drawer.classList.contains('open')) {
+  const forceOpen = Boolean(opts && opts.forceOpen);
+  if (!forceOpen && (drawer.classList.contains('open') || !drawer.inert)) {
     closePulseViews(true);
     return;
   }
@@ -9411,14 +9693,21 @@ function togglePulseSidePanel() {
     notifyPulseFrame({ type: 'gemini-pulse:active', active: true });
   }
   drawer.inert = false;
-  drawer.classList.add('open');
   const btn = document.getElementById('agy-codex-ctx-btn');
   if (btn) {
     btn.classList.add('drawer-open');
     btn.setAttribute('aria-expanded', 'true');
   }
-  drawer.querySelector('.pulse-close').focus({ preventScroll: true });
-  window.setTimeout(scheduleLayoutMuseStage, 200);
+  if (!existed) {
+    void drawer.offsetWidth;
+  }
+  window.requestAnimationFrame(() => {
+    if (drawer.inert) return;
+    drawer.classList.add('open');
+    if (opts && opts.switchedFromCc) triggerPulseDrawerSheen();
+    drawer.querySelector('.pulse-close')?.focus({ preventScroll: true });
+  });
+  window.setTimeout(scheduleLayoutMuseStage, 260);
 }
 
 function positionCodexPopover() {
@@ -12999,6 +13288,11 @@ function decorateModelPopovers() {
 const CC_LOCAL_STORE = 'agy-cc-toolbox:v1';
 const DEEP_THINK_KW_RX = /(?:架构|重构|原理|证明|推导|设计方案|深入分析|全量|architecture|refactor|derive|proof)/i;
 const CC_TABS = ['overview', 'controls', 'toolbox'];
+const CC_TAB_LABELS = {
+  overview: { rest: '视图 · 体检总览', switched: '已切至 · Token 体检总览' },
+  controls: { rest: '视图 · 开关控制', switched: '已切至 · 开关控制' },
+  toolbox: { rest: '视图 · 省流工具箱', switched: '已切至 · 省流工具箱' }
+};
 
 function readLocalToolboxPrefs() {
   try {
@@ -13041,6 +13335,15 @@ const ccState = {
   rollingRafId: 0,
   toastTimer: 0,
   settingsLoaded: false,
+  lastPanelHtml: { overview: '', controls: '', toolbox: '' },
+  openedAt: 0,
+  deferredPanelsTimer: 0,
+  lastObservedConvTitle: '',
+  convSwitchTimer: 0,
+  viewPillTimer: 0,
+  sheenTimer: 0,
+  subPulseTimer: 0,
+  subPulseUntil: 0,
   ignorePreview: { visible: false, diff: '', addedCount: 0, workspacePath: '', userEdited: false, loading: false },
   handoffPreview: { visible: false, text: '', copied: false, loading: false },
   cacheBustPromptPreview: { visible: false, text: '', copied: false },
@@ -13904,22 +14207,127 @@ function syncControlCenterFromTelemetry(payload) {
   syncDietBannerOnly();
 }
 
-function setControlCenterTab(tab) {
-  const idx = CC_TABS.indexOf(tab);
-  ccState.activeTab = idx >= 0 ? tab : 'overview';
+function triggerControlCenterSheen() {
   const drawer = document.getElementById('agy-cc-drawer');
   if (!drawer) return;
+  const sheen = drawer.querySelector('.agy-cc-switch-sheen');
+  if (!sheen) return;
+  sheen.classList.remove('is-sweeping');
+  window.clearTimeout(ccState.sheenTimer);
+  window.requestAnimationFrame(() => {
+    if (!ccState.isOpen) return;
+    sheen.classList.add('is-sweeping');
+    ccState.sheenTimer = window.setTimeout(() => {
+      sheen.classList.remove('is-sweeping');
+    }, 420);
+  });
+}
+
+function triggerControlCenterSwitchFeedback(kind, customLabel) {
+  const drawer = document.getElementById('agy-cc-drawer');
+  if (!drawer) return;
+  triggerControlCenterSheen();
+
+  const pill = drawer.querySelector('.agy-cc-view-pill');
+  const tabMeta = CC_TAB_LABELS[ccState.activeTab] || CC_TAB_LABELS.overview;
+  if (pill) {
+    const flashText = kind === 'window'
+      ? ('已切换窗口 · ' + (customLabel || '新会话'))
+      : (customLabel || tabMeta.switched);
+    pill.textContent = flashText;
+    pill.classList.add('is-switched');
+    window.clearTimeout(ccState.viewPillTimer);
+    ccState.viewPillTimer = window.setTimeout(() => {
+      const curMeta = CC_TAB_LABELS[ccState.activeTab] || CC_TAB_LABELS.overview;
+      pill.classList.remove('is-switched');
+      pill.textContent = curMeta.rest;
+    }, 1600);
+  }
+
+  if (kind === 'window' && customLabel) {
+    const subEl = drawer.querySelector('.agy-cc-sub');
+    if (subEl) {
+      ccState.subPulseUntil = Date.now() + 1650;
+      subEl.textContent = '已切至新窗口：' + customLabel;
+      subEl.classList.remove('is-switching');
+      window.clearTimeout(ccState.subPulseTimer);
+      window.requestAnimationFrame(() => {
+        if (!ccState.isOpen) return;
+        subEl.classList.add('is-switching');
+        ccState.subPulseTimer = window.setTimeout(() => {
+          subEl.classList.remove('is-switching');
+          ccState.subPulseUntil = 0;
+          const vm = getControlCenterViewModel();
+          subEl.textContent = (vm.activeTitle || '当前会话') + (vm.workspacePath ? (' · ' + vm.workspacePath) : '');
+        }, 1600);
+      });
+    }
+  }
+}
+
+function scheduleControlCenterConvSync() {
+  if (!ccState.isOpen) return;
+  window.clearTimeout(ccState.convSwitchTimer);
+  ccState.convSwitchTimer = window.setTimeout(() => {
+    if (!ccState.isOpen) return;
+    const nextTitle = detectActiveConversationTitleFromDom();
+    if (!nextTitle) return;
+    if (!ccState.lastObservedConvTitle) {
+      ccState.lastObservedConvTitle = nextTitle;
+      return;
+    }
+    if (nextTitle !== ccState.lastObservedConvTitle) {
+      ccState.lastObservedConvTitle = nextTitle;
+      triggerControlCenterSwitchFeedback('window', nextTitle);
+      void refreshControlCenterState({ silent: true });
+    }
+  }, 220);
+}
+
+function setControlCenterTab(tab, opts) {
+  const prevTab = ccState.activeTab;
+  const idx = CC_TABS.indexOf(tab);
+  const nextTab = idx >= 0 ? tab : 'overview';
+  ccState.activeTab = nextTab;
+  const tabIdx = Math.max(0, CC_TABS.indexOf(nextTab));
+
+  const drawer = document.getElementById('agy-cc-drawer');
+  if (!drawer) return;
+  drawer.style.setProperty('--agy-cc-tab-idx', String(tabIdx));
   const tabBar = drawer.querySelector('.agy-cc-tabs');
-  if (tabBar) tabBar.style.setProperty('--agy-cc-tab-idx', String(Math.max(0, CC_TABS.indexOf(ccState.activeTab))));
+  if (tabBar) tabBar.style.setProperty('--agy-cc-tab-idx', String(tabIdx));
+  const track = drawer.querySelector('.agy-cc-track');
+  if (track) track.style.setProperty('--agy-cc-tab-idx', String(tabIdx));
+
+  const targetPanel = drawer.querySelector('[data-cc-panel="' + nextTab + '"]');
+  if (targetPanel && (!ccState.lastPanelHtml[nextTab] || targetPanel.childElementCount === 0)) {
+    renderSingleControlCenterPanel(nextTab, getControlCenterViewModel());
+  }
+
   const btns = drawer.querySelectorAll('.agy-cc-tab-btn');
   for (let i = 0; i < btns.length; i++) {
-    btns[i].classList.toggle('active', btns[i].dataset.ccTab === ccState.activeTab);
+    btns[i].classList.toggle('active', btns[i].dataset.ccTab === nextTab);
   }
   const panels = drawer.querySelectorAll('.agy-cc-tab-panel');
   for (let i = 0; i < panels.length; i++) {
-    panels[i].classList.toggle('active', panels[i].dataset.ccPanel === ccState.activeTab);
+    const isAct = panels[i].dataset.ccPanel === nextTab;
+    panels[i].classList.toggle('active', isAct);
+    panels[i].inert = !isAct;
+    panels[i].setAttribute('aria-hidden', isAct ? 'false' : 'true');
   }
   syncSavingsTickerVisibility();
+
+  const silent = Boolean(opts && opts.silent);
+  const forceFeedback = Boolean(opts && opts.forceFeedback);
+  if (!silent && (nextTab !== prevTab || forceFeedback)) {
+    triggerControlCenterSwitchFeedback('tab');
+  } else {
+    const pill = drawer.querySelector('.agy-cc-view-pill');
+    if (pill && !pill.classList.contains('is-switched')) {
+      const meta = CC_TAB_LABELS[nextTab] || CC_TAB_LABELS.overview;
+      if (pill.textContent !== meta.rest) pill.textContent = meta.rest;
+    }
+  }
 }
 
 function formatToolboxCtxSummaryHtml(vm) {
@@ -14580,53 +14988,85 @@ function renderToolboxHtml(vm) {
   );
 }
 
-function renderOverviewPanelOnly() {
-  const panel = document.querySelector('#agy-cc-drawer [data-cc-panel="overview"]');
+function renderSingleControlCenterPanel(tabKey, vm) {
+  const drawer = document.getElementById('agy-cc-drawer');
+  if (!drawer) return;
+  const panel = drawer.querySelector('[data-cc-panel="' + tabKey + '"]');
   if (!panel) return;
-  const vm = getControlCenterViewModel();
-  panel.innerHTML = renderOverviewHtml(vm);
+  const html = tabKey === 'overview'
+    ? renderOverviewHtml(vm)
+    : (tabKey === 'controls' ? renderControlsHtml(vm) : renderToolboxHtml(vm));
+  if (ccState.lastPanelHtml[tabKey] === html && panel.childElementCount > 0) {
+    return;
+  }
+  const prevScroll = panel.scrollTop;
+  const diagWasOpen = tabKey === 'controls' && Boolean(panel.querySelector('.agy-cc-diag-box[open]'));
+  panel.innerHTML = html;
+  ccState.lastPanelHtml[tabKey] = html;
+  if (diagWasOpen) {
+    const nextDiag = panel.querySelector('.agy-cc-diag-box');
+    if (nextDiag) nextDiag.open = true;
+  }
+  panel.scrollTop = prevScroll;
 }
 
-function renderControlCenter() {
+function renderOverviewPanelOnly() {
+  const drawer = document.getElementById('agy-cc-drawer');
+  if (!drawer) return;
+  renderSingleControlCenterPanel('overview', getControlCenterViewModel());
+}
+
+function renderControlCenter(opts) {
   const drawer = document.getElementById('agy-cc-drawer');
   if (!drawer) return;
   const vm = getControlCenterViewModel();
 
   const subEl = drawer.querySelector('.agy-cc-sub');
-  if (subEl) subEl.textContent = (vm.activeTitle || '当前会话') + (vm.workspacePath ? (' · ' + vm.workspacePath) : '');
+  if (subEl && Date.now() >= (ccState.subPulseUntil || 0)) {
+    const nextSub = (vm.activeTitle || '当前会话') + (vm.workspacePath ? (' · ' + vm.workspacePath) : '');
+    if (subEl.textContent !== nextSub) subEl.textContent = nextSub;
+  }
 
   const navStatEl = drawer.querySelector('.agy-cc-nav-status');
-  if (navStatEl) navStatEl.textContent = ccState.loading ? '正在刷新体检数据…' : ('常驻开销 ~' + fmtCompact(vm.residentToolsTokens) + ' tok/轮');
+  if (navStatEl) {
+    const nextStat = ccState.loading ? '正在刷新体检数据…' : ('常驻开销 ~' + fmtCompact(vm.residentToolsTokens) + ' tok/轮');
+    if (navStatEl.textContent !== nextStat) navStatEl.textContent = nextStat;
+  }
 
   const redCount = vm.viewState && vm.viewState.mode === 'live' ? vm.findings.length : 0;
   const ovBadge = drawer.querySelector('[data-cc-tab="overview"] .agy-cc-tab-badge');
   if (ovBadge) {
-    ovBadge.textContent = String(redCount);
-    ovBadge.style.display = redCount > 0 ? 'inline-flex' : 'none';
+    const nextBadgeText = String(redCount);
+    const nextDisplay = redCount > 0 ? 'inline-flex' : 'none';
+    if (ovBadge.textContent !== nextBadgeText) ovBadge.textContent = nextBadgeText;
+    if (ovBadge.style.display !== nextDisplay) ovBadge.style.display = nextDisplay;
   }
 
   syncDietBannerOnly();
   syncSavingsTickerVisibility(vm);
 
-  const body = drawer.querySelector('.agy-cc-body');
-  const prevScroll = body ? body.scrollTop : 0;
-
-  const ovPanel = drawer.querySelector('[data-cc-panel="overview"]');
-  const ctPanel = drawer.querySelector('[data-cc-panel="controls"]');
-  const tbPanel = drawer.querySelector('[data-cc-panel="toolbox"]');
-  const diagWasOpen = Boolean(ctPanel && ctPanel.querySelector('.agy-cc-diag-box[open]'));
-  if (ovPanel) ovPanel.innerHTML = renderOverviewHtml(vm);
-  if (ctPanel) {
-    ctPanel.innerHTML = renderControlsHtml(vm);
-    if (diagWasOpen) {
-      const nextDiag = ctPanel.querySelector('.agy-cc-diag-box');
-      if (nextDiag) nextDiag.open = true;
+  const activeOnly = Boolean(opts && opts.activeOnly) || (ccState.openedAt > 0 && (Date.now() - ccState.openedAt) < 220);
+  if (activeOnly) {
+    renderSingleControlCenterPanel(ccState.activeTab, vm);
+    if (!ccState.deferredPanelsTimer) {
+      const delay = Math.max(40, 230 - (Date.now() - ccState.openedAt));
+      ccState.deferredPanelsTimer = window.setTimeout(() => {
+        ccState.deferredPanelsTimer = 0;
+        if (!ccState.isOpen) return;
+        const latestVm = getControlCenterViewModel();
+        for (let i = 0; i < CC_TABS.length; i++) {
+          const t = CC_TABS[i];
+          if (t !== ccState.activeTab) renderSingleControlCenterPanel(t, latestVm);
+        }
+      }, delay);
+    }
+  } else {
+    for (let i = 0; i < CC_TABS.length; i++) {
+      renderSingleControlCenterPanel(CC_TABS[i], vm);
     }
   }
-  if (tbPanel) tbPanel.innerHTML = renderToolboxHtml(vm);
 
-  if (body) body.scrollTop = prevScroll;
-  setControlCenterTab(ccState.activeTab);
+  setControlCenterTab(ccState.activeTab, { silent: true });
 }
 
 async function handleFindingFix(finding) {
@@ -14641,8 +15081,12 @@ async function handleFindingFix(finding) {
     setControlCenterTab('controls');
     renderControlCenter();
     if (ccState.highlightKey) {
-      const target = document.querySelector('#agy-cc-drawer [data-cc-item-key="' + CSS.escape(ccState.highlightKey) + '"]');
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const ctPanel = document.querySelector('#agy-cc-drawer [data-cc-panel="controls"]');
+      const target = ctPanel ? ctPanel.querySelector('[data-cc-item-key="' + CSS.escape(ccState.highlightKey) + '"]') : null;
+      if (ctPanel && target) {
+        const top = Math.max(0, target.offsetTop - Math.round(ctPanel.clientHeight * 0.35));
+        ctPanel.scrollTo({ top, behavior: 'smooth' });
+      }
     }
     showControlCenterToast('已定位到内联炸弹规则，可点击复制 @filename 按需引用');
     return;
@@ -14836,6 +15280,11 @@ async function handleControlCenterAction(actEl, event) {
   if (act === 'refresh') {
     await refreshControlCenterState({ refreshQuota: true });
     showControlCenterToast('已完成最新体检扫描');
+    return;
+  }
+  if (act === 'switch-to-pulse') {
+    closeControlCenter(false);
+    togglePulseSidePanel({ forceOpen: true, switchedFromCc: true });
     return;
   }
   if (act === 'close') {
@@ -15200,8 +15649,10 @@ function ensureControlCenterDrawer() {
   drawer.id = 'agy-cc-drawer';
   drawer.className = 'agy-cc-drawer notranslate';
   drawer.inert = true;
+  drawer.style.setProperty('--agy-cc-tab-idx', '0');
   drawer.setAttribute('aria-label', 'Token 体检与控制中心');
   drawer.innerHTML =
+    '<div class="agy-cc-switch-sheen" aria-hidden="true"></div>' +
     '<header class="agy-cc-head">' +
       '<div class="agy-cc-head-top">' +
         '<div class="agy-cc-title-wrap">' +
@@ -15220,6 +15671,7 @@ function ensureControlCenterDrawer() {
           '</div>' +
         '</div>' +
         '<div class="agy-cc-head-actions">' +
+          '<button type="button" class="agy-cc-icon-btn switch-win" data-cc-act="switch-to-pulse" aria-label="切换到 Gemini 额度与上下文看板" title="切换到 Gemini 额度与上下文看板">额度看板 ⇄</button>' +
           '<button type="button" class="agy-cc-icon-btn refresh-only" data-cc-act="refresh" aria-label="刷新体检数据" title="重新扫描本地配置与实时配额">↻</button>' +
           '<button type="button" class="agy-cc-icon-btn close" data-cc-act="close" title="关闭面板 (Esc)">关闭</button>' +
         '</div>' +
@@ -15235,18 +15687,23 @@ function ensureControlCenterDrawer() {
       '<button type="button" class="agy-cc-btn" data-cc-act="jump-handoff">前往生成摘要 →</button>' +
     '</div>' +
     '<nav class="agy-cc-nav-bar">' +
-      '<div class="agy-cc-tabs" style="--agy-cc-tab-idx:0">' +
+      '<div class="agy-cc-tabs">' +
         '<span class="agy-cc-tab-indicator" aria-hidden="true"></span>' +
         '<button type="button" class="agy-cc-tab-btn active" data-cc-tab="overview"><span>体检总览</span><span class="agy-cc-tab-badge" style="display:none">0</span></button>' +
         '<button type="button" class="agy-cc-tab-btn" data-cc-tab="controls"><span>开关控制</span></button>' +
         '<button type="button" class="agy-cc-tab-btn" data-cc-tab="toolbox"><span>省流工具箱</span></button>' +
       '</div>' +
-      '<span class="agy-cc-nav-status">准备就绪</span>' +
+      '<div class="agy-cc-nav-meta">' +
+        '<span class="agy-cc-view-pill">视图 · 体检总览</span>' +
+        '<span class="agy-cc-nav-status">准备就绪</span>' +
+      '</div>' +
     '</nav>' +
     '<div class="agy-cc-body">' +
-      '<div class="agy-cc-tab-panel active" data-cc-panel="overview"></div>' +
-      '<div class="agy-cc-tab-panel" data-cc-panel="controls"></div>' +
-      '<div class="agy-cc-tab-panel" data-cc-panel="toolbox"></div>' +
+      '<div class="agy-cc-track">' +
+        '<div class="agy-cc-tab-panel active" data-cc-panel="overview"></div>' +
+        '<div class="agy-cc-tab-panel" data-cc-panel="controls"></div>' +
+        '<div class="agy-cc-tab-panel" data-cc-panel="toolbox"></div>' +
+      '</div>' +
     '</div>';
 
   drawer.addEventListener('click', (e) => {
@@ -15298,27 +15755,72 @@ function ensureControlCenterModal() {
   return ensureControlCenterDrawer();
 }
 
-function openControlCenter(tab) {
+function openControlCenter(tab, opts) {
   closePulseViews(false);
+  const existed = Boolean(document.getElementById('agy-cc-drawer'));
   const drawer = ensureControlCenterDrawer();
+  const prevTab = ccState.activeTab;
   if (tab && CC_TABS.includes(tab)) ccState.activeTab = tab;
   ccState.isOpen = true;
+  ccState.openedAt = Date.now();
+  ccState.lastObservedConvTitle = detectActiveConversationTitleFromDom() || ccState.lastObservedConvTitle || '';
   drawer.inert = false;
-  drawer.classList.add('open');
+
   const statusBtn = document.getElementById('agy-cc-status-btn');
   if (statusBtn) {
     statusBtn.classList.add('open');
     statusBtn.setAttribute('aria-expanded', 'true');
   }
-  renderControlCenter();
+
+  // Render active tab immediately (0ms if cached); defer the other 2 tabs until slide-in finishes
+  renderControlCenter({ activeOnly: true });
+  setControlCenterTab(ccState.activeTab, { silent: true });
+
+  window.clearTimeout(ccState.deferredPanelsTimer);
+  ccState.deferredPanelsTimer = window.setTimeout(() => {
+    ccState.deferredPanelsTimer = 0;
+    if (!ccState.isOpen) return;
+    const vm = getControlCenterViewModel();
+    for (let i = 0; i < CC_TABS.length; i++) {
+      const t = CC_TABS[i];
+      if (t !== ccState.activeTab) {
+        renderSingleControlCenterPanel(t, vm);
+      }
+    }
+  }, 220);
+
+  if (!existed) {
+    void drawer.offsetWidth;
+  }
+  window.requestAnimationFrame(() => {
+    if (!ccState.isOpen) return;
+    drawer.classList.add('open');
+    if ((opts && opts.switchedFromPulse) || (tab && tab !== prevTab)) {
+      triggerControlCenterSwitchFeedback('tab');
+    } else {
+      triggerControlCenterSheen();
+    }
+  });
+
   void refreshControlCenterState({ silent: Boolean(ccState.serverState) });
   return true;
 }
 
 function closeControlCenter(restoreFocus) {
   const drawer = document.getElementById('agy-cc-drawer');
-  if (!drawer || !drawer.classList.contains('open')) return false;
+  if (!drawer || (!ccState.isOpen && !drawer.classList.contains('open'))) return false;
   ccState.isOpen = false;
+  window.clearTimeout(ccState.deferredPanelsTimer);
+  ccState.deferredPanelsTimer = 0;
+  window.clearTimeout(ccState.convSwitchTimer);
+  ccState.convSwitchTimer = 0;
+  window.clearTimeout(ccState.viewPillTimer);
+  ccState.viewPillTimer = 0;
+  window.clearTimeout(ccState.sheenTimer);
+  ccState.sheenTimer = 0;
+  window.clearTimeout(ccState.subPulseTimer);
+  ccState.subPulseTimer = 0;
+  ccState.subPulseUntil = 0;
   drawer.classList.remove('open');
   drawer.inert = true;
   const statusBtn = document.getElementById('agy-cc-status-btn');
@@ -15332,7 +15834,7 @@ function closeControlCenter(restoreFocus) {
 
 function toggleControlCenter(tab) {
   const drawer = document.getElementById('agy-cc-drawer');
-  if (drawer && drawer.classList.contains('open')) {
+  if (drawer && (ccState.isOpen || drawer.classList.contains('open'))) {
     closeControlCenter(true);
     return false;
   }
@@ -15767,12 +16269,21 @@ function ensureObserver() {
     scheduleSyncModelBadges();
     tryTriggerStageEntrance();
     scheduleWallpaperShellSync(360);
+    if (ccState.isOpen) scheduleControlCenterConvSync();
     if (window.__agyUpdateState && window.__agyUpdateState.available && !document.getElementById('agy-kit-update-wrap')) {
       syncSidebarUpdatePill();
     }
   }
 
   window.addEventListener('resize', () => scheduleWallpaperShellSync(260), { passive: true });
+  document.addEventListener('click', (e) => {
+    if (!ccState.isOpen) return;
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t || isOwnControlElement(t)) return;
+    if (t.closest('div[role="navigation"], [data-testid="conversation-row-sidebar"]')) {
+      scheduleControlCenterConvSync();
+    }
+  }, { passive: true, capture: true });
 
   // Lightweight visibility-gated heartbeat so Hakimi busy/sprint transitions NEVER stall
   if (!window.__AGY_HAKIMI_HEARTBEAT__) {
@@ -15780,6 +16291,7 @@ function ensureObserver() {
       if (document.hidden) return;
       syncHakimiStateNow();
       checkLiveDomStallForSupervisor();
+      if (ccState.isOpen) scheduleControlCenterConvSync();
     }, 850);
   }
 
