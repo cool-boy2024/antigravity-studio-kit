@@ -567,6 +567,7 @@ html[data-agy-dark="1"] .agy-model-popover {
 }
 
 /* 9.2 模型专属语义色令牌（亮/暗高对比，全主题生效） */
+[data-agy-model-tone="deepseek"] { --agy-m-color: #2563eb; --agy-m-glow: rgba(37, 99, 235, 0.32); }
 [data-agy-model-tone="neon"] { --agy-m-color: #cf2647; --agy-m-glow: rgba(207, 38, 71, 0.34); }
 [data-agy-model-tone="carbon"] { --agy-m-color: #b46d1e; --agy-m-glow: rgba(180, 109, 30, 0.32); }
 [data-agy-model-tone="argon"] { --agy-m-color: #4f46e5; --agy-m-glow: rgba(79, 70, 229, 0.32); }
@@ -576,6 +577,7 @@ html[data-agy-dark="1"] .agy-model-popover {
 [data-agy-model-tone="sonnet"] { --agy-m-color: #c75b45; --agy-m-glow: rgba(199, 91, 69, 0.30); }
 [data-agy-model-tone="gpt"] { --agy-m-color: #6366f1; --agy-m-glow: rgba(99, 102, 241, 0.30); }
 
+html[data-agy-dark="1"] [data-agy-model-tone="deepseek"] { --agy-m-color: #60a5fa; --agy-m-glow: rgba(96, 165, 250, 0.38); }
 html[data-agy-dark="1"] [data-agy-model-tone="neon"] { --agy-m-color: #fb7185; --agy-m-glow: rgba(251, 113, 133, 0.40); }
 html[data-agy-dark="1"] [data-agy-model-tone="carbon"] { --agy-m-color: #f59e0b; --agy-m-glow: rgba(245, 158, 11, 0.38); }
 html[data-agy-dark="1"] [data-agy-model-tone="argon"] { --agy-m-color: #818cf8; --agy-m-glow: rgba(129, 140, 248, 0.38); }

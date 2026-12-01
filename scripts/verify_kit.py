@@ -44,6 +44,10 @@ JS_FILES = [
     "injector/custom-theme-main.js",
     "plugins/gemini-pulse/sidecars/pulse/server.mjs",
     "plugins/gemini-pulse/sidecars/pulse/telemetry.mjs",
+    "core/telemetry-protocol.mjs",
+    "core/hakimi-supervisor-core.js",
+    "adapters/deepseek-harness/index.js",
+    "adapters/deepseek-harness/client.js",
 ]
 
 # Patterns that must never leak into tracked open-source files
@@ -91,7 +95,49 @@ def check_css_and_dict():
     for idx, pair in enumerate(entries):
         if not isinstance(pair, list) or len(pair) != 2 or not all(isinstance(x, str) and x.strip() for x in pair):
             raise RuntimeError(f"Invalid localization_dict.json entry at index {idx}: {pair!r}")
+
+    core_css_path = ROOT / "core/hakimi-supervisor.css"
+    if not core_css_path.is_file():
+        raise RuntimeError("Missing shared stylesheet: core/hakimi-supervisor.css")
+    core_css_stripped = re.sub(r"/\*[\s\S]*?\*/", "", core_css_path.read_text(encoding="utf-8"))
+    for forbidden in (":has(", "background-attachment: fixed", "mask-composite"):
+        if forbidden in core_css_stripped:
+            raise RuntimeError(f"120fps CSS regression in core/hakimi-supervisor.css: found `{forbidden}`")
     print(f"[ok] CSS 120fps audit & localization_dict.json passed ({len(entries)} entries)")
+
+
+def check_adapters():
+    dsh_root = ROOT / "adapters/deepseek-harness"
+    pkg_path = dsh_root / "package.json"
+    if not pkg_path.is_file():
+        raise RuntimeError("Missing adapters/deepseek-harness/package.json")
+    pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
+    if pkg.get("name") != "dsh-plugin-hakimi-studio":
+        raise RuntimeError(f"Unexpected DSH plugin package name: {pkg.get('name')!r}")
+    if not pkg.get("engines", {}).get("dsh"):
+        raise RuntimeError("adapters/deepseek-harness/package.json must declare engines.dsh")
+    if pkg.get("exports", {}).get("./client") != "./client.js":
+        raise RuntimeError("adapters/deepseek-harness/package.json must export './client': './client.js'")
+    if pkg.get("dsh", {}).get("bundle", {}).get("patch") != "./cordis.patch.yml":
+        raise RuntimeError("adapters/deepseek-harness/package.json must declare dsh.bundle.patch")
+    if pkg.get("dsh", {}).get("client", {}).get("platform") != "web":
+        raise RuntimeError("adapters/deepseek-harness/package.json must declare dsh.client.platform == 'web'")
+
+    for rel in ("cordis.patch.yml", "index.js", "client.js"):
+        if not (dsh_root / rel).is_file():
+            raise RuntimeError(f"Missing DeepSeek Harness plugin file: adapters/deepseek-harness/{rel}")
+
+    index_src = (dsh_root / "index.js").read_text(encoding="utf-8")
+    if re.search(r"\bexport\s+default\b", index_src):
+        raise RuntimeError("adapters/deepseek-harness/index.js must not use `export default` (Cordis Loader rule)")
+
+    client_src = (dsh_root / "client.js").read_text(encoding="utf-8")
+    if "window.__ModuleLoader__.load" not in client_src:
+        raise RuntimeError("adapters/deepseek-harness/client.js missing window.__ModuleLoader__.load wrapper")
+    for leftover in ("__HAKIMI_POSES__", "__HAKIMI_CORE_CSS__", "__HAKIMI_TELEMETRY_INLINE__", "__HAKIMI_CORE_INLINE__"):
+        if leftover in client_src:
+            raise RuntimeError(f"Unreplaced template marker `{leftover}` in adapters/deepseek-harness/client.js")
+    print("[ok] DeepSeek Harness (dsh) adapter manifest & bundle verification passed")
 
 
 def check_js_and_pulse():
@@ -240,6 +286,7 @@ def check_privacy_and_hygiene():
 def main():
     check_python()
     check_css_and_dict()
+    check_adapters()
     check_js_and_pulse()
     check_privacy_and_hygiene()
     print("\nALL ANTIGRAVITY STUDIO KIT CHECKS PASSED!")

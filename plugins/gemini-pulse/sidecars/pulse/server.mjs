@@ -233,6 +233,7 @@ async function handleRequest(req, res) {
           payload.quota?.account,
           ap?.window5h?.remainingPct,
           ap?.windowWeekly?.remainingPct,
+          payload.supervision?.sig || "",
           compact ? 1 : (payload.trend7d?.totals?.tokens || 0)
         ]);
         if (sig !== lastSig) {

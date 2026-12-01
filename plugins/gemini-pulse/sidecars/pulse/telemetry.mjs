@@ -540,13 +540,155 @@ export function humanizeModelName(modelId) {
   const s = String(modelId || "").trim();
   if (!s || s === "unknown") return "上下文自动压缩";
   if (/flash-worker/i.test(s)) return "Gemini Flash · 子任务";
-  return s
+  const bare = s.includes("/") ? s.slice(s.lastIndexOf("/") + 1) : s;
+  if (/^deepseek[-_ ]?v(\d+(?:\.\d+)?)(?:[-_ ]?([a-z0-9]+))?/i.test(bare)) {
+    return bare.replace(/^deepseek[-_ ]?v(\d+(?:\.\d+)?)(?:[-_ ]?([a-z0-9]+))?/i, (_, v, tier) =>
+      `DeepSeek V${v}${tier ? " " + tier.charAt(0).toUpperCase() + tier.slice(1) : ""}`
+    );
+  }
+  if (/^deepseek[-_ ]?r(\d+(?:\.\d+)?)/i.test(bare)) {
+    return bare.replace(/^deepseek[-_ ]?r(\d+(?:\.\d+)?)/i, (_, v) => `DeepSeek R${v}`);
+  }
+  if (/^deepseek[-_ ]?(reasoner|chat|coder)/i.test(bare)) {
+    return bare.replace(/^deepseek[-_ ]?(reasoner|chat|coder)/i, (_, t) =>
+      `DeepSeek ${t.charAt(0).toUpperCase() + t.slice(1)}`
+    );
+  }
+  return bare
     .replace(/^gemini-(\d(?:\.\d)?)-([a-z]+)-([a-z]+)$/i, (_, v, tier, eff) =>
       `Gemini ${v} ${tier.charAt(0).toUpperCase() + tier.slice(1)} · ${eff.toUpperCase()}`
     )
     .replace(/^claude-([a-z]+)-(\d+)-(\d+)-([a-z]+)$/i, (_, t, a, b, eff) =>
       `Claude ${t.charAt(0).toUpperCase() + t.slice(1)} ${a}.${b} · ${eff.toUpperCase()}`
+    )
+    .replace(/^claude-([a-z]+)-(\d+)-(\d+)$/i, (_, t, a, b) =>
+      `Claude ${t.charAt(0).toUpperCase() + t.slice(1)} ${a}.${b}`
     );
+}
+
+export function classifyModelMeta(modelId) {
+  const raw = String(modelId || "").trim();
+  const lower = raw.toLowerCase();
+  const label = humanizeModelName(raw);
+
+  let family = "other";
+  let tone = "other";
+  if (/deepseek|dsh/i.test(lower)) { family = "deepseek"; tone = "deepseek"; }
+  else if (/opus/i.test(lower)) { family = "anthropic"; tone = "opus"; }
+  else if (/sonnet|haiku|claude/i.test(lower)) { family = "anthropic"; tone = "sonnet"; }
+  else if (/neon/i.test(lower)) { family = "google"; tone = "neon"; }
+  else if (/carbon/i.test(lower)) { family = "google"; tone = "carbon"; }
+  else if (/argon/i.test(lower)) { family = "google"; tone = "argon"; }
+  else if (/hydrogen/i.test(lower)) { family = "google"; tone = "hydrogen"; }
+  else if (/flash/i.test(lower)) { family = "google"; tone = "flash"; }
+  else if (/gpt|\bo[134]\b|openai|codex/i.test(lower)) { family = "openai"; tone = "gpt"; }
+  else if (/gemini/i.test(lower)) { family = "google"; tone = "neon"; }
+
+  let effort = "";
+  const effMatch = label.match(/[·•]\s*(XHIGH|HIGH|MEDIUM|MED|LOW|MINIMAL|MAX)\b/i)
+    || raw.match(/[-_](xhigh|high|medium|low|minimal|max)$/i);
+  if (effMatch) {
+    const e = effMatch[1].toUpperCase();
+    effort = e === "MEDIUM" ? "MED" : (e === "MINIMAL" ? "MIN" : e);
+  }
+
+  let shortName = label.replace(/\s*[·•]\s*(?:XHIGH|HIGH|MEDIUM|MED|LOW|MINIMAL|MAX)\b/i, "").trim();
+  shortName = shortName
+    .replace(/^Claude\s+/i, "")
+    .replace(/^Gemini\s+/i, "Gemini ")
+    .trim();
+  if (!shortName || shortName === "上下文自动压缩") shortName = raw || "AI 模型";
+
+  return { model: raw, label, shortName, family, tone, effort };
+}
+
+function normalizeFpText(raw) {
+  return String(raw || "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[`*_~>#|]/g, " ")
+    .replace(/\s+/g, "")
+    .toLowerCase();
+}
+
+function parseMaybeQuotedArg(val) {
+  if (typeof val !== "string") return val == null ? "" : String(val);
+  const t = val.trim();
+  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+    try {
+      const parsed = JSON.parse(t);
+      if (typeof parsed === "string") return parsed;
+    } catch {}
+    return t.slice(1, -1);
+  }
+  return t;
+}
+
+function extractCliDispatchedModel(cmd) {
+  const s = String(cmd || "");
+  if (!s) return "";
+  const m = s.match(/(?:^|[\s;&|])(?:agy|claude|codex|dsh|deepseek)\b[^\n]*?--model(?:=|\s+)["']?([a-zA-Z0-9._/-]+)["']?/i);
+  return m ? m[1] : "";
+}
+
+function basenameQuick(filePath) {
+  const clean = String(filePath || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  if (!clean) return "";
+  const idx = clean.lastIndexOf("/");
+  return idx >= 0 ? clean.slice(idx + 1) : clean;
+}
+
+function buildTurnTaskSummary(acc) {
+  if (!acc) return "完成回复";
+  const parts = [];
+  if (acc.dispatched.length > 0) {
+    const names = [...new Set(acc.dispatched.map((w) => w.shortName).filter(Boolean))].slice(0, 2);
+    if (names.length) parts.push(`调度 ${names.join(" + ")}`);
+  }
+  if (acc.editedFiles.size > 0) {
+    const files = [...acc.editedFiles];
+    parts.push(files.length === 1 ? `修改 ${files[0]}` : `改动 ${files.length} 个文件`);
+  }
+  if (acc.cmdSummaries.length > 0) {
+    const lastCmd = acc.cmdSummaries[acc.cmdSummaries.length - 1];
+    parts.push(lastCmd.length > 16 ? lastCmd.slice(0, 15) + "…" : lastCmd);
+  } else if (acc.cmdCount > 0) {
+    parts.push(acc.cmdCount > 1 ? `执行 ${acc.cmdCount} 次命令` : "执行终端命令");
+  }
+  if (parts.length === 0) {
+    if (acc.planned) parts.push("制定执行方案");
+    else if (acc.searched) parts.push("联网与代码检索");
+    else if (acc.readCount > 0) parts.push(`查阅 ${acc.readCount} 份文件`);
+    else if (acc.asked) parts.push("确认关键细节");
+    else parts.push("分析并作答");
+  }
+  const joined = parts.slice(0, 2).join(" · ");
+  return joined.length > 34 ? joined.slice(0, 33) + "…" : joined;
+}
+
+const USER_CRITICIZE_RE = /(?:做得|做到|写得|改得|跑得|画得|表现)?(?:很差|太差|好差|不行|太烂|垃圾|糊弄|偷懒|没改好|没修好|还是报错|又报错|又错了|搞错了|完全不对|重做|重写|重新来|打.{0,3}巴掌|敲打|太慢了|卡死了)|(?:still broken|wrong answer|redo it|terrible|bad job)/i;
+const USER_PRAISE_RE = /(?:做得|干得|写得|改得|画得)?(?:很棒|太棒|不错|漂亮|太强|好强|牛逼|好牛|真牛|完美|好丝滑|真丝滑|超丝滑|厉害|点赞|夸夸|满分|太好看了|真好看)|(?:awesome|great job|well done|looks great|perfect!)/i;
+const TOOL_ERROR_RE = /Command exited with code [1-9]\d*|FATAL:|Traceback \(most recent|SyntaxError:|TypeError:|ReferenceError:|UnhandledPromiseRejection|EACCES:|ENOENT:|timed out|RuntimeError:|exit status [1-9]\d*/i;
+const TOOL_BENIGN_RE = /Command exited with code 0|0 errors?|no errors?/i;
+
+function createTurnAcc() {
+  return {
+    startedAtMs: 0,
+    models: [],
+    editedFiles: new Set(),
+    cmdSummaries: [],
+    cmdCount: 0,
+    readCount: 0,
+    toolCount: 0,
+    planned: false,
+    searched: false,
+    asked: false,
+    dispatched: [],
+    errorCount: 0,
+    fatalError: false,
+    errorReason: "",
+    pendingCliWorker: null
+  };
 }
 
 const transcriptMemo = new Map();
@@ -603,26 +745,90 @@ export function parseConversationTranscript(logPath, modelCaps = {}, capMode = "
   let thinkingChars = 0;
 
   const stepHistory = [];
+  const responseAttributions = [];
+  let turnAcc = createTurnAcc();
+  let lastEmittedModel = "";
+  let latestFeedbackSignal = null;
 
   for (let i = 0; i < events.length; i++) {
     const ev = events[i];
     if (ev && ev.type) lastEventType = String(ev.type);
     const evMs = parseIsoMs(ev?.created_at);
     if (evMs > lastEventAtMs) lastEventAtMs = evMs;
-    if (ev.source === "USER_EXPLICIT" && ev.type === "USER_INPUT") {
-      turns += 1;
-      const c = typeof ev.content === "string" ? ev.content : JSON.stringify(ev.content || "");
-      userReplyChars += c.length;
-      if (!titlePreview && typeof ev.content === "string") {
-        const m = ev.content.match(/<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/);
-        titlePreview = (m ? m[1] : ev.content).replace(/\s+/g, " ").trim().slice(0, 44);
+
+    if (ev.type === "ERROR_MESSAGE") {
+      turnAcc.errorCount += 1;
+      turnAcc.fatalError = true;
+      turnAcc.errorReason = "模型调用异常报错";
+      if (responseAttributions.length > 0 && !turnAcc.startedAtMs) {
+        const lastR = responseAttributions[responseAttributions.length - 1];
+        lastR.errorCount += 1;
+        lastR.status = "error";
+        lastR.errorReason = "接口报错";
       }
       continue;
     }
 
-    if (ev.type === "TOOL_RESULT" || ev.type === "OBSERVATION" || ev.source === "TOOL") {
-      const c = JSON.stringify(ev);
+    if (ev.source === "USER_EXPLICIT" && ev.type === "USER_INPUT") {
+      turns += 1;
+      const c = typeof ev.content === "string" ? ev.content : JSON.stringify(ev.content || "");
+      userReplyChars += c.length;
+      const reqMatch = typeof ev.content === "string"
+        ? ev.content.match(/<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/)
+        : null;
+      const cleanUserText = (reqMatch ? reqMatch[1] : (typeof ev.content === "string" ? ev.content : "")).replace(/\s+/g, " ").trim();
+      if (!titlePreview && cleanUserText) {
+        titlePreview = cleanUserText.slice(0, 44);
+      }
+      if (responseAttributions.length > 0 && cleanUserText && cleanUserText.length <= 280) {
+        const prevResp = responseAttributions[responseAttributions.length - 1];
+        const stepId = ev.step_index != null ? ev.step_index : i;
+        if (USER_CRITICIZE_RE.test(cleanUserText)) {
+          prevResp.userFeedback = "criticized";
+          latestFeedbackSignal = {
+            id: `fb_slap_${stepId}`,
+            kind: "slap",
+            targetId: prevResp.id,
+            model: prevResp.model,
+            shortName: prevResp.shortName,
+            reason: "主人不太满意，上去拍两巴掌！"
+          };
+        } else if (USER_PRAISE_RE.test(cleanUserText)) {
+          prevResp.userFeedback = "praised";
+          latestFeedbackSignal = {
+            id: `fb_praise_${stepId}`,
+            kind: "praise",
+            targetId: prevResp.id,
+            model: prevResp.model,
+            shortName: prevResp.shortName,
+            reason: "主人夸干得漂亮！"
+          };
+        }
+      }
+      turnAcc = createTurnAcc();
+      turnAcc.startedAtMs = evMs;
+      continue;
+    }
+
+    if (ev.type === "TOOL_RESULT" || ev.type === "OBSERVATION" || ev.source === "TOOL" || ev.type === "GENERIC") {
+      const c = typeof ev.content === "string" ? ev.content : JSON.stringify(ev);
       toolIoChars += c.length;
+      const isErr = ev.status === "ERROR" || (TOOL_ERROR_RE.test(c) && !TOOL_BENIGN_RE.test(c));
+      if (isErr) {
+        turnAcc.errorCount += 1;
+        if (!turnAcc.errorReason) {
+          const codeM = c.match(/Command exited with code (\d+)/i);
+          turnAcc.errorReason = codeM ? `命令报错退出 (${codeM[1]})` : "工具执行失败";
+        }
+        if (turnAcc.pendingCliWorker) {
+          turnAcc.pendingCliWorker.status = "error";
+          turnAcc.pendingCliWorker = null;
+        }
+      } else if (turnAcc.pendingCliWorker && ev.status === "DONE") {
+        turnAcc.pendingCliWorker.status = "done";
+        turnAcc.pendingCliWorker = null;
+      }
+      continue;
     }
 
     if (ev.type === "PLANNER_RESPONSE") {
@@ -630,7 +836,12 @@ export function parseConversationTranscript(logPath, modelCaps = {}, capMode = "
       const inTok = Number(ev.input_tokens || 0);
       const cacheTok = Number(ev.cache_read_tokens || 0);
       const outTok = Number(ev.output_tokens || 0);
+      const stepModel = String(ev.model || activeModel || "").trim();
       if (ev.model) activeModel = String(ev.model);
+      if (!turnAcc.startedAtMs && evMs) turnAcc.startedAtMs = evMs;
+      if (stepModel && !turnAcc.models.includes(stepModel)) {
+        turnAcc.models.push(stepModel);
+      }
 
       if (ev.thinking) thinkingChars += String(ev.thinking).length;
       const respRaw = ev.response ?? ev.content ?? ev.text ?? "";
@@ -642,15 +853,85 @@ export function parseConversationTranscript(logPath, modelCaps = {}, capMode = "
       } else if (respRaw && typeof respRaw === "object" && typeof respRaw.text === "string") {
         respStr = respRaw.text;
       }
-      if (respStr) {
+      const cleanedResp = respStr.trim();
+      if (cleanedResp) {
         userReplyChars += respStr.length;
-        const cleanedResp = respStr.trim();
-        if (cleanedResp) {
-          latestResponseText = cleanedResp.length > 16000 ? cleanedResp.slice(0, 16000) : cleanedResp;
-          latestResponseAt = ev.created_at || null;
+        latestResponseText = cleanedResp.length > 16000 ? cleanedResp.slice(0, 16000) : cleanedResp;
+        latestResponseAt = ev.created_at || null;
+      }
+
+      if (Array.isArray(ev.tool_calls) && ev.tool_calls.length > 0) {
+        toolIoChars += JSON.stringify(ev.tool_calls).length * 2.2;
+        for (const tc of ev.tool_calls) {
+          if (!tc || typeof tc !== "object") continue;
+          const tname = String(tc.name || "");
+          const targs = (tc.args && typeof tc.args === "object") ? tc.args : {};
+          turnAcc.toolCount += 1;
+          if (tname === "write_file" || tname === "edit_file") {
+            const fp = basenameQuick(parseMaybeQuotedArg(targs.Path || targs.path || ""));
+            if (fp) turnAcc.editedFiles.add(fp);
+          } else if (tname === "run_command") {
+            turnAcc.cmdCount += 1;
+            const cmdLine = parseMaybeQuotedArg(targs.CommandLine || "");
+            const summary = parseMaybeQuotedArg(targs.toolSummary || "");
+            if (summary) turnAcc.cmdSummaries.push(summary);
+            const cliModel = extractCliDispatchedModel(cmdLine);
+            if (cliModel) {
+              const cm = classifyModelMeta(cliModel);
+              const worker = {
+                id: `cli_${ev.step_index != null ? ev.step_index : i}_${turnAcc.dispatched.length}`,
+                model: cm.model,
+                shortName: cm.shortName,
+                family: cm.family,
+                tone: cm.tone,
+                effort: cm.effort,
+                role: summary || "CLI 跨模型任务",
+                status: "running"
+              };
+              turnAcc.dispatched.push(worker);
+              turnAcc.pendingCliWorker = worker;
+            }
+          } else if (tname === "invoke_subagent") {
+            const subRole = parseMaybeQuotedArg(targs.Role || targs.TypeName || "子 Agent");
+            const subModelRaw = parseMaybeQuotedArg(targs.Model || "");
+            const resolvedSub = (!subModelRaw || subModelRaw === "inherit") ? stepModel : subModelRaw;
+            const sm = classifyModelMeta(resolvedSub);
+            turnAcc.dispatched.push({
+              id: `sub_${ev.step_index != null ? ev.step_index : i}_${turnAcc.dispatched.length}`,
+              model: sm.model,
+              shortName: sm.shortName,
+              family: sm.family,
+              tone: sm.tone,
+              effort: sm.effort,
+              role: subRole.slice(0, 18),
+              status: "done"
+            });
+          } else if (tname === "swarm" && parseMaybeQuotedArg(targs.action || "") === "add") {
+            const swName = parseMaybeQuotedArg(targs.name || "worker");
+            const swModelRaw = parseMaybeQuotedArg(targs.model || "");
+            const resolvedSw = swModelRaw || stepModel;
+            const sm = classifyModelMeta(resolvedSw);
+            turnAcc.dispatched.push({
+              id: `sw_${ev.step_index != null ? ev.step_index : i}_${turnAcc.dispatched.length}`,
+              model: sm.model,
+              shortName: sm.shortName,
+              family: sm.family,
+              tone: sm.tone,
+              effort: sm.effort,
+              role: `Swarm · ${swName}`,
+              status: "done"
+            });
+          } else if (tname === "read_file" || tname === "grep_search" || tname === "find_by_name") {
+            turnAcc.readCount += 1;
+          } else if (tname === "search_web") {
+            turnAcc.searched = true;
+          } else if (tname === "exit_plan_mode" || tname === "update_steps") {
+            turnAcc.planned = true;
+          } else if (tname === "ask_question") {
+            turnAcc.asked = true;
+          }
         }
       }
-      if (ev.tool_calls) toolIoChars += JSON.stringify(ev.tool_calls).length * 2.2;
 
       totalInput += inTok;
       totalCacheRead += cacheTok;
@@ -693,8 +974,8 @@ export function parseConversationTranscript(logPath, modelCaps = {}, capMode = "
 
       stepHistory.push({
         step: steps,
-        model: ev.model || activeModel || "",
-        modelShort: humanizeModelName(ev.model || activeModel || ""),
+        model: stepModel,
+        modelShort: humanizeModelName(stepModel),
         inputTokens: inTok,
         cacheReadTokens: cacheTok,
         outputTokens: outTok,
@@ -704,6 +985,63 @@ export function parseConversationTranscript(logPath, modelCaps = {}, capMode = "
         tokPerSec: Number(stepTokPerSec.toFixed(1)),
         createdAt: ev.created_at || null
       });
+
+      if (cleanedResp) {
+        const meta = classifyModelMeta(stepModel);
+        const norm = normalizeFpText(cleanedResp);
+        const extraModels = turnAcc.models
+          .filter((m) => m && m !== stepModel)
+          .map((m) => {
+            const cm = classifyModelMeta(m);
+            return {
+              id: `orch_${ev.step_index != null ? ev.step_index : i}_${cm.tone}`,
+              model: cm.model,
+              shortName: cm.shortName,
+              family: cm.family,
+              tone: cm.tone,
+              effort: cm.effort,
+              role: turnAcc.planned ? "规划编排" : "前置步骤",
+              status: "done"
+            };
+          });
+        const mergedDispatched = [...extraModels, ...turnAcc.dispatched].slice(-5);
+        const failedWorker = mergedDispatched.find((w) => w.status === "error");
+        const turnDurSec = (currTs > 0 && turnAcc.startedAtMs > 0 && currTs > turnAcc.startedAtMs)
+          ? Math.min(900, Number(((currTs - turnAcc.startedAtMs) / 1000).toFixed(1)))
+          : Number(durationSec.toFixed(1));
+        const prevMeta = (lastEmittedModel && lastEmittedModel !== stepModel) ? classifyModelMeta(lastEmittedModel) : null;
+        const stepIdNum = ev.step_index != null ? ev.step_index : steps;
+
+        responseAttributions.push({
+          id: `r_${stepIdNum}`,
+          stepIndex: stepIdNum,
+          model: meta.model,
+          modelLabel: meta.label,
+          shortName: meta.shortName,
+          family: meta.family,
+          tone: meta.tone,
+          effort: meta.effort,
+          summary: buildTurnTaskSummary(turnAcc),
+          dispatched: mergedDispatched,
+          prevModelShort: prevMeta ? prevMeta.shortName : "",
+          tokPerSec: Number(stepTokPerSec.toFixed(1)),
+          durationSec: turnDurSec,
+          outputTokens: outTok,
+          toolCount: turnAcc.toolCount,
+          errorCount: turnAcc.errorCount,
+          fatalError: Boolean(turnAcc.fatalError || failedWorker),
+          errorReason: turnAcc.errorReason || (failedWorker ? `${failedWorker.shortName} 调度失败` : ""),
+          status: (turnAcc.fatalError || failedWorker || turnAcc.errorCount >= 2) ? "error" : (turnAcc.errorCount > 0 ? "warn" : "done"),
+          userFeedback: "none",
+          fpHead: norm.slice(0, 48),
+          fpTail: norm.length > 36 ? norm.slice(-28) : "",
+          createdAt: ev.created_at || null
+        });
+
+        lastEmittedModel = stepModel;
+        turnAcc = createTurnAcc();
+        turnAcc.startedAtMs = evMs;
+      }
     }
   }
 
@@ -744,6 +1082,9 @@ export function parseConversationTranscript(logPath, modelCaps = {}, capMode = "
     }));
   }
 
+  const activeMeta = classifyModelMeta(activeModel);
+  const recentResponses = responseAttributions.slice(-28);
+
   const result = {
     turns,
     steps,
@@ -775,6 +1116,16 @@ export function parseConversationTranscript(logPath, modelCaps = {}, capMode = "
     latestResponseAt,
     lastEventType,
     lastEventAtMs: lastEventAtMs || st.mtimeMs,
+    supervisionStatic: {
+      activeMeta,
+      activeTaskHint: buildTurnTaskSummary(turnAcc),
+      activeErrorCount: turnAcc.errorCount,
+      activeFatalError: Boolean(turnAcc.fatalError),
+      activeErrorReason: turnAcc.errorReason || "",
+      activeDispatched: turnAcc.dispatched.slice(-5),
+      latestFeedbackSignal,
+      responses: recentResponses
+    },
     updatedAt: new Date().toISOString()
   };
 
@@ -902,13 +1253,84 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
   const activePool = activeQuotaPool(quota.pools, [fullMetrics?.activeModelLabel, fullMetrics?.activeModel].filter(Boolean).join(" "));
   const nowMs = Date.now();
   const recentlyModified = Boolean(target && (nowMs - target.mtimeMs) < 6000);
-  const pendingTurn = Boolean(fullMetrics && (fullMetrics.lastEventType === "USER_INPUT" || fullMetrics.lastEventType === "TOOL_RESULT" || fullMetrics.lastEventType === "OBSERVATION"));
+  const pendingTurn = Boolean(fullMetrics && (fullMetrics.lastEventType === "USER_INPUT" || fullMetrics.lastEventType === "TOOL_RESULT" || fullMetrics.lastEventType === "OBSERVATION" || fullMetrics.lastEventType === "GENERIC"));
   const isRunning = Boolean(recentlyModified || (pendingTurn && fullMetrics && (nowMs - (fullMetrics.lastEventAtMs || 0)) < 120000));
+
+  let supervision = null;
+  if (fullMetrics && fullMetrics.supervisionStatic) {
+    const sup = fullMetrics.supervisionStatic;
+    const lastProgressMs = Math.max(Number(fullMetrics.lastEventAtMs || 0), Number(target?.mtimeMs || 0));
+    const stallSec = isRunning && lastProgressMs > 0
+      ? Math.max(0, Math.round((nowMs - lastProgressMs) / 1000))
+      : 0;
+    const responses = Array.isArray(sup.responses) ? sup.responses : [];
+    const lastResp = responses.length > 0 ? responses[responses.length - 1] : null;
+    const failedActiveWorker = (sup.activeDispatched || []).find((w) => w.status === "error");
+
+    let latestSignal = null;
+    if (sup.latestFeedbackSignal && lastResp && sup.latestFeedbackSignal.targetId === lastResp.id) {
+      latestSignal = sup.latestFeedbackSignal;
+    } else if (sup.activeFatalError || failedActiveWorker || sup.activeErrorCount >= 2) {
+      const m = failedActiveWorker || sup.activeMeta;
+      latestSignal = {
+        id: `act_err_${fullMetrics.steps}_${sup.activeErrorCount}`,
+        kind: "slap",
+        targetId: lastResp ? lastResp.id : "latest",
+        model: m.model || fullMetrics.activeModel,
+        shortName: m.shortName || sup.activeMeta.shortName,
+        reason: sup.activeErrorReason || (failedActiveWorker ? `${failedActiveWorker.shortName} 任务报错` : "连续出错，拍醒它！")
+      };
+    } else if (lastResp && (lastResp.fatalError || lastResp.errorCount >= 2)) {
+      latestSignal = {
+        id: `resp_err_${lastResp.id}_${lastResp.errorCount}`,
+        kind: "slap",
+        targetId: lastResp.id,
+        model: lastResp.model,
+        shortName: lastResp.shortName,
+        reason: lastResp.errorReason || `执行出错 ${lastResp.errorCount} 次`
+      };
+    } else if (isRunning && stallSec >= 15) {
+      const stallBucket = Math.floor((stallSec - 15) / 25);
+      latestSignal = {
+        id: `stall_${fullMetrics.steps}_${stallBucket}`,
+        kind: "bonk",
+        targetId: lastResp ? lastResp.id : "latest",
+        model: sup.activeMeta.model,
+        shortName: sup.activeMeta.shortName,
+        reason: `卡壳 ${stallSec}s 没新进度，敲打催更！`
+      };
+    }
+
+    const stallSigBucket = stallSec >= 15 ? (1 + Math.floor((stallSec - 15) / 10)) : 0;
+    supervision = {
+      sig: [
+        responses.length,
+        lastResp ? `${lastResp.id}:${lastResp.errorCount}:${lastResp.userFeedback}` : "",
+        sup.activeMeta.model,
+        sup.activeErrorCount,
+        stallSigBucket,
+        latestSignal ? latestSignal.id : ""
+      ].join("|"),
+      activeModel: sup.activeMeta.model,
+      activeModelLabel: sup.activeMeta.label,
+      activeModelShort: sup.activeMeta.shortName,
+      activeFamily: sup.activeMeta.family,
+      activeTone: sup.activeMeta.tone,
+      activeEffort: sup.activeMeta.effort,
+      activeTaskHint: sup.activeTaskHint,
+      activeErrorCount: sup.activeErrorCount,
+      activeDispatched: sup.activeDispatched,
+      isRunning,
+      stallSec,
+      latestSignal,
+      responses
+    };
+  }
 
   if (compact) {
     let metrics = null;
     if (fullMetrics) {
-      const { recentSteps: _omitted, latestResponseText: _omittedResp, ...lite } = fullMetrics;
+      const { recentSteps: _omitted, latestResponseText: _omittedResp, supervisionStatic: _omittedSup, ...lite } = fullMetrics;
       metrics = lite;
     }
     return {
@@ -923,14 +1345,15 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
         error: quota.error,
         fetchedAt: quota.ts ? new Date(quota.ts).toISOString() : null
       },
-      metrics
+      metrics,
+      supervision
     };
   }
 
   const trend7d = buildSevenDayTrend();
   let publicMetrics = fullMetrics;
   if (fullMetrics) {
-    const { latestResponseText: _omittedResp, ...restMetrics } = fullMetrics;
+    const { latestResponseText: _omittedResp, supervisionStatic: _omittedSup, ...restMetrics } = fullMetrics;
     publicMetrics = restMetrics;
   }
 
@@ -955,6 +1378,7 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
       fetchedAt: quota.ts ? new Date(quota.ts).toISOString() : null
     },
     metrics: publicMetrics,
+    supervision,
     trend7d
   };
 }

@@ -12,6 +12,7 @@ const AMBIENT_STORE = 'agy-ambient-fx:v1';
 const WP_CUSTOM_STORE = 'agy-wallpaper-custom:v1';
 const WP_ALPHA_STORE = 'agy-wallpaper-alpha:v1';
 const WUHUN_ENABLED_STORE = 'agy-wuhun-enabled:v1';
+const SUPERVISOR_ENABLED_STORE = 'agy-supervisor-enabled:v1';
 const MUSE_COLLAPSED_STORE = 'agy-hakimi-collapsed:v1';
 const VALID_THEMES = ['codex', 'claude', 'google', 'off'];
 const VALID_WALLPAPERS = ['hakimi-dream', 'hakimi-sky', 'obsidian-silk', 'glacier-glass', 'amber-dune', 'mist-jade', 'custom', 'none'];
@@ -116,6 +117,34 @@ function applyWuhunEnabled(enabled) {
   }
   if (!on && typeof wuhunState !== 'undefined' && (wuhunState.active || wuhunState.shattered)) {
     healShatterScreen('quiet');
+  }
+  return on;
+}
+
+function readSupervisorEnabled() {
+  try {
+    return localStorage.getItem(SUPERVISOR_ENABLED_STORE) !== '0';
+  } catch (_) {
+    return true;
+  }
+}
+
+function applySupervisorEnabled(enabled) {
+  const on = Boolean(enabled);
+  try { localStorage.setItem(SUPERVISOR_ENABLED_STORE, on ? '1' : '0'); } catch (_) {}
+  window.__agySupervisorEnabled = on;
+  const menu = document.getElementById('agy-theme-menu');
+  if (menu) {
+    const sw = menu.querySelector('[data-supervisor-toggle="1"]');
+    if (sw) {
+      sw.classList.toggle('on', on);
+      sw.setAttribute('aria-checked', on ? 'true' : 'false');
+    }
+    const demoRow = menu.querySelector('.agy-sup-demo-row');
+    if (demoRow) demoRow.style.display = on ? 'grid' : 'none';
+  }
+  if (typeof syncSupervisorEnabledState === 'function') {
+    syncSupervisorEnabledState(on);
   }
   return on;
 }
@@ -1454,14 +1483,15 @@ const OWN_IDS = new Set([
   'agy-inline-ask-trigger', 'agy-inline-ask-popover', 'agy-inline-ask-pins',
   'agy-wallpaper-layer', 'agy-wallpaper-img', 'agy-wallpaper-img-alt', 'agy-wallpaper-veil', 'agy-ambient-canvas', 'agy-wp-file-input',
   'agy-composer-sprint-bar', 'hakimi-wuhun-overlay', 'hakimi-shatter-canvas',
-  'hakimi-comfort-card', 'hakimi-clones-layer', 'agy-real-effort-box'
+  'hakimi-comfort-card', 'hakimi-clones-layer', 'agy-real-effort-box',
+  'agy-supervise-fx-layer', 'agy-sup-demo-dummy'
 ]);
 
 function isExcludedElement(el) {
   let cur = el;
   while (cur && cur.nodeType === 1) {
     const id = cur.id;
-    if (id && OWN_IDS.has(id)) return true;
+    if ((id && OWN_IDS.has(id)) || cur.hasAttribute('data-agy-own')) return true;
     const tag = cur.tagName;
     if (SKIP_TAGS.has(tag)) return true;
     if (cur.hasAttribute('data-quotable')) return true;
@@ -1484,7 +1514,7 @@ function isExcludedElement(el) {
 function isOwnControlElement(el) {
   let cur = el;
   while (cur && cur.nodeType === 1) {
-    if (cur.id && OWN_IDS.has(cur.id)) return true;
+    if ((cur.id && OWN_IDS.has(cur.id)) || cur.hasAttribute('data-agy-own')) return true;
     cur = cur.parentElement;
   }
   return false;
@@ -3739,6 +3769,490 @@ html[data-agy-dark="1"] .agy-ia-pin {
   border-radius: 8px !important;
   transition: outline-color 0.35s ease !important;
 }
+
+/* ==================== Part 2.5: Living Model Attribution Badges & Hakimi Supervision FX (120Hz Pure-GPU) ==================== */
+#hakimi-muse-stage.supervising {
+  z-index: 64;
+}
+#hakimi-muse-stage.supervising #hakimi-muse-pill,
+#hakimi-muse-stage.supervising .hakimi-glyph {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+#hakimi-muse-stage.sup-angry #hakimi-muse-aura {
+  background: radial-gradient(ellipse at center, rgba(244, 63, 94, 0.42) 0%, rgba(251, 113, 133, 0.18) 52%, transparent 76%);
+  opacity: 0.92;
+  transform: translate3d(0, 0, 0) scale(1.14);
+}
+#hakimi-muse-stage.sup-bonk #hakimi-muse-aura {
+  background: radial-gradient(ellipse at center, rgba(245, 158, 11, 0.40) 0%, rgba(251, 191, 36, 0.16) 52%, transparent 76%);
+  opacity: 0.88;
+  transform: translate3d(0, 0, 0) scale(1.10);
+}
+#hakimi-muse-stage.sup-praise #hakimi-muse-aura {
+  background: radial-gradient(ellipse at center, rgba(250, 204, 21, 0.44) 0%, rgba(56, 189, 248, 0.18) 54%, transparent 76%);
+  opacity: 0.92;
+  transform: translate3d(0, 0, 0) scale(1.12);
+}
+
+.agy-mb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 7px 0 4px;
+  padding: 0;
+  width: 100%;
+  flex-basis: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+  user-select: none;
+  contain: layout style;
+}
+
+.agy-mb-chip,
+.agy-mb-sub {
+  --mb-accent: #6366f1;
+  --mb-glow: rgba(99, 102, 241, 0.24);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 2px 9px 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.30);
+  background: rgba(255, 255, 255, 0.78);
+  color: #334155;
+  font-size: 11px;
+  line-height: 1.3;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  transform-origin: 50% 80%;
+  will-change: transform;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+html[data-agy-dark="1"] .agy-mb-chip,
+html[data-agy-dark="1"] .agy-mb-sub {
+  background: rgba(24, 29, 44, 0.76);
+  border-color: rgba(148, 163, 184, 0.22);
+  color: #dbe4f2;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.agy-mb-chip:hover,
+.agy-mb-sub:hover {
+  border-color: var(--mb-accent);
+  box-shadow: 0 2px 10px var(--mb-glow);
+}
+
+.agy-mb-chip[data-tone="deepseek"], .agy-mb-sub[data-tone="deepseek"] { --mb-accent: #2563eb; --mb-glow: rgba(37, 99, 235, 0.28); }
+.agy-mb-chip[data-tone="neon"], .agy-mb-sub[data-tone="neon"] { --mb-accent: #cf2647; --mb-glow: rgba(207, 38, 71, 0.28); }
+.agy-mb-chip[data-tone="carbon"], .agy-mb-sub[data-tone="carbon"] { --mb-accent: #b46d1e; --mb-glow: rgba(180, 109, 30, 0.26); }
+.agy-mb-chip[data-tone="argon"], .agy-mb-sub[data-tone="argon"] { --mb-accent: #4f46e5; --mb-glow: rgba(79, 70, 229, 0.26); }
+.agy-mb-chip[data-tone="hydrogen"], .agy-mb-sub[data-tone="hydrogen"] { --mb-accent: #0e8aa3; --mb-glow: rgba(14, 138, 163, 0.26); }
+.agy-mb-chip[data-tone="flash"], .agy-mb-sub[data-tone="flash"] { --mb-accent: #d49400; --mb-glow: rgba(212, 148, 0, 0.26); }
+.agy-mb-chip[data-tone="opus"], .agy-mb-sub[data-tone="opus"] { --mb-accent: #cc4435; --mb-glow: rgba(204, 68, 53, 0.28); }
+.agy-mb-chip[data-tone="sonnet"], .agy-mb-sub[data-tone="sonnet"] { --mb-accent: #c75b45; --mb-glow: rgba(199, 91, 69, 0.26); }
+.agy-mb-chip[data-tone="gpt"], .agy-mb-sub[data-tone="gpt"] { --mb-accent: #6366f1; --mb-glow: rgba(99, 102, 241, 0.26); }
+
+html[data-agy-dark="1"] .agy-mb-chip[data-tone="deepseek"], html[data-agy-dark="1"] .agy-mb-sub[data-tone="deepseek"] { --mb-accent: #60a5fa; --mb-glow: rgba(96, 165, 250, 0.36); }
+html[data-agy-dark="1"] .agy-mb-chip[data-tone="neon"], html[data-agy-dark="1"] .agy-mb-sub[data-tone="neon"] { --mb-accent: #fb7185; --mb-glow: rgba(251, 113, 133, 0.34); }
+html[data-agy-dark="1"] .agy-mb-chip[data-tone="carbon"], html[data-agy-dark="1"] .agy-mb-sub[data-tone="carbon"] { --mb-accent: #f59e0b; --mb-glow: rgba(245, 158, 11, 0.34); }
+html[data-agy-dark="1"] .agy-mb-chip[data-tone="argon"], html[data-agy-dark="1"] .agy-mb-sub[data-tone="argon"] { --mb-accent: #818cf8; --mb-glow: rgba(129, 140, 248, 0.34); }
+html[data-agy-dark="1"] .agy-mb-chip[data-tone="hydrogen"], html[data-agy-dark="1"] .agy-mb-sub[data-tone="hydrogen"] { --mb-accent: #22d3ee; --mb-glow: rgba(34, 211, 238, 0.34); }
+html[data-agy-dark="1"] .agy-mb-chip[data-tone="flash"], html[data-agy-dark="1"] .agy-mb-sub[data-tone="flash"] { --mb-accent: #fbbf24; --mb-glow: rgba(251, 191, 36, 0.34); }
+html[data-agy-dark="1"] .agy-mb-chip[data-tone="opus"], html[data-agy-dark="1"] .agy-mb-sub[data-tone="opus"] { --mb-accent: #f87171; --mb-glow: rgba(248, 113, 113, 0.36); }
+html[data-agy-dark="1"] .agy-mb-chip[data-tone="sonnet"], html[data-agy-dark="1"] .agy-mb-sub[data-tone="sonnet"] { --mb-accent: #fb923c; --mb-glow: rgba(251, 146, 60, 0.34); }
+html[data-agy-dark="1"] .agy-mb-chip[data-tone="gpt"], html[data-agy-dark="1"] .agy-mb-sub[data-tone="gpt"] { --mb-accent: #a5b4fc; --mb-glow: rgba(165, 180, 252, 0.34); }
+
+.agy-mb-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--mb-accent);
+  flex-shrink: 0;
+}
+.agy-mb-icon svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+.agy-mb-name {
+  font-weight: 700;
+  color: var(--mb-accent);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.agy-mb-eff {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--mb-glow);
+  color: var(--mb-accent);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.agy-mb-sep {
+  opacity: 0.38;
+  font-weight: 600;
+}
+.agy-mb-task {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.88;
+}
+.agy-mb-stat {
+  font-size: 10px;
+  opacity: 0.68;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.agy-mb-handoff {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(128, 138, 155, 0.13);
+  opacity: 0.82;
+  white-space: nowrap;
+}
+.agy-mb-sub {
+  min-height: 22px;
+  padding: 1px 8px 1px 6px;
+  font-size: 10.5px;
+  border-style: dashed;
+}
+.agy-mb-sub-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  opacity: 0.62;
+}
+.agy-mb-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mb-accent);
+  flex-shrink: 0;
+  animation: muse-dot-pulse 1.15s ease-in-out infinite;
+}
+.agy-mb-chip.is-error,
+.agy-mb-sub.is-error {
+  border-color: rgba(239, 68, 68, 0.56);
+  background: rgba(254, 242, 242, 0.88);
+}
+html[data-agy-dark="1"] .agy-mb-chip.is-error,
+html[data-agy-dark="1"] .agy-mb-sub.is-error {
+  border-color: rgba(248, 113, 113, 0.56);
+  background: rgba(69, 10, 10, 0.52);
+}
+
+/* Living Reaction Status & Counters inside Badge */
+.agy-mb-mood {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.agy-mb-mood:empty { display: none; }
+.agy-mb-cnt {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(244, 63, 94, 0.14);
+  color: #e11d48;
+}
+html[data-agy-dark="1"] .agy-mb-cnt { color: #fda4af; background: rgba(244, 63, 94, 0.22); }
+.agy-mb-cnt.bonk { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+html[data-agy-dark="1"] .agy-mb-cnt.bonk { color: #fcd34d; background: rgba(245, 158, 11, 0.22); }
+.agy-mb-cnt.praise { background: rgba(16, 185, 129, 0.15); color: #047857; }
+html[data-agy-dark="1"] .agy-mb-cnt.praise { color: #6ee7b7; background: rgba(16, 185, 129, 0.22); }
+
+/* Dizzy Orbiting Halo & Sweat Drop Overlays on Badge */
+.agy-mb-halo {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-50%, 0, 0);
+  will-change: transform, opacity;
+}
+.agy-mb-chip.mood-dizzy .agy-mb-halo,
+.agy-mb-sub.mood-dizzy .agy-mb-halo {
+  opacity: 1;
+  animation: agy-mb-dizzy-orbit 1.15s ease-in-out infinite;
+}
+.agy-mb-chip.mood-sweat .agy-mb-halo,
+.agy-mb-sub.mood-sweat .agy-mb-halo {
+  opacity: 1;
+  animation: agy-mb-sweat-drop 0.9s ease-in-out infinite;
+}
+.agy-mb-chip.mood-happy .agy-mb-halo,
+.agy-mb-sub.mood-happy .agy-mb-halo {
+  opacity: 1;
+  animation: agy-mb-happy-float 1.0s ease-in-out infinite;
+}
+@keyframes agy-mb-dizzy-orbit {
+  0%   { transform: translate3d(-50%, 0, 0) rotate(-14deg) scale(0.95); }
+  50%  { transform: translate3d(-50%, -3px, 0) rotate(16deg) scale(1.12); }
+  100% { transform: translate3d(-50%, 0, 0) rotate(-14deg) scale(0.95); }
+}
+@keyframes agy-mb-sweat-drop {
+  0%   { transform: translate3d(-50%, -3px, 0) scale(0.92); opacity: 0.9; }
+  65%  { transform: translate3d(-50%, 2px, 0) scale(1.08); opacity: 1; }
+  100% { transform: translate3d(-50%, -3px, 0) scale(0.92); opacity: 0.9; }
+}
+@keyframes agy-mb-happy-float {
+  0%, 100% { transform: translate3d(-50%, 0, 0) scale(0.95); }
+  50%      { transform: translate3d(-50%, -4px, 0) scale(1.14); }
+}
+
+/* Tactile Mutual Reactions when Hakimi Lands / Slaps / Bonks / Praises */
+.agy-mb-alert {
+  animation: agy-mb-nervous 0.34s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+@keyframes agy-mb-nervous {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  30%      { transform: translate3d(0, -3px, 0) scale(1.03); }
+  60%      { transform: translate3d(-2px, 0, 0) rotate(-1.5deg); }
+}
+.agy-mb-slap-hit {
+  border-color: #f43f5e !important;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.24), 0 4px 16px rgba(244, 63, 94, 0.32) !important;
+  animation: agy-mb-recoil 0.42s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+@keyframes agy-mb-recoil {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  18%  { transform: translate3d(calc(var(--hit-dir, 1) * 12px), -3px, 0) rotate(calc(var(--hit-dir, 1) * 6.5deg)) scale(0.94, 1.07); }
+  45%  { transform: translate3d(calc(var(--hit-dir, 1) * -4px), 1px, 0) rotate(calc(var(--hit-dir, 1) * -3deg)) scale(1.04, 0.97); }
+  72%  { transform: translate3d(calc(var(--hit-dir, 1) * 3px), 0, 0) rotate(calc(var(--hit-dir, 1) * 1.6deg)); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+.agy-mb-bonk-hit {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.24), 0 4px 14px rgba(245, 158, 11, 0.28) !important;
+  animation: agy-mb-squash 0.42s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+@keyframes agy-mb-squash {
+  0%   { transform: translate3d(0, 0, 0) scale(1, 1); }
+  22%  { transform: translate3d(0, 3px, 0) scale(1.13, 0.76); }
+  55%  { transform: translate3d(0, -5px, 0) scale(0.95, 1.08); }
+  80%  { transform: translate3d(0, 1px, 0) scale(1.03, 0.97); }
+  100% { transform: translate3d(0, 0, 0) scale(1, 1); }
+}
+.agy-mb-praise-hit {
+  border-color: #eab308 !important;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.28), 0 4px 16px rgba(250, 204, 21, 0.30) !important;
+  animation: agy-mb-bounce-joy 0.52s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+@keyframes agy-mb-bounce-joy {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  30%  { transform: translate3d(0, -6px, 0) scale(1.07); }
+  58%  { transform: translate3d(0, 1px, 0) scale(0.97); }
+  82%  { transform: translate3d(0, -2px, 0) scale(1.02); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* Inline Quick-Action Pill (Appears Smoothly on Hover / Open) */
+.agy-mb-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-4px, 0, 0) scale(0.95);
+  transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-agy-dark="1"] .agy-mb-actions {
+  background: rgba(20, 25, 39, 0.94);
+  border-color: rgba(148, 163, 184, 0.24);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+.agy-mb-row:hover .agy-mb-actions,
+.agy-mb-row.actions-open .agy-mb-actions {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+.agy-mb-act-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, transform 0.11s ease;
+}
+.agy-mb-act-btn:hover {
+  background: rgba(148, 163, 184, 0.18);
+  transform: translate3d(0, -1px, 0);
+}
+.agy-mb-act-btn.slap:hover { background: rgba(244, 63, 94, 0.16); color: #e11d48; }
+.agy-mb-act-btn.bonk:hover { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+.agy-mb-act-btn.praise:hover { background: rgba(16, 185, 129, 0.16); color: #059669; }
+html[data-agy-dark="1"] .agy-mb-act-btn.slap:hover { color: #fda4af; }
+html[data-agy-dark="1"] .agy-mb-act-btn.bonk:hover { color: #fcd34d; }
+html[data-agy-dark="1"] .agy-mb-act-btn.praise:hover { color: #6ee7b7; }
+
+/* Pure-GPU Fixed FX Layer for Leap Trails, Comic Slap Rings, Bonk Mallet & Sparkles */
+#agy-supervise-fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 66;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+.agy-sup-trail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.95) 0%, rgba(168, 85, 247, 0.55) 55%, transparent 100%);
+  will-change: transform, opacity;
+  animation: agy-sup-trail-fade 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.agy-sup-trail.slap { background: radial-gradient(circle, rgba(254, 205, 211, 0.95) 0%, rgba(244, 63, 94, 0.60) 55%, transparent 100%); }
+.agy-sup-trail.bonk { background: radial-gradient(circle, rgba(254, 243, 199, 0.95) 0%, rgba(245, 158, 11, 0.58) 55%, transparent 100%); }
+@keyframes agy-sup-trail-fade {
+  0%   { opacity: 0.82; transform: translate3d(var(--tx), var(--ty), 0) scale(1.15); }
+  100% { opacity: 0; transform: translate3d(var(--tx), calc(var(--ty) + 6px), 0) scale(0.18); }
+}
+
+.agy-sup-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  border: 2.5px solid #f43f5e;
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.42);
+  will-change: transform, opacity;
+  animation: agy-sup-ring-pop 0.44s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.agy-sup-ring.bonk { border-color: #f59e0b; box-shadow: 0 0 14px rgba(245, 158, 11, 0.42); }
+.agy-sup-ring.praise { border-color: #facc15; box-shadow: 0 0 16px rgba(250, 204, 21, 0.48); }
+.agy-sup-ring.puff { width: 36px; height: 14px; margin: -7px 0 0 -18px; border-width: 2px; border-color: rgba(148, 163, 184, 0.65); box-shadow: none; }
+@keyframes agy-sup-ring-pop {
+  0%   { opacity: 0.95; transform: translate3d(var(--tx), var(--ty), 0) scale(0.28); }
+  100% { opacity: 0; transform: translate3d(var(--tx), var(--ty), 0) scale(1.55); }
+}
+
+.agy-sup-stamp {
+  position: fixed;
+  top: 0;
+  left: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #fff1f2;
+  background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 16px rgba(225, 29, 72, 0.44);
+  white-space: nowrap;
+  will-change: transform, opacity;
+  animation: agy-sup-stamp-pop 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.agy-sup-stamp.bonk {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  box-shadow: 0 4px 16px rgba(217, 119, 6, 0.42);
+  color: #fffbeb;
+}
+.agy-sup-stamp.praise {
+  background: linear-gradient(135deg, #10b981 0%, #0ea5e9 100%);
+  box-shadow: 0 4px 16px rgba(14, 165, 233, 0.40);
+  color: #f0fdfa;
+}
+@keyframes agy-sup-stamp-pop {
+  0%   { opacity: 0; transform: translate3d(var(--tx), var(--ty), 0) scale(0.45) rotate(var(--rot, -10deg)); }
+  22%  { opacity: 1; transform: translate3d(var(--tx), calc(var(--ty) - 18px), 0) scale(1.16) rotate(var(--rot, -10deg)); }
+  68%  { opacity: 1; transform: translate3d(var(--tx), calc(var(--ty) - 28px), 0) scale(1.0) rotate(calc(var(--rot, -10deg) * 0.5)); }
+  100% { opacity: 0; transform: translate3d(var(--tx), calc(var(--ty) - 44px), 0) scale(0.88) rotate(0deg); }
+}
+
+.agy-sup-paw {
+  position: fixed;
+  top: 0;
+  left: 0;
+  font-size: 24px;
+  line-height: 1;
+  will-change: transform, opacity;
+  animation: agy-sup-paw-swing 0.36s cubic-bezier(0.18, 0.9, 0.25, 1) forwards;
+}
+@keyframes agy-sup-paw-swing {
+  0%   { opacity: 0; transform: translate3d(var(--tx), var(--ty), 0) scale(0.6) rotate(calc(var(--dir, 1) * -48deg)); }
+  40%  { opacity: 1; transform: translate3d(calc(var(--tx) + var(--dir, 1) * 12px), calc(var(--ty) - 4px), 0) scale(1.22) rotate(calc(var(--dir, 1) * 18deg)); }
+  100% { opacity: 0; transform: translate3d(calc(var(--tx) + var(--dir, 1) * 18px), calc(var(--ty) + 6px), 0) scale(0.85) rotate(calc(var(--dir, 1) * 34deg)); }
+}
+
+/* Theme Menu Supervisor Demo Buttons */
+.agy-sup-demo-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 4px;
+}
+.agy-sup-demo-btn {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.08);
+  color: inherit;
+  border-radius: 8px;
+  padding: 5px 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  transition: transform 0.11s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+.agy-sup-demo-btn:hover {
+  transform: translate3d(0, -1px, 0);
+  border-color: var(--gs-accent, #1a73e8);
+  background: rgba(148, 163, 184, 0.16);
+}
+#agy-sup-demo-dummy {
+  position: fixed;
+  top: 44%;
+  left: 50%;
+  transform: translate3d(-50%, -50%, 0);
+  z-index: 58;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
 `;
 
 // ==================== Part 3: 120Hz Pure-GPU Full-Border Desk Companion + Dual-Source Live Speed ====================
@@ -3861,11 +4375,13 @@ const museMotion = {
   rafId: 0,
   lastTs: 0,
   x: 0,
+  y: 0,
   hasX: false,
+  hasY: false,
   targetX: 0,
   facing: 1,
   pillLeft: false,
-  action: 'stand', // 'stand' | 'walk' | 'spin' | 'dance' | 'victory'
+  action: 'stand', // 'stand' | 'walk' | 'spin' | 'dance' | 'victory' | 'supervise'
   actionStartMs: 0,
   actionDurationMs: 0,
   spinGlideVx: 0,
@@ -4139,7 +4655,9 @@ function detectWorkActivity() {
 function applyPoseFrame() {
   if (!spriteEl) return;
   let key = 'idle';
-  if (currentMode === 'laptop') {
+  if (typeof superviseState !== 'undefined' && superviseState.active && superviseState.overridePose) {
+    key = superviseState.overridePose;
+  } else if (currentMode === 'laptop') {
     key = animToggle ? 'laptop2' : 'laptop1';
   } else if (currentMode === 'write') {
     key = animToggle ? 'write2' : 'write1';
@@ -4256,10 +4774,11 @@ function setMuseMode(nextMode, statusLabel, opts) {
 function updateSayBubbleFromCache() {
   if (!sayEl || !sayVisible || !museGeom.visible) return;
   const cx = museMotion.x + museGeom.stageW / 2;
+  const curBaseY = museMotion.hasY ? museMotion.y : museGeom.baseY;
   let left = cx - saySize.w / 2;
   left = Math.max(8, Math.min(museGeom.winW - saySize.w - 8, left));
-  let top = museGeom.baseY - saySize.h - 5;
-  if (top < 40) top = museGeom.baseY + museGeom.stageH + 6;
+  let top = curBaseY - saySize.h - 5;
+  if (top < 40) top = curBaseY + museGeom.stageH + 6;
   sayEl.style.transform = 'translate3d(' + Math.round(left) + 'px,' + Math.round(top) + 'px,0)';
 }
 
@@ -4315,7 +4834,7 @@ function syncPillSideFromX(xPx) {
 
 function applyStageTransform(xPx, yPx) {
   const rx = Math.round(xPx * 2) / 2;
-  const ry = Math.round(yPx);
+  const ry = Math.round(yPx * 2) / 2;
   if (museMotion.lastStageTx !== rx || museMotion.lastStageTy !== ry) {
     museMotion.lastStageTx = rx;
     museMotion.lastStageTy = ry;
@@ -4433,6 +4952,16 @@ function stepMuseMotion(ts) {
   const dt = museMotion.lastTs ? Math.min(0.05, Math.max(0.001, (ts - museMotion.lastTs) / 1000)) : 0.016;
   museMotion.lastTs = ts;
   const t = ts * 0.001;
+
+  // 0. Butter-smooth parabolic leap supervision choreography (single-actor ownership!)
+  if (museMotion.action === 'supervise' && typeof stepHakimiSupervision === 'function') {
+    if (stepHakimiSupervision(ts, dt)) {
+      museMotion.rafId = window.requestAnimationFrame(stepMuseMotion);
+      return;
+    }
+  }
+  museMotion.y = museGeom.baseY;
+  museMotion.hasY = true;
 
   let bodyY = 0;
   let rotDeg = 0;
@@ -4762,11 +5291,15 @@ function layoutMuseStageNow() {
     museMotion.x = centerX;
     museMotion.targetX = centerX;
     museMotion.hasX = true;
-  } else {
+  } else if (!(typeof superviseState !== 'undefined' && superviseState.active)) {
     museMotion.x = Math.max(minX, Math.min(maxX, museMotion.x));
     museMotion.targetX = Math.max(minX, Math.min(maxX, museMotion.targetX));
   }
-  applyStageTransform(museMotion.x, baseY);
+  if (!(typeof superviseState !== 'undefined' && superviseState.active)) {
+    museMotion.y = baseY;
+    museMotion.hasY = true;
+    applyStageTransform(museMotion.x, baseY);
+  }
   positionComfortCardNearComposer();
 
   if (museMotion.reducedMotion && bodyEl) {
@@ -5138,6 +5671,7 @@ function spawnSubagentCloneSprint() {
 function triggerHakimiWuhunRage(manual = false) {
   if (!readWuhunEnabled()) return;
   if (wuhunState.active && !manual) return;
+  if (typeof abortHakimiSupervise === 'function') abortHakimiSupervise(true);
   clearWuhunTimers();
   wuhunState.active = true;
   lastWuhunAutoAt = Date.now();
@@ -5792,6 +6326,7 @@ function mountMuseHakimi() {
   spriteEl.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (typeof abortHakimiSupervise === 'function') abortHakimiSupervise(true);
     stageEl.classList.add('collapsed');
     try { localStorage.setItem(MUSE_COLLAPSED_STORE, '1'); } catch (_) {}
     stopMuseMotionLoop();
@@ -5881,6 +6416,1281 @@ function bindComposerResizeObserver(composer) {
     if (mainEl) composerResizeObs.observe(mainEl);
   }
   scheduleLayoutMuseStage();
+}
+
+// ==================== Part 3.5: Living Model Attribution Badges & Natural-Arc Hakimi Supervisor ====================
+
+const SUP_PROVIDER_SVGS = {
+  deepseek: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 14.2c1.4-4.8 6.2-7.8 11.4-6.4 2.1.6 3.7 1.8 4.6 3.4-1.2.4-2.1 1.1-2.7 2.1.6 1.4.3 3.2-1 4.2-2.6 2-7.6 1.9-10.7-.2-.8-.6-1.4-1.7-1.6-3.1Z" fill="currentColor" fill-opacity="0.18"/><path d="M4.2 14.2c-1.1-.8-1.8-2-1.8-3.4 1.3.2 2.4.7 3.2 1.5"/><circle cx="14.2" cy="11.4" r="1.2" fill="currentColor" stroke="none"/></svg>',
+  anthropic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>',
+  google: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4c.6 4.7 4.9 9 9.6 9.6-4.7.6-9 4.9-9.6 9.6-.6-4.7-4.9-9-9.6-9.6 4.7-.6 9-4.9 9.6-9.6Z"/></svg>',
+  openai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><polygon points="12 2.8 19.9 7.4 19.9 16.6 12 21.2 4.1 16.6 4.1 7.4"/><circle cx="12" cy="12" r="2.8" fill="currentColor" stroke="none"/></svg>',
+  other: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5 19 12l-7 8.5L5 12 12 3.5Z"/></svg>'
+};
+
+const SUP_SLAP_LINES = [
+  (n, r) => r ? ('「' + n + '：' + r + '！啪啪两巴掌清醒点！」') : ('「' + n + ' 干这啥呀！先吃两巴掌清醒清醒！」'),
+  (n) => '「' + n + ' 又出错啦？啪！啪！重来！」',
+  (n) => '「就这质量也敢交差？' + n + ' 挨两巴掌好好改！」'
+];
+const SUP_BONK_LINES = [
+  (n, r) => r ? ('「喂 ' + n + '，' + r + '」') : ('「喂 ' + n + ' 别摸鱼啦！咚咚敲醒快干活！」'),
+  (n) => '「' + n + ' 卡壳发呆呢？吃我两记督工敲打！」',
+  (n) => '「' + n + ' 别偷懒呀，快点吐代码啦！」'
+];
+const SUP_PRAISE_LINES = [
+  (n, r) => r ? ('「' + n + ' ' + r + ' ✨」') : ('「' + n + ' 这波太丝滑了，加鸡腿！✨」'),
+  (n) => '「' + n + ' 干得漂亮！哈基米给你击掌夸夸 🌟」',
+  (n) => '「' + n + ' 稳准狠，不愧是主力担当！✨」'
+];
+
+const superviseState = {
+  active: false,
+  kind: 'slap', // 'slap' | 'bonk' | 'praise'
+  phase: 'idle', // 'crouch' | 'leap_out' | 'land_in' | 'act' | 'crouch_back' | 'leap_back' | 'land_back'
+  phaseStartMs: 0,
+  startX: 0,
+  startY: 0,
+  ctrlX: 0,
+  ctrlY: 0,
+  landX: 0,
+  landY: 0,
+  targetLandX: 0,
+  targetLandY: 0,
+  returnX: 0,
+  returnCtrlX: 0,
+  returnCtrlY: 0,
+  leapOutMs: 480,
+  leapBackMs: 440,
+  faceToBadge: -1,
+  targetEl: null,
+  targetMeta: null,
+  reason: '',
+  overridePose: '',
+  hit1Done: false,
+  hit2Done: false,
+  puffDone: false,
+  lastTrailMs: 0,
+  anchorDirty: false,
+  anchorRafId: 0,
+  lastAutoAt: 0,
+  seedConvId: '',
+  handledSignals: new Set(),
+  reactions: Object.create(null), // entryKey -> { slap, bonk, praise, mood }
+  moodTimers: new Map(),
+  demoDummyTimer: 0,
+  pendingScrollTimer: 0,
+  lastDomActivityLen: 0,
+  lastDomActivityAt: 0,
+  lastDomStallBonkAt: 0
+};
+
+let modelBadgeSyncRaf = 0;
+let lastSupConvId = '';
+let lastSupPayload = null;
+const responseBlockBadgeMap = new WeakMap();
+
+function ensureSuperviseFxLayer() {
+  let layer = document.getElementById('agy-supervise-fx-layer');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'agy-supervise-fx-layer';
+    layer.className = 'notranslate';
+    layer.setAttribute('data-agy-own', '1');
+    layer.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(layer);
+  }
+  return layer;
+}
+
+function spawnSupFxNode(cls, cssVars, text, lifeMs) {
+  if (museMotion.reducedMotion) return;
+  const layer = ensureSuperviseFxLayer();
+  const el = document.createElement('div');
+  el.className = cls;
+  if (text) el.textContent = text;
+  if (cssVars) {
+    for (const k in cssVars) el.style.setProperty(k, cssVars[k]);
+  }
+  layer.appendChild(el);
+  window.setTimeout(() => { try { el.remove(); } catch (_) {} }, lifeMs || 700);
+}
+
+function spawnSupTrail(cx, cy, kind) {
+  spawnSupFxNode('agy-sup-trail ' + (kind || ''), {
+    '--tx': Math.round(cx) + 'px',
+    '--ty': Math.round(cy) + 'px'
+  }, '', 460);
+}
+
+function spawnSupRing(cx, cy, kind) {
+  spawnSupFxNode('agy-sup-ring ' + (kind || ''), {
+    '--tx': Math.round(cx) + 'px',
+    '--ty': Math.round(cy) + 'px'
+  }, '', 480);
+}
+
+function spawnSupStamp(cx, cy, kind, text, rotDeg) {
+  spawnSupFxNode('agy-sup-stamp ' + (kind || ''), {
+    '--tx': Math.round(cx - 26) + 'px',
+    '--ty': Math.round(cy - 18) + 'px',
+    '--rot': (rotDeg || -10) + 'deg'
+  }, text, 860);
+}
+
+function spawnSupPaw(cx, cy, emoji, dir) {
+  spawnSupFxNode('agy-sup-paw', {
+    '--tx': Math.round(cx - 12) + 'px',
+    '--ty': Math.round(cy - 14) + 'px',
+    '--dir': String(dir || 1)
+  }, emoji, 400);
+}
+
+function loadSupReactionsForConv(convId) {
+  if (!convId || convId === lastSupConvId) return;
+  lastSupConvId = convId;
+  superviseState.reactions = Object.create(null);
+  try {
+    const raw = sessionStorage.getItem('agy-sup-react:' + convId);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') superviseState.reactions = parsed;
+    }
+  } catch (_) {}
+}
+
+function saveSupReactionsForConv() {
+  if (!lastSupConvId) return;
+  try {
+    sessionStorage.setItem('agy-sup-react:' + lastSupConvId, JSON.stringify(superviseState.reactions));
+  } catch (_) {}
+}
+
+function getBadgeReaction(key) {
+  if (!key) return { slap: 0, bonk: 0, praise: 0, mood: '' };
+  const rec = superviseState.reactions[key];
+  return rec ? rec : { slap: 0, bonk: 0, praise: 0, mood: '' };
+}
+
+function recordBadgeReaction(key, kind, badgeEl) {
+  if (!key) return;
+  if (!superviseState.reactions[key]) {
+    superviseState.reactions[key] = { slap: 0, bonk: 0, praise: 0, mood: '' };
+  }
+  const rec = superviseState.reactions[key];
+  if (kind === 'slap') {
+    rec.slap += 2; // 打两巴掌!
+    rec.mood = 'dizzy';
+  } else if (kind === 'bonk') {
+    rec.bonk += 1;
+    rec.mood = 'sweat';
+  } else if (kind === 'praise') {
+    rec.praise += 1;
+    rec.mood = 'happy';
+  }
+  saveSupReactionsForConv();
+  if (badgeEl && badgeEl.isConnected) {
+    applyReactionVisualsToChip(badgeEl, rec);
+    const prevTimer = superviseState.moodTimers.get(badgeEl);
+    if (prevTimer) window.clearTimeout(prevTimer);
+    superviseState.moodTimers.set(badgeEl, window.setTimeout(() => {
+      if (badgeEl && badgeEl.isConnected) {
+        badgeEl.classList.remove('mood-dizzy', 'mood-sweat', 'mood-happy');
+      }
+      rec.mood = '';
+      saveSupReactionsForConv();
+    }, kind === 'slap' ? 14000 : 9500));
+  }
+}
+
+function applyReactionVisualsToChip(chip, rec) {
+  if (!chip || !rec) return;
+  chip.classList.toggle('mood-dizzy', rec.mood === 'dizzy');
+  chip.classList.toggle('mood-sweat', rec.mood === 'sweat');
+  chip.classList.toggle('mood-happy', rec.mood === 'happy');
+  const halo = chip.querySelector('.agy-mb-halo');
+  if (halo) {
+    halo.textContent = rec.mood === 'dizzy' ? '💫' : (rec.mood === 'sweat' ? '💦' : (rec.mood === 'happy' ? '✨' : ''));
+  }
+  const moodEl = chip.querySelector('.agy-mb-mood');
+  if (moodEl) {
+    const bits = [];
+    if (rec.slap > 0) bits.push('<span class="agy-mb-cnt" title="被哈基米拍了 ' + rec.slap + ' 巴掌">👋×' + rec.slap + '</span>');
+    if (rec.bonk > 0) bits.push('<span class="agy-mb-cnt bonk" title="被哈基米敲打催更 ' + rec.bonk + ' 次">🔨×' + rec.bonk + '</span>');
+    if (rec.praise > 0) bits.push('<span class="agy-mb-cnt praise" title="获得哈基米夸夸 ' + rec.praise + ' 次">✨×' + rec.praise + '</span>');
+    moodEl.innerHTML = bits.join('');
+  }
+}
+
+function triggerBadgeHitPulse(badgeEl, kind, hitDir) {
+  if (!badgeEl || !badgeEl.isConnected) return;
+  const cls = kind === 'slap' ? 'agy-mb-slap-hit' : (kind === 'bonk' ? 'agy-mb-bonk-hit' : 'agy-mb-praise-hit');
+  badgeEl.style.setProperty('--hit-dir', String(hitDir || 1));
+  badgeEl.classList.remove('agy-mb-alert', 'agy-mb-slap-hit', 'agy-mb-bonk-hit', 'agy-mb-praise-hit');
+  window.requestAnimationFrame(() => {
+    if (!badgeEl || !badgeEl.isConnected) return;
+    badgeEl.classList.add(cls);
+    window.setTimeout(() => {
+      if (badgeEl && badgeEl.isConnected) badgeEl.classList.remove(cls);
+    }, 520);
+  });
+}
+
+function normalizeDomBlockFp(el) {
+  const txt = (el && el.textContent) ? el.textContent : '';
+  return txt.replace(/\s+/g, '').toLowerCase();
+}
+
+function classifyFallbackDomModel(rawLabel) {
+  const s = String(rawLabel || '').trim() || 'AI 模型';
+  const tone = classifyModelTone(s) || 'other';
+  let family = 'other';
+  if (tone === 'deepseek') family = 'deepseek';
+  else if (tone === 'opus' || tone === 'sonnet') family = 'anthropic';
+  else if (tone === 'gpt') family = 'openai';
+  else if (tone === 'neon' || tone === 'carbon' || tone === 'argon' || tone === 'hydrogen' || tone === 'flash') family = 'google';
+  const eff = extractInlineEffortSpec(s);
+  const shortName = s.replace(/\s*\((?:Extra\s+High|X[\s-]*High|High|Medium|Low|Minimal|Max)\)\s*/gi, '').replace(/^Claude\s+/i, '').trim() || s;
+  return {
+    model: s,
+    modelLabel: s,
+    shortName,
+    family,
+    tone,
+    effort: eff ? eff.short.toUpperCase() : ''
+  };
+}
+
+function buildChipInnerHtml(info, opts) {
+  const svg = SUP_PROVIDER_SVGS[info.family] || SUP_PROVIDER_SVGS.other;
+  const isSub = Boolean(opts && opts.isSub);
+  const isLive = Boolean(opts && opts.isLive);
+  const stallSec = Number((opts && opts.stallSec) || 0);
+  const parts = ['<span class="agy-mb-halo"></span>'];
+  if (isLive) parts.push('<span class="agy-mb-live-dot"></span>');
+  if (isSub) parts.push('<span class="agy-mb-sub-tag">+</span>');
+  parts.push('<span class="agy-mb-icon">' + svg + '</span>');
+  parts.push('<span class="agy-mb-name">' + escHtml(info.shortName || info.model || 'AI') + '</span>');
+  if (info.effort && !isSub) {
+    parts.push('<span class="agy-mb-eff">' + escHtml(info.effort) + '</span>');
+  }
+  if (!isSub && info.prevModelShort && info.prevModelShort !== info.shortName) {
+    parts.push('<span class="agy-mb-handoff" title="从 ' + escHtml(info.prevModelShort) + ' 接力">← ' + escHtml(info.prevModelShort) + '</span>');
+  }
+  const taskText = isSub
+    ? (info.role || '协同任务')
+    : (isLive
+      ? (stallSec >= 15 ? ('摸鱼 ' + stallSec + 's 💤') : (info.summary || '干活中…'))
+      : (info.summary || '完成任务'));
+  if (taskText) {
+    parts.push('<span class="agy-mb-sep">·</span>');
+    parts.push('<span class="agy-mb-task">' + escHtml(taskText) + '</span>');
+  }
+  if (!isSub) {
+    if (!isLive && info.tokPerSec > 0) {
+      parts.push('<span class="agy-mb-stat">' + Math.round(info.tokPerSec) + ' t/s</span>');
+    } else if (!isLive && info.durationSec >= 1) {
+      parts.push('<span class="agy-mb-stat">' + Math.round(info.durationSec) + 's</span>');
+    }
+    if (info.errorCount > 0) {
+      parts.push('<span class="agy-mb-stat" style="color:#e11d48;opacity:0.95;">⚠ ' + info.errorCount + '错</span>');
+    }
+  } else if (info.status === 'error') {
+    parts.push('<span class="agy-mb-stat" style="color:#e11d48;opacity:0.95;">✗</span>');
+  } else if (info.status === 'done') {
+    parts.push('<span class="agy-mb-stat" style="opacity:0.65;">✓</span>');
+  }
+  parts.push('<span class="agy-mb-mood"></span>');
+  return parts.join('');
+}
+
+function buildTooltipForEntry(entry, isSub) {
+  if (!entry) return '';
+  if (isSub) {
+    return '调度子模型：' + (entry.shortName || entry.model) +
+      (entry.role ? ('\n承担任务：' + entry.role) : '') +
+      '\n状态：' + (entry.status === 'error' ? '执行异常' : (entry.status === 'running' ? '运行中' : '已完成')) +
+      '\n点击或悬停可派哈基米过来打巴掌 / 敲打 / 夸夸';
+  }
+  const lines = [
+    '执行模型：' + (entry.modelLabel || entry.shortName || entry.model),
+    '完成内容：' + (entry.summary || '完成回复')
+  ];
+  if (entry.toolCount > 0) lines.push('工具调用：' + entry.toolCount + ' 次');
+  if (entry.outputTokens > 0) lines.push('输出量：' + entry.outputTokens + ' tok' + (entry.tokPerSec > 0 ? (' · ' + entry.tokPerSec + ' t/s') : ''));
+  if (entry.durationSec > 0) lines.push('耗时：' + entry.durationSec + 's');
+  if (entry.errorCount > 0) lines.push('异常次数：' + entry.errorCount + (entry.errorReason ? ('（' + entry.errorReason + '）') : ''));
+  lines.push('悬停或点击即可呼唤哈基米跳过来互动');
+  return lines.join('\n');
+}
+
+function attachBadgeRowAfterBlock(block, row) {
+  if (!block || !block.parentElement) return false;
+  const parent = block.parentElement;
+  if (row.parentElement === parent && block.nextElementSibling === row) return true;
+  try {
+    block.insertAdjacentElement('afterend', row);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function bindBadgeRowEvents(row) {
+  if (row.__agyBound) return;
+  row.__agyBound = true;
+  row.addEventListener('pointerover', (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    const chip = t ? t.closest('.agy-mb-chip, .agy-mb-sub') : null;
+    if (chip && chip.dataset.supKey) {
+      row.dataset.selectedKey = chip.dataset.supKey;
+    }
+  }, { passive: true });
+  row.addEventListener('click', (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t) return;
+    const actBtn = t.closest('.agy-mb-act-btn');
+    if (actBtn) {
+      e.stopPropagation();
+      const kind = actBtn.dataset.supAct || 'slap';
+      const activeKey = row.dataset.selectedKey || '';
+      let targetChip = activeKey ? row.querySelector('[data-sup-key="' + CSS.escape(activeKey) + '"]') : null;
+      if (!targetChip) targetChip = row.querySelector('.agy-mb-chip');
+      const meta = (targetChip && targetChip.__agyMeta) || row.__agyMainMeta;
+      row.classList.remove('actions-open');
+      if (targetChip && meta) {
+        dispatchHakimiSupervise(targetChip, meta, kind, { manual: true });
+      }
+      return;
+    }
+    const chip = t.closest('.agy-mb-chip, .agy-mb-sub');
+    if (chip) {
+      e.stopPropagation();
+      const key = chip.dataset.supKey || '';
+      const alreadyOpen = row.classList.contains('actions-open') && row.dataset.selectedKey === key;
+      document.querySelectorAll('.agy-mb-row.actions-open').forEach((other) => {
+        if (other !== row) other.classList.remove('actions-open');
+      });
+      row.dataset.selectedKey = key;
+      row.classList.toggle('actions-open', !alreadyOpen);
+    }
+  });
+}
+
+function matchBlocksToResponses(blocks, responses) {
+  const matched = new Array(blocks.length).fill(null);
+  if (!blocks.length || !responses.length) return matched;
+  const usedResp = new Set();
+
+  // Pass 1: exact text fingerprint matching (head + optional tail)
+  for (let bi = blocks.length - 1; bi >= 0; bi--) {
+    const fp = normalizeDomBlockFp(blocks[bi]);
+    if (fp.length < 6) continue;
+    for (let ri = responses.length - 1; ri >= 0; ri--) {
+      if (usedResp.has(ri)) continue;
+      const r = responses[ri];
+      if (!r.fpHead || r.fpHead.length < 6) continue;
+      const headProbe = r.fpHead.slice(0, Math.min(24, r.fpHead.length));
+      if (fp.indexOf(headProbe) !== -1) {
+        if (!r.fpTail || r.fpTail.length < 8 || fp.indexOf(r.fpTail.slice(-14)) !== -1) {
+          matched[bi] = r;
+          usedResp.add(ri);
+          break;
+        }
+      }
+    }
+  }
+
+  // Pass 2: positional tail alignment for unmatched recent blocks
+  let ri = responses.length - 1;
+  for (let bi = blocks.length - 1; bi >= 0 && ri >= 0; bi--) {
+    if (matched[bi]) continue;
+    while (ri >= 0 && usedResp.has(ri)) ri--;
+    if (ri >= 0) {
+      matched[bi] = responses[ri];
+      usedResp.add(ri);
+      ri--;
+    }
+  }
+  return matched;
+}
+
+function removeAllConversationBadges() {
+  document.querySelectorAll('.agy-mb-row').forEach((el) => {
+    try { el.remove(); } catch (_) {}
+  });
+  const dummy = document.getElementById('agy-sup-demo-dummy');
+  if (dummy) { try { dummy.remove(); } catch (_) {} }
+}
+
+function syncSupervisorEnabledState(on) {
+  if (!on) {
+    abortHakimiSupervise(true);
+    removeAllConversationBadges();
+  } else {
+    scheduleSyncModelBadges();
+  }
+}
+
+function syncConversationModelBadges() {
+  if (!readSupervisorEnabled()) return;
+  const blocks = collectConversationResponseBlocks();
+  if (!blocks.length) return;
+
+  const sup = lastSupPayload && lastSupPayload.supervision;
+  const responses = (sup && Array.isArray(sup.responses)) ? sup.responses : [];
+  const busyNow = isBusy();
+  const matched = matchBlocksToResponses(blocks, responses);
+
+  const fallbackModel = sup && sup.activeModel
+    ? {
+        id: 'live_active',
+        model: sup.activeModel,
+        modelLabel: sup.activeModelLabel,
+        shortName: sup.activeModelShort,
+        family: sup.activeFamily,
+        tone: sup.activeTone,
+        effort: sup.activeEffort,
+        summary: sup.activeTaskHint || '处理中…',
+        dispatched: sup.activeDispatched || [],
+        prevModelShort: '',
+        tokPerSec: 0,
+        durationSec: 0,
+        outputTokens: 0,
+        toolCount: 0,
+        errorCount: sup.activeErrorCount || 0,
+        status: (sup.activeErrorCount || 0) >= 2 ? 'error' : 'done'
+      }
+    : Object.assign({
+        id: 'dom_fallback',
+        summary: busyNow ? '正在输出…' : '完成回复',
+        dispatched: [],
+        prevModelShort: '',
+        tokPerSec: 0,
+        durationSec: 0,
+        outputTokens: 0,
+        toolCount: 0,
+        errorCount: 0,
+        status: 'done'
+      }, classifyFallbackDomModel(detectActiveModelFromDOM()));
+
+  const maxAttach = 24;
+  const startIdx = Math.max(0, blocks.length - maxAttach);
+
+  for (let i = startIdx; i < blocks.length; i++) {
+    const block = blocks[i];
+    if (!block || !block.isConnected || !block.parentElement) continue;
+    const isLast = (i === blocks.length - 1);
+    const isLive = Boolean(isLast && busyNow);
+    const entry = matched[i] || (isLast ? fallbackModel : null);
+    if (!entry) continue;
+
+    const stallSec = isLive ? Number((sup && sup.stallSec) || 0) : 0;
+    const entryKey = entry.id || ('b_' + i);
+    const subs = Array.isArray(entry.dispatched) ? entry.dispatched : [];
+    const sig = [
+      entryKey,
+      entry.model,
+      entry.summary,
+      entry.prevModelShort || '',
+      entry.errorCount || 0,
+      Math.round(entry.tokPerSec || 0),
+      Math.round(entry.durationSec || 0),
+      isLive ? (stallSec >= 15 ? ('stall' + Math.floor(stallSec / 5)) : 'live') : 'done',
+      subs.map((s) => s.id + ':' + s.status).join(',')
+    ].join('|');
+
+    let row = responseBlockBadgeMap.get(block);
+    if (!row || !row.isConnected) {
+      const nextSib = block.nextElementSibling;
+      if (nextSib && nextSib.classList && nextSib.classList.contains('agy-mb-row')) {
+        row = nextSib;
+      } else {
+        row = document.createElement('div');
+        row.className = 'agy-mb-row notranslate';
+        row.setAttribute('data-agy-own', '1');
+      }
+      responseBlockBadgeMap.set(block, row);
+      bindBadgeRowEvents(row);
+    }
+
+    attachBadgeRowAfterBlock(block, row);
+    row.dataset.entryId = entryKey;
+    row.__agyMainMeta = entry;
+
+    if (row.dataset.agySig === sig) continue;
+    row.dataset.agySig = sig;
+
+    const wasOpen = row.classList.contains('actions-open');
+    const prevSelKey = row.dataset.selectedKey || '';
+    row.innerHTML = '';
+
+    const mainChip = document.createElement('span');
+    mainChip.className = 'agy-mb-chip' + (entry.status === 'error' ? ' is-error' : '');
+    mainChip.setAttribute('data-tone', entry.tone || 'other');
+    mainChip.setAttribute('data-sup-key', entryKey);
+    mainChip.title = buildTooltipForEntry(entry, false);
+    mainChip.innerHTML = buildChipInnerHtml(entry, { isSub: false, isLive, stallSec });
+    mainChip.__agyMeta = entry;
+    applyReactionVisualsToChip(mainChip, getBadgeReaction(entryKey));
+    row.appendChild(mainChip);
+
+    for (let s = 0; s < subs.length; s++) {
+      const sub = subs[s];
+      const subKey = entryKey + ':' + (sub.id || s);
+      const subChip = document.createElement('span');
+      subChip.className = 'agy-mb-sub' + (sub.status === 'error' ? ' is-error' : '');
+      subChip.setAttribute('data-tone', sub.tone || 'other');
+      subChip.setAttribute('data-sup-key', subKey);
+      subChip.title = buildTooltipForEntry(sub, true);
+      subChip.innerHTML = buildChipInnerHtml(sub, { isSub: true, isLive: sub.status === 'running' });
+      subChip.__agyMeta = Object.assign({ id: subKey }, sub);
+      applyReactionVisualsToChip(subChip, getBadgeReaction(subKey));
+      row.appendChild(subChip);
+    }
+
+    const actions = document.createElement('span');
+    actions.className = 'agy-mb-actions';
+    actions.innerHTML =
+      '<button type="button" class="agy-mb-act-btn slap" data-sup-act="slap" title="派哈基米跳上来打它两巴掌">👋 打两巴掌</button>' +
+      '<button type="button" class="agy-mb-act-btn bonk" data-sup-act="bonk" title="派哈基米跳上来敲打催更">🔨 敲打</button>' +
+      '<button type="button" class="agy-mb-act-btn praise" data-sup-act="praise" title="派哈基米跳上来击掌夸夸">✨ 夸夸</button>';
+    row.appendChild(actions);
+
+    if (wasOpen) {
+      row.classList.add('actions-open');
+      row.dataset.selectedKey = prevSelKey;
+    }
+  }
+}
+
+function scheduleSyncModelBadges() {
+  if (modelBadgeSyncRaf || !readSupervisorEnabled()) return;
+  modelBadgeSyncRaf = window.requestAnimationFrame(() => {
+    modelBadgeSyncRaf = 0;
+    syncConversationModelBadges();
+  });
+}
+
+function computeSuperviseLanding(badgeEl) {
+  if (!badgeEl || !badgeEl.isConnected) return null;
+  const r = badgeEl.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return null;
+  const winW = window.innerWidth;
+  const stageW = museGeom.stageW || 110;
+  const stageH = museGeom.stageH || 90;
+  const rightSpace = winW - r.right;
+  let landX;
+  let faceToBadge;
+  if (rightSpace >= stageW + 14) {
+    landX = r.right - 10;
+    faceToBadge = -1; // Land on right, face left toward badge
+  } else {
+    landX = Math.max(10, r.left - stageW + 10);
+    faceToBadge = 1; // Land on left, face right toward badge
+  }
+  landX = Math.max(8, Math.min(winW - stageW - 8, landX));
+  const maxLandY = museGeom.visible ? Math.max(56, museGeom.baseY - 8) : (window.innerHeight - stageH - 110);
+  const landY = Math.max(46, Math.min(maxLandY, r.bottom - stageH + 14));
+  return { landX, landY, faceToBadge, rect: r };
+}
+
+function refreshSuperviseAnchor() {
+  superviseState.anchorRafId = 0;
+  superviseState.anchorDirty = false;
+  if (!superviseState.active || !superviseState.targetEl) return;
+  const pos = computeSuperviseLanding(superviseState.targetEl);
+  if (!pos) return;
+  superviseState.targetLandX = pos.landX;
+  superviseState.targetLandY = pos.landY;
+  superviseState.faceToBadge = pos.faceToBadge;
+}
+
+function pickSuperviseLine(kind, name, reason) {
+  const pool = kind === 'slap' ? SUP_SLAP_LINES : (kind === 'bonk' ? SUP_BONK_LINES : SUP_PRAISE_LINES);
+  const fn = reason ? pool[0] : pool[Math.floor(Math.random() * pool.length)];
+  return fn(name || '模型', reason || '');
+}
+
+function abortHakimiSupervise(snapToComposer) {
+  if (superviseState.pendingScrollTimer) {
+    window.clearTimeout(superviseState.pendingScrollTimer);
+    superviseState.pendingScrollTimer = 0;
+  }
+  if (superviseState.anchorRafId) {
+    window.cancelAnimationFrame(superviseState.anchorRafId);
+    superviseState.anchorRafId = 0;
+  }
+  const wasActive = superviseState.active;
+  superviseState.active = false;
+  superviseState.phase = 'idle';
+  superviseState.overridePose = '';
+  superviseState.targetEl = null;
+  if (stageEl) {
+    stageEl.classList.remove('supervising', 'sup-angry', 'sup-bonk', 'sup-praise');
+  }
+  if (wasActive && museMotion.action === 'supervise') {
+    museMotion.action = 'stand';
+    if (snapToComposer && museGeom.visible) {
+      museMotion.x = Math.max(museGeom.minX, Math.min(museGeom.maxX, museMotion.x));
+      museMotion.y = museGeom.baseY;
+      museMotion.hasY = true;
+      applyStageTransform(museMotion.x, museGeom.baseY);
+    }
+    applyPoseFrame();
+    startMuseMotionLoop();
+  }
+}
+
+function dispatchHakimiSupervise(badgeEl, meta, kind, opts) {
+  const manual = Boolean(opts && opts.manual);
+  const reason = (opts && opts.reason) || '';
+  if (!stageEl || !bodyEl || !museGeom.visible) return false;
+  if (wuhunState.active) return false;
+  if (!manual && !readSupervisorEnabled()) return false;
+  if (!manual && stageEl.classList.contains('collapsed')) return false;
+
+  // If user manually called Hakimi while collapsed, gently expand Hakimi first!
+  if (manual && stageEl.classList.contains('collapsed')) {
+    stageEl.classList.remove('collapsed');
+    try { localStorage.setItem(MUSE_COLLAPSED_STORE, '0'); } catch (_) {}
+    layoutMuseStageNow();
+  }
+
+  if (!badgeEl || !badgeEl.isConnected) return false;
+  const r = badgeEl.getBoundingClientRect();
+  const minY = 54;
+  const maxY = Math.max(140, museGeom.composerTop - 16);
+
+  if (r.top < minY || r.bottom > maxY) {
+    if (!manual) return false;
+    try {
+      badgeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (_) {}
+    window.clearTimeout(superviseState.pendingScrollTimer);
+    superviseState.pendingScrollTimer = window.setTimeout(() => {
+      superviseState.pendingScrollTimer = 0;
+      dispatchHakimiSupervise(badgeEl, meta, kind, { manual: true, reason, scrolledOnce: true });
+    }, opts && opts.scrolledOnce ? 80 : 280);
+    return true;
+  }
+
+  // Respect reduced-motion gracefully without giant leaps
+  const modelName = (meta && (meta.shortName || meta.modelLabel || meta.model)) || 'AI 模型';
+  const entryKey = (badgeEl.dataset && badgeEl.dataset.supKey) || (meta && meta.id) || 'latest';
+  if (museMotion.reducedMotion) {
+    recordBadgeReaction(entryKey, kind, badgeEl);
+    triggerBadgeHitPulse(badgeEl, kind, 1);
+    say(pickSuperviseLine(kind, modelName, reason), 3000);
+    return true;
+  }
+
+  const landing = computeSuperviseLanding(badgeEl);
+  if (!landing) return false;
+
+  const wasChain = superviseState.active;
+  const startX = museMotion.x;
+  const startY = wasChain ? museMotion.y : museGeom.baseY;
+  const dist = Math.hypot(landing.landX - startX, landing.landY - startY);
+  const leapOutMs = Math.round(Math.max(380, Math.min(640, 300 + dist * 0.42)));
+  const leapBackMs = Math.round(Math.max(390, Math.min(600, 300 + dist * 0.40)));
+  const arcLift = Math.max(58, Math.min(185, dist * 0.28 + Math.abs(startY - landing.landY) * 0.24));
+
+  superviseState.active = true;
+  superviseState.kind = kind;
+  superviseState.phase = 'crouch';
+  superviseState.crouchDurMs = wasChain ? 95 : 185;
+  superviseState.phaseStartMs = performance.now();
+  superviseState.startX = startX;
+  superviseState.startY = startY;
+  superviseState.landX = landing.landX;
+  superviseState.landY = landing.landY;
+  superviseState.targetLandX = landing.landX;
+  superviseState.targetLandY = landing.landY;
+  superviseState.ctrlX = (startX + landing.landX) * 0.5 + (landing.landX - startX) * 0.06;
+  superviseState.ctrlY = Math.min(startY, landing.landY) - arcLift;
+  superviseState.leapOutMs = leapOutMs;
+  superviseState.leapBackMs = leapBackMs;
+  superviseState.faceToBadge = landing.faceToBadge;
+  superviseState.targetEl = badgeEl;
+  superviseState.targetMeta = { id: entryKey, shortName: modelName };
+  superviseState.reason = reason;
+  superviseState.hit1Done = false;
+  superviseState.hit2Done = false;
+  superviseState.puffDone = false;
+  superviseState.lastTrailMs = 0;
+  superviseState.overridePose = 'idle';
+  if (!manual) superviseState.lastAutoAt = Date.now();
+
+  museMotion.action = 'supervise';
+  museMotion.y = startY;
+  museMotion.hasY = true;
+  museMotion.facing = landing.landX >= startX ? 1 : -1;
+
+  stageEl.classList.add('supervising');
+  stageEl.classList.remove('sup-angry', 'sup-bonk', 'sup-praise');
+  stageEl.classList.add(kind === 'slap' ? 'sup-angry' : (kind === 'bonk' ? 'sup-bonk' : 'sup-praise'));
+  applyPoseFrame();
+  startMuseMotionLoop();
+  return true;
+}
+
+function stepHakimiSupervision(ts, dt) {
+  if (!superviseState.active || !stageEl || !bodyEl) return false;
+  const easeInOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const easeOutQuad = (x) => 1 - (1 - x) * (1 - x);
+  const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
+  const clampV = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  // Smooth exponential follow for gentle scroll tracking (zero DOM reads inside rAF!)
+  const followK = Math.min(1, dt * 14);
+  superviseState.landX += (superviseState.targetLandX - superviseState.landX) * followK;
+  superviseState.landY += (superviseState.targetLandY - superviseState.landY) * followK;
+
+  const elapsed = ts - superviseState.phaseStartMs;
+  let bodyY = 0;
+  let rotDeg = 0;
+  let sx = 1;
+  let sy = 1;
+  let displayFacing = museMotion.facing;
+  let shadowScale = 1;
+  let shadowOpacity = 0.85;
+  let offsetX = 0;
+
+  if (superviseState.phase === 'crouch') {
+    const dur = superviseState.crouchDurMs || 185;
+    const p = clampV(elapsed / dur, 0, 1);
+    const sq = Math.sin(p * Math.PI * 0.85);
+    displayFacing = superviseState.landX >= superviseState.startX ? 1 : -1;
+    museMotion.facing = displayFacing;
+    museMotion.x = superviseState.startX;
+    museMotion.y = superviseState.startY;
+    sx = 1 + sq * 0.16;
+    sy = 1 - sq * 0.20;
+    bodyY = sq * 7.5;
+    rotDeg = -displayFacing * sq * 8.5;
+    shadowScale = 1 + sq * 0.14;
+    if (p >= 0.90 && !superviseState.puffDone) {
+      superviseState.puffDone = true;
+      spawnSupRing(museMotion.x + museGeom.stageW * 0.5, museMotion.y + museGeom.stageH - 14, 'puff');
+    }
+    if (p >= 1) {
+      superviseState.phase = 'leap_out';
+      superviseState.phaseStartMs = ts;
+      superviseState.overridePose = 'done';
+      applyPoseFrame();
+    }
+  } else if (superviseState.phase === 'leap_out') {
+    const dur = superviseState.leapOutMs;
+    const p = clampV(elapsed / dur, 0, 1);
+    // Weighted launch-glide-land curve (brisk spring takeoff + airy apex + crisp landing)
+    const u = easeInOutCubic(p) * 0.64 + easeOutQuad(p) * 0.36;
+    const inv = 1 - u;
+    const x0 = superviseState.startX, y0 = superviseState.startY;
+    const cx = superviseState.ctrlX, cy = superviseState.ctrlY;
+    const x2 = superviseState.landX, y2 = superviseState.landY;
+
+    museMotion.x = inv * inv * x0 + 2 * inv * u * cx + u * u * x2;
+    museMotion.y = inv * inv * y0 + 2 * inv * u * cy + u * u * y2;
+
+    const vx = 2 * inv * (cx - x0) + 2 * u * (x2 - cx);
+    const vy = 2 * inv * (cy - y0) + 2 * u * (y2 - cy);
+    displayFacing = p > 0.84 ? superviseState.faceToBadge : (vx >= 0 ? 1 : -1);
+    museMotion.facing = displayFacing;
+
+    const speedMag = Math.max(120, Math.hypot(vx, vy));
+    rotDeg = clampV((vy / speedMag) * 18 * displayFacing, -17, 17);
+
+    if (p < 0.25) {
+      const tp = p / 0.25;
+      sx = 1 - Math.sin(tp * Math.PI) * 0.12;
+      sy = 1 + Math.sin(tp * Math.PI) * 0.15;
+    } else if (p > 0.78) {
+      const lp = (p - 0.78) / 0.22;
+      sx = 1 - lp * 0.06;
+      sy = 1 + lp * 0.08;
+    } else {
+      sx = 1.03;
+      sy = 0.97;
+    }
+
+    const air = Math.sin(p * Math.PI);
+    shadowScale = Math.max(0.32, 1 - air * 0.62);
+    shadowOpacity = Math.max(0.10, 0.82 - air * 0.72);
+
+    if (ts - superviseState.lastTrailMs >= 72 && p > 0.08 && p < 0.90) {
+      superviseState.lastTrailMs = ts;
+      spawnSupTrail(museMotion.x + museGeom.stageW * 0.5, museMotion.y + museGeom.stageH * 0.62, superviseState.kind);
+    }
+
+    if (p >= 1) {
+      superviseState.phase = 'land_in';
+      superviseState.phaseStartMs = ts;
+      superviseState.overridePose = 'idle';
+      applyPoseFrame();
+      if (superviseState.targetEl && superviseState.targetEl.isConnected) {
+        superviseState.targetEl.classList.add('agy-mb-alert');
+      }
+      spawnSupRing(museMotion.x + museGeom.stageW * 0.5, museMotion.y + museGeom.stageH - 14, 'puff');
+    }
+  } else if (superviseState.phase === 'land_in') {
+    const dur = 155;
+    const p = clampV(elapsed / dur, 0, 1);
+    const c = Math.sin(p * Math.PI);
+    museMotion.x = superviseState.landX;
+    museMotion.y = superviseState.landY;
+    displayFacing = superviseState.faceToBadge;
+    museMotion.facing = displayFacing;
+    sx = 1 + c * 0.15;
+    sy = 1 - c * 0.16;
+    bodyY = c * 5.2;
+    shadowScale = 1 + c * 0.12;
+    if (p >= 1) {
+      superviseState.phase = 'act';
+      superviseState.phaseStartMs = ts;
+      if (superviseState.targetEl && superviseState.targetEl.isConnected) {
+        superviseState.targetEl.classList.remove('agy-mb-alert');
+      }
+    }
+  } else if (superviseState.phase === 'act') {
+    const kind = superviseState.kind;
+    const face = superviseState.faceToBadge;
+    displayFacing = face;
+    museMotion.facing = face;
+    museMotion.x = superviseState.landX;
+    museMotion.y = superviseState.landY;
+    const tSec = elapsed / 1000;
+    const hitX = museMotion.x + (face > 0 ? museGeom.stageW - 6 : 6);
+    const hitY = museMotion.y + museGeom.stageH * 0.58;
+    const meta = superviseState.targetMeta || {};
+
+    if (kind === 'slap') {
+      // Two rhythmic comic slaps: Wind-up -> Slap #1 -> Beat -> Backhand Wind-up -> Slap #2 -> Smug Huff!
+      if (tSec < 0.22) {
+        const p = easeOutQuad(tSec / 0.22);
+        offsetX = -face * p * 10;
+        rotDeg = -face * p * 20;
+        sx = 1 - p * 0.06;
+        sy = 1 + p * 0.07;
+      } else if (tSec < 0.36) {
+        const p = easeOutCubic((tSec - 0.22) / 0.14);
+        offsetX = -face * 10 + face * p * 29;
+        rotDeg = -face * 20 + face * p * 43;
+        sx = 0.94 + p * 0.22;
+        sy = 1.07 - p * 0.18;
+        if (superviseState.overridePose !== 'done') {
+          superviseState.overridePose = 'done';
+          applyPoseFrame();
+        }
+        if (p >= 0.45 && !superviseState.hit1Done) {
+          superviseState.hit1Done = true;
+          spawnSupRing(hitX, hitY, 'slap');
+          spawnSupPaw(hitX, hitY, '🐾', face);
+          spawnSupStamp(hitX, hitY - 12, 'slap', '啪！', face > 0 ? -12 : 12);
+          triggerBadgeHitPulse(superviseState.targetEl, 'slap', face);
+          say(pickSuperviseLine('slap', meta.shortName, superviseState.reason), 3200);
+        }
+      } else if (tSec < 0.62) {
+        const p = (tSec - 0.36) / 0.26;
+        offsetX = face * 19 * (1 - easeOutCubic(p));
+        rotDeg = face * 23 * (1 - easeOutCubic(p));
+        bodyY = -Math.sin(p * Math.PI) * 7.5;
+        if (p > 0.4 && superviseState.overridePose !== 'idle') {
+          superviseState.overridePose = 'idle';
+          applyPoseFrame();
+        }
+      } else if (tSec < 0.82) {
+        const p = easeOutQuad((tSec - 0.62) / 0.20);
+        offsetX = -face * p * 12;
+        rotDeg = -face * p * 25;
+        sx = 1 - p * 0.07;
+        sy = 1 + p * 0.08;
+      } else if (tSec < 0.96) {
+        const p = easeOutCubic((tSec - 0.82) / 0.14);
+        offsetX = -face * 12 + face * p * 34;
+        rotDeg = -face * 25 + face * p * 51;
+        sx = 0.93 + p * 0.26;
+        sy = 1.08 - p * 0.21;
+        if (superviseState.overridePose !== 'done') {
+          superviseState.overridePose = 'done';
+          applyPoseFrame();
+        }
+        if (p >= 0.45 && !superviseState.hit2Done) {
+          superviseState.hit2Done = true;
+          spawnSupRing(hitX, hitY, 'slap');
+          spawnSupRing(hitX + face * 4, hitY - 4, 'slap');
+          spawnSupPaw(hitX, hitY - 3, '🐾', face);
+          spawnSupStamp(hitX, hitY - 22, 'slap', '啪！×2', face > 0 ? 11 : -11);
+          triggerBadgeHitPulse(superviseState.targetEl, 'slap', face);
+          recordBadgeReaction(meta.id, 'slap', superviseState.targetEl);
+        }
+      } else if (tSec < 1.62) {
+        const p = (tSec - 0.96) / 0.66;
+        offsetX = face * 22 * Math.max(0, 1 - p * 3.2);
+        const huff = Math.abs(Math.sin(p * Math.PI * 3));
+        bodyY = -huff * 5.5;
+        rotDeg = -face * 5 + Math.sin(p * Math.PI * 3) * 4;
+        if (p > 0.25 && superviseState.overridePose !== 'idle') {
+          superviseState.overridePose = 'idle';
+          applyPoseFrame();
+        }
+      } else {
+        startSuperviseReturn(ts);
+      }
+    } else if (kind === 'bonk') {
+      // Two lively hop-bonks from above to wake up slacking models!
+      if (tSec < 0.26) {
+        const p = tSec / 0.26;
+        bodyY = -Math.sin(p * Math.PI * 0.5) * 20;
+        rotDeg = -face * p * 12;
+        sx = 0.94; sy = 1.08;
+        if (superviseState.overridePose !== 'done') { superviseState.overridePose = 'done'; applyPoseFrame(); }
+      } else if (tSec < 0.42) {
+        const p = easeOutCubic((tSec - 0.26) / 0.16);
+        bodyY = -20 + p * 25;
+        offsetX = face * p * 11;
+        rotDeg = -face * 12 + face * p * 31;
+        sx = 0.94 + p * 0.18;
+        sy = 1.08 - p * 0.20;
+        if (p >= 0.55 && !superviseState.hit1Done) {
+          superviseState.hit1Done = true;
+          spawnSupRing(hitX, hitY - 4, 'bonk');
+          spawnSupPaw(hitX, hitY - 12, '🔨', face);
+          spawnSupStamp(hitX, hitY - 18, 'bonk', '咚！', -8);
+          triggerBadgeHitPulse(superviseState.targetEl, 'bonk', face);
+          say(pickSuperviseLine('bonk', meta.shortName, superviseState.reason), 3200);
+        }
+      } else if (tSec < 0.72) {
+        const p = (tSec - 0.42) / 0.30;
+        bodyY = 5 - Math.sin(p * Math.PI * 0.65) * 24;
+        offsetX = face * 11 * (1 - p);
+        rotDeg = face * 19 * (1 - p) - face * p * 10;
+      } else if (tSec < 0.88) {
+        const p = easeOutCubic((tSec - 0.72) / 0.16);
+        bodyY = -19 + p * 24;
+        offsetX = face * p * 13;
+        rotDeg = -face * 10 + face * p * 30;
+        sx = 0.93 + p * 0.20;
+        sy = 1.09 - p * 0.22;
+        if (p >= 0.55 && !superviseState.hit2Done) {
+          superviseState.hit2Done = true;
+          spawnSupRing(hitX, hitY - 4, 'bonk');
+          spawnSupPaw(hitX, hitY - 14, '🔨', face);
+          spawnSupStamp(hitX, hitY - 24, 'bonk', '咚咚！快干活', 9);
+          triggerBadgeHitPulse(superviseState.targetEl, 'bonk', face);
+          recordBadgeReaction(meta.id, 'bonk', superviseState.targetEl);
+        }
+      } else if (tSec < 1.50) {
+        const p = (tSec - 0.88) / 0.62;
+        offsetX = face * 13 * Math.max(0, 1 - p * 2.8);
+        bodyY = -Math.abs(Math.sin(p * Math.PI * 4)) * 4.5;
+        rotDeg = Math.sin(p * Math.PI * 4) * 5;
+        if (p > 0.2 && superviseState.overridePose !== 'idle') { superviseState.overridePose = 'idle'; applyPoseFrame(); }
+      } else {
+        startSuperviseReturn(ts);
+      }
+    } else {
+      // Praise: joyful 360° sparkle twirl + high-five tap!
+      if (superviseState.overridePose !== 'done') { superviseState.overridePose = 'done'; applyPoseFrame(); }
+      if (tSec < 0.72) {
+        const p = tSec / 0.72;
+        const eased = easeOutCubic(p);
+        bodyY = -Math.sin(p * Math.PI) * 22;
+        rotDeg = eased * 360 * face;
+        const pop = 1 + Math.sin(p * Math.PI) * 0.12;
+        sx = pop; sy = pop;
+        if (p >= 0.42 && !superviseState.hit1Done) {
+          superviseState.hit1Done = true;
+          spawnSupRing(hitX, hitY, 'praise');
+          spawnSupStamp(hitX, hitY - 16, 'praise', '✨ 干得漂亮！', -6);
+          triggerBadgeHitPulse(superviseState.targetEl, 'praise', face);
+          recordBadgeReaction(meta.id, 'praise', superviseState.targetEl);
+          fireHakimiSparkles();
+          ambientCelebrate();
+          say(pickSuperviseLine('praise', meta.shortName, superviseState.reason), 3000);
+        }
+      } else if (tSec < 1.40) {
+        const p = (tSec - 0.72) / 0.68;
+        const hop = Math.abs(Math.sin(p * Math.PI * 3));
+        bodyY = -hop * 9;
+        rotDeg = Math.sin(p * Math.PI * 3) * 9;
+        sx = 1 + (1 - hop) * 0.05;
+        sy = 1 - (1 - hop) * 0.04;
+      } else {
+        startSuperviseReturn(ts);
+      }
+    }
+  } else if (superviseState.phase === 'crouch_back') {
+    const dur = 135;
+    const p = clampV(elapsed / dur, 0, 1);
+    const sq = Math.sin(p * Math.PI * 0.85);
+    displayFacing = superviseState.returnX >= superviseState.landX ? 1 : -1;
+    museMotion.facing = displayFacing;
+    museMotion.x = superviseState.landX;
+    museMotion.y = superviseState.landY;
+    sx = 1 + sq * 0.14;
+    sy = 1 - sq * 0.17;
+    bodyY = sq * 6;
+    rotDeg = -displayFacing * sq * 7;
+    if (p >= 1) {
+      superviseState.phase = 'leap_back';
+      superviseState.phaseStartMs = ts;
+      superviseState.overridePose = 'done';
+      applyPoseFrame();
+    }
+  } else if (superviseState.phase === 'leap_back') {
+    const dur = superviseState.leapBackMs;
+    const p = clampV(elapsed / dur, 0, 1);
+    const u = easeInOutCubic(p) * 0.66 + easeOutQuad(p) * 0.34;
+    const inv = 1 - u;
+    const x0 = superviseState.landX, y0 = superviseState.landY;
+    const cx = superviseState.returnCtrlX, cy = superviseState.returnCtrlY;
+    const x2 = superviseState.returnX, y2 = museGeom.baseY;
+
+    museMotion.x = inv * inv * x0 + 2 * inv * u * cx + u * u * x2;
+    museMotion.y = inv * inv * y0 + 2 * inv * u * cy + u * u * y2;
+
+    const vx = 2 * inv * (cx - x0) + 2 * u * (x2 - cx);
+    const vy = 2 * inv * (cy - y0) + 2 * u * (y2 - cy);
+    displayFacing = vx >= 0 ? 1 : -1;
+    museMotion.facing = displayFacing;
+    const speedMag = Math.max(120, Math.hypot(vx, vy));
+    rotDeg = clampV((vy / speedMag) * 16 * displayFacing, -16, 16);
+
+    const air = Math.sin(p * Math.PI);
+    sx = 1 - air * 0.06;
+    sy = 1 + air * 0.08;
+    shadowScale = Math.max(0.32, 1 - air * 0.60);
+    shadowOpacity = Math.max(0.10, 0.82 - air * 0.70);
+
+    if (ts - superviseState.lastTrailMs >= 80 && p > 0.10 && p < 0.88) {
+      superviseState.lastTrailMs = ts;
+      spawnSupTrail(museMotion.x + museGeom.stageW * 0.5, museMotion.y + museGeom.stageH * 0.62, superviseState.kind);
+    }
+
+    if (p >= 1) {
+      superviseState.phase = 'land_back';
+      superviseState.phaseStartMs = ts;
+      superviseState.overridePose = '';
+      applyPoseFrame();
+      spawnSupRing(superviseState.returnX + museGeom.stageW * 0.5, museGeom.baseY + museGeom.stageH - 14, 'puff');
+    }
+  } else if (superviseState.phase === 'land_back') {
+    const dur = 180;
+    const p = clampV(elapsed / dur, 0, 1);
+    const c = Math.sin(p * Math.PI) * (1 - p * 0.35);
+    museMotion.x = superviseState.returnX;
+    museMotion.y = museGeom.baseY;
+    sx = 1 + c * 0.14;
+    sy = 1 - c * 0.15;
+    bodyY = c * 5.2;
+    shadowScale = 1 + c * 0.10;
+    shadowOpacity = 0.85;
+    if (p >= 1) {
+      superviseState.active = false;
+      superviseState.phase = 'idle';
+      superviseState.overridePose = '';
+      superviseState.targetEl = null;
+      museMotion.action = 'stand';
+      museMotion.x = superviseState.returnX;
+      museMotion.y = museGeom.baseY;
+      museMotion.nextWalkAt = ts + 1400 + Math.random() * 1200;
+      museMotion.nextWorkScootAt = ts + 900;
+      stageEl.classList.remove('supervising', 'sup-angry', 'sup-bonk', 'sup-praise');
+      applyPoseFrame();
+      applyStageTransform(museMotion.x, museGeom.baseY);
+      bodyEl.style.transform = 'translate3d(0,0,0) scaleX(' + displayFacing + ') scaleY(1) rotate(0deg)';
+      if (shadowEl) { shadowEl.style.transform = 'translate3d(0,0,0) scaleX(1)'; shadowEl.style.opacity = '0.85'; }
+      return false;
+    }
+  }
+
+  applyStageTransform(museMotion.x + offsetX, museMotion.y);
+  syncComposerSprintVisuals(false, false, displayFacing);
+  bodyEl.style.transform =
+    'translate3d(0,' + bodyY.toFixed(2) + 'px,0) ' +
+    'scaleX(' + (displayFacing * sx).toFixed(3) + ') ' +
+    'scaleY(' + sy.toFixed(3) + ') ' +
+    'rotate(' + rotDeg.toFixed(2) + 'deg)';
+  if (shadowEl) {
+    shadowEl.style.transform = 'translate3d(0,0,0) scaleX(' + shadowScale.toFixed(3) + ')';
+    shadowEl.style.opacity = shadowOpacity.toFixed(2);
+  }
+  return true;
+}
+
+function startSuperviseReturn(ts) {
+  superviseState.phase = 'crouch_back';
+  superviseState.phaseStartMs = ts;
+  superviseState.overridePose = 'idle';
+  applyPoseFrame();
+  const returnX = Math.max(museGeom.minX, Math.min(museGeom.maxX, superviseState.landX));
+  superviseState.returnX = returnX;
+  const dist = Math.hypot(returnX - superviseState.landX, museGeom.baseY - superviseState.landY);
+  superviseState.leapBackMs = Math.round(Math.max(380, Math.min(580, 290 + dist * 0.38)));
+  superviseState.returnCtrlX = (superviseState.landX + returnX) * 0.5;
+  superviseState.returnCtrlY = Math.min(superviseState.landY, museGeom.baseY) - Math.max(52, Math.min(150, dist * 0.25));
+}
+
+function findVisibleTargetChip(preferEntryId) {
+  const minY = 54;
+  const maxY = Math.max(140, (museGeom.composerTop || window.innerHeight - 100) - 14);
+  if (preferEntryId && preferEntryId !== 'latest') {
+    const row = document.querySelector('.agy-mb-row[data-entry-id="' + CSS.escape(preferEntryId) + '"]');
+    if (row) {
+      // If a sub-worker errored, target that specific sub-worker chip!
+      const errSub = row.querySelector('.agy-mb-sub.is-error');
+      const chip = errSub || row.querySelector('.agy-mb-chip');
+      if (chip) {
+        const r = chip.getBoundingClientRect();
+        if (r.width > 0 && r.top >= minY && r.bottom <= maxY) return chip;
+      }
+    }
+  }
+  const allRows = Array.from(document.querySelectorAll('.agy-mb-row'));
+  for (let i = allRows.length - 1; i >= 0; i--) {
+    const chip = allRows[i].querySelector('.agy-mb-chip');
+    if (!chip) continue;
+    const r = chip.getBoundingClientRect();
+    if (r.width > 0 && r.top >= minY && r.bottom <= maxY) return chip;
+  }
+  return allRows.length ? allRows[allRows.length - 1].querySelector('.agy-mb-chip') : null;
+}
+
+function onSupervisionTelemetryUpdate(payload) {
+  lastSupPayload = payload;
+  const convId = payload && payload.activeConversationId;
+  if (convId) loadSupReactionsForConv(convId);
+  if (!readSupervisorEnabled()) return;
+
+  scheduleSyncModelBadges();
+
+  const sup = payload && payload.supervision;
+  if (!sup) return;
+  const sig = sup.latestSignal;
+
+  // On initial load / conversation switch, seed existing historical signal ID so we don't randomly slap old history
+  if (convId && convId !== superviseState.seedConvId) {
+    superviseState.seedConvId = convId;
+    if (sig && sig.id && !String(sig.id).startsWith('stall_')) {
+      superviseState.handledSignals.add(sig.id);
+    }
+    return;
+  }
+
+  if (!sig || !sig.id || superviseState.handledSignals.has(sig.id)) return;
+  if (superviseState.active || wuhunState.active) return;
+  if ((Date.now() - superviseState.lastAutoAt) < 12000) return;
+
+  superviseState.handledSignals.add(sig.id);
+  window.setTimeout(() => {
+    syncConversationModelBadges();
+    const chip = findVisibleTargetChip(sig.targetId);
+    if (!chip) return;
+    const meta = chip.__agyMeta || { id: sig.targetId || 'latest', shortName: sig.shortName || 'AI 模型' };
+    dispatchHakimiSupervise(chip, meta, sig.kind || 'slap', { manual: false, reason: sig.reason || '' });
+  }, 180);
+}
+
+function checkLiveDomStallForSupervisor() {
+  if (!readSupervisorEnabled() || superviseState.active || wuhunState.active || document.hidden) return;
+  if (!isBusy()) {
+    superviseState.lastDomActivityAt = 0;
+    superviseState.lastDomActivityLen = 0;
+    return;
+  }
+  const blocks = collectConversationResponseBlocks();
+  const last = blocks.length ? blocks[blocks.length - 1] : null;
+  const curLen = last ? (last.textContent || '').length : 0;
+  const now = Date.now();
+  if (!superviseState.lastDomActivityAt || curLen !== superviseState.lastDomActivityLen) {
+    superviseState.lastDomActivityAt = now;
+    superviseState.lastDomActivityLen = curLen;
+    return;
+  }
+  const domStallSec = (now - superviseState.lastDomActivityAt) / 1000;
+  if (domStallSec >= 16 && (now - superviseState.lastDomStallBonkAt) >= 28000 && (now - superviseState.lastAutoAt) >= 12000) {
+    superviseState.lastDomStallBonkAt = now;
+    syncConversationModelBadges();
+    const chip = findVisibleTargetChip('latest');
+    if (chip) {
+      const meta = chip.__agyMeta || { id: 'live_active', shortName: '当前模型' };
+      dispatchHakimiSupervise(chip, meta, 'bonk', {
+        manual: false,
+        reason: '卡壳 ' + Math.round(domStallSec) + 's 没新产出，敲打催更！'
+      });
+    }
+  }
+}
+
+function triggerSupervisorDemo(kind) {
+  const actKind = (kind === 'bonk' || kind === 'praise') ? kind : 'slap';
+  if (!readSupervisorEnabled()) applySupervisorEnabled(true);
+  syncConversationModelBadges();
+  let chip = findVisibleTargetChip('latest');
+  let meta = chip && chip.__agyMeta;
+
+  if (!chip) {
+    // Empty chat fallback: spawn a sleek temporary demo target chip in mid-screen so user can preview immediately!
+    let dummy = document.getElementById('agy-sup-demo-dummy');
+    if (!dummy) {
+      dummy = document.createElement('div');
+      dummy.id = 'agy-sup-demo-dummy';
+      dummy.className = 'notranslate';
+      dummy.setAttribute('data-agy-own', '1');
+      document.body.appendChild(dummy);
+    }
+    const demoMeta = {
+      id: 'demo_opus_5_5',
+      model: 'claude-opus-5-5-high',
+      modelLabel: 'Claude Opus 5.5 · HIGH',
+      shortName: 'Opus 5.5',
+      family: 'anthropic',
+      tone: 'opus',
+      effort: 'HIGH',
+      summary: '试玩目标 · 3D 视觉渲染模块',
+      tokPerSec: 52,
+      durationSec: 18,
+      errorCount: actKind === 'slap' ? 1 : 0,
+      status: actKind === 'slap' ? 'error' : 'done'
+    };
+    dummy.innerHTML = '';
+    const dChip = document.createElement('span');
+    dChip.className = 'agy-mb-chip' + (actKind === 'slap' ? ' is-error' : '');
+    dChip.setAttribute('data-tone', 'opus');
+    dChip.setAttribute('data-sup-key', 'demo_opus_5_5');
+    dChip.innerHTML = buildChipInnerHtml(demoMeta, { isSub: false, isLive: false });
+    dChip.__agyMeta = demoMeta;
+    applyReactionVisualsToChip(dChip, getBadgeReaction('demo_opus_5_5'));
+    dummy.appendChild(dChip);
+    chip = dChip;
+    meta = demoMeta;
+    window.clearTimeout(superviseState.demoDummyTimer);
+    superviseState.demoDummyTimer = window.setTimeout(() => {
+      const el = document.getElementById('agy-sup-demo-dummy');
+      if (el && !superviseState.active) { try { el.remove(); } catch (_) {} }
+    }, 6500);
+  }
+
+  dispatchHakimiSupervise(chip, meta, actKind, {
+    manual: true,
+    reason: actKind === 'slap' ? '试玩双连巴掌' : (actKind === 'bonk' ? '试玩敲打催更' : '试玩击掌夸夸')
+  });
+}
+
+if (!window.__AGY_SUPERVISE_EVENTS__) {
+  window.__AGY_SUPERVISE_EVENTS__ = true;
+  window.addEventListener('scroll', () => {
+    if (superviseState.active && !superviseState.anchorRafId) {
+      superviseState.anchorDirty = true;
+      superviseState.anchorRafId = window.requestAnimationFrame(refreshSuperviseAnchor);
+    }
+  }, { passive: true, capture: true });
+  document.addEventListener('click', (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (t && t.closest('.agy-mb-row')) return;
+    document.querySelectorAll('.agy-mb-row.actions-open').forEach((r) => r.classList.remove('actions-open'));
+  }, { passive: true });
 }
 
 // ==================== Part 4: Codex Context Ring + Popover + Side Panel ====================
@@ -6270,6 +8080,7 @@ function updateTelemetryUI(payload) {
   }
 
   onTelemetrySpeedUpdate(payload);
+  onSupervisionTelemetryUpdate(payload);
   syncHakimiStateThrottled(false);
   syncInlineAskHeaderMeta();
 }
@@ -8139,6 +9950,7 @@ function openThemeMenu(anchorBtn) {
 
     const alphaVal = readWallpaperAlpha();
     const ambientOn = readAmbientEnabled();
+    const supOn = readSupervisorEnabled();
     const wuhunOn = readWuhunEnabled();
     menu.innerHTML =
       '<div class="agy-tm-sec">工作台主题</div>' +
@@ -8163,6 +9975,16 @@ function openThemeMenu(anchorBtn) {
       '<div class="agy-ambient-row">' +
         '<span>✨ 灵动光影 · 哈基米联动</span>' +
         '<button type="button" role="switch" class="agy-wuhun-switch' + (ambientOn ? ' on' : '') + '" data-ambient-toggle="1" aria-checked="' + (ambientOn ? 'true' : 'false') + '" title="开启/关闭背景流光与哈基米互动光影"></button>' +
+      '</div>' +
+      '<div class="agy-tm-sep"></div>' +
+      '<div class="agy-wuhun-row agy-sup-row">' +
+        '<span>👀 哈基米监工 · 模型标识</span>' +
+        '<button type="button" role="switch" class="agy-wuhun-switch' + (supOn ? ' on' : '') + '" data-supervisor-toggle="1" aria-checked="' + (supOn ? 'true' : 'false') + '" title="在每条完成任务后标注模型标识，出错/偷懒时哈基米跳上去打巴掌或敲打"></button>' +
+      '</div>' +
+      '<div class="agy-sup-demo-row" style="display:' + (supOn ? 'grid' : 'none') + '">' +
+        '<button type="button" class="agy-sup-demo-btn" data-sup-demo="slap">👋 试玩打巴掌</button>' +
+        '<button type="button" class="agy-sup-demo-btn" data-sup-demo="bonk">🔨 试玩敲打</button>' +
+        '<button type="button" class="agy-sup-demo-btn" data-sup-demo="praise">✨ 试玩夸夸</button>' +
       '</div>' +
       '<div class="agy-tm-sep"></div>' +
       '<div class="agy-wuhun-row">' +
@@ -8207,6 +10029,21 @@ function openThemeMenu(anchorBtn) {
         const nextAmbient = !readAmbientEnabled();
         applyAmbientEnabled(nextAmbient);
         say(nextAmbient ? '已开启「灵动光影 · 哈基米联动」✨' : '已关闭背景动态光影，保持纯静壁纸 ✨', 2000);
+        return;
+      }
+      if (t.closest('[data-supervisor-toggle="1"], .agy-sup-row')) {
+        e.stopPropagation();
+        const nextSup = !readSupervisorEnabled();
+        applySupervisorEnabled(nextSup);
+        say(nextSup ? '已开启「哈基米监工 · 模型标识」，谁摸鱼我直接跳上去敲打！👀' : '已关闭模型标识与哈基米监工互动', 2300);
+        return;
+      }
+      const supDemoBtn = t.closest('[data-sup-demo]');
+      if (supDemoBtn) {
+        e.stopPropagation();
+        const demoKind = supDemoBtn.dataset.supDemo || 'slap';
+        closeThemeMenu();
+        triggerSupervisorDemo(demoKind);
         return;
       }
       if (t.closest('[data-wuhun-toggle="1"], .agy-wuhun-row')) {
@@ -8260,6 +10097,7 @@ function openThemeMenu(anchorBtn) {
     el.classList.toggle('active', el.dataset.wp === curWp);
   });
   syncCustomWallpaperCardUI();
+  applySupervisorEnabled(readSupervisorEnabled());
   applyWuhunEnabled(readWuhunEnabled());
   applyAmbientEnabled(readAmbientEnabled());
   const r = anchorBtn.getBoundingClientRect();
@@ -8273,6 +10111,7 @@ function openThemeMenu(anchorBtn) {
 // ==================== Part 4.7: Liquid-Glass Model Popover & REAL Thinking Effort Slider ====================
 
 const MODEL_TONE_RULES = [
+  [/deepseek/i, 'deepseek'],
   [/neon/i, 'neon'],
   [/carbon/i, 'carbon'],
   [/argon/i, 'argon'],
@@ -8297,7 +10136,7 @@ const EFFORT_SPECS = [
 
 const EFFORT_WORD_RX = /^(?:Extra\s+High|X[\s-]*High|High|Medium|Low|Minimal|Max|Off|Thinking|极高|超高|高|中|低|极低)$/i;
 const EFFORT_INLINE_RX = /(?:\(\s*)?(Extra\s+High|X[\s-]*High|Minimal|Medium|High|Low|Max|Off)(?:\s*\))?/i;
-const MODEL_NAME_STRICT_RX = /\b(?:Gemini|Claude|GPT-OSS|GPT|Opus|Sonnet|Haiku|Neon|Carbon|Argon|Hydrogen|Flash)\b/i;
+const MODEL_NAME_STRICT_RX = /\b(?:DeepSeek|Gemini|Claude|GPT-OSS|GPT|Opus|Sonnet|Haiku|Neon|Carbon|Argon|Hydrogen|Flash)\b/i;
 const THINKING_LABEL_RX = /思考强度|思考深度|Thinking\s*(?:effort|level|strength|budget)|Reasoning\s*effort/i;
 const ORCHESTRATOR_RX = /\bOrchestrator\b|编排器|调度器|调度模型/i;
 
@@ -9840,6 +11679,7 @@ function ensureObserver() {
     }
     if (composer) decorateComposerModelTrigger(composer);
     decorateModelPopovers();
+    scheduleSyncModelBadges();
     tryTriggerStageEntrance();
     scheduleWallpaperShellSync(360);
     if (window.__agyUpdateState && window.__agyUpdateState.available && !document.getElementById('agy-kit-update-wrap')) {
@@ -9854,6 +11694,7 @@ function ensureObserver() {
     window.__AGY_HAKIMI_HEARTBEAT__ = window.setInterval(() => {
       if (document.hidden) return;
       syncHakimiStateNow();
+      checkLiveDomStallForSupervisor();
     }, 850);
   }
 
@@ -9940,6 +11781,10 @@ window.__AGY_THEME__ = {
   wuhun: () => triggerHakimiWuhunRage(true),
   setWuhunEnabled: (v) => applyWuhunEnabled(v),
   getWuhunEnabled: () => readWuhunEnabled(),
+  supervise: (kind) => triggerSupervisorDemo(kind || 'slap'),
+  setSupervisorEnabled: (v) => applySupervisorEnabled(v),
+  getSupervisorEnabled: () => readSupervisorEnabled(),
+  syncModelBadges: () => syncConversationModelBadges(),
   setAmbient: (v) => applyAmbientEnabled(v),
   getAmbient: () => readAmbientEnabled(),
   debugAmbient: () => ({
@@ -10011,5 +11856,6 @@ ensureObserver();
 mountCodexRingAndTopTheme();
 mountMuseHakimi();
 mountInlineAskEngine();
+scheduleSyncModelBadges();
 
 return 'AGY_MUSE_PULSE_V3_120FPS_OK';

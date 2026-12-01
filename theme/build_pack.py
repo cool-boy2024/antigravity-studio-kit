@@ -12,9 +12,11 @@ import base64
 import io
 import json
 import os
+import re
 import sys
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(BASE)
 MUSE_ART = os.path.join(BASE, "art", "muse-poses")
 POSES_CACHE = os.path.join(MUSE_ART, "poses-cache.json")
 WALLPAPERS_ART = os.path.join(BASE, "art", "wallpapers")
@@ -159,7 +161,56 @@ def main():
 
     total = os.path.getsize(out_path)
     print(f"dist/renderer.js -> {total} bytes ({total / 1024:.1f} KB)")
+    build_dsh_adapter(found)
     return 0
+
+
+def build_dsh_adapter(found):
+    """Compile zero-patch DeepSeek Harness (dsh) client bundle from shared core/ + poses."""
+    dsh_dir = os.path.join(REPO_ROOT, "adapters", "deepseek-harness")
+    tpl_path = os.path.join(dsh_dir, "client.template.js")
+    if not os.path.isfile(tpl_path):
+        return
+
+    core_dir = os.path.join(REPO_ROOT, "core")
+    css_path = os.path.join(core_dir, "hakimi-supervisor.css")
+    telemetry_path = os.path.join(core_dir, "telemetry-protocol.mjs")
+    engine_path = os.path.join(core_dir, "hakimi-supervisor-core.js")
+    for p in (css_path, telemetry_path, engine_path):
+        if not os.path.isfile(p):
+            raise SystemExit(f"Missing shared core asset for DeepSeek Harness adapter: {p}")
+
+    with open(tpl_path, "r", encoding="utf-8") as f:
+        tpl = f.read()
+    with open(css_path, "r", encoding="utf-8") as f:
+        core_css = f.read()
+    with open(telemetry_path, "r", encoding="utf-8") as f:
+        telemetry_src = f.read()
+    with open(engine_path, "r", encoding="utf-8") as f:
+        engine_src = f.read()
+
+    markers = (
+        "__HAKIMI_POSES__",
+        "__HAKIMI_CORE_CSS__",
+        "__HAKIMI_TELEMETRY_INLINE__",
+        "__HAKIMI_CORE_INLINE__",
+    )
+    for m in markers:
+        if m not in tpl:
+            raise SystemExit(f"Missing template marker {m} in {tpl_path}")
+
+    telemetry_inline = re.sub(r"^export\s+", "", telemetry_src, flags=re.MULTILINE)
+    out = tpl.replace("__HAKIMI_POSES__", json.dumps(found, ensure_ascii=False))
+    out = out.replace("__HAKIMI_CORE_CSS__", json.dumps(core_css, ensure_ascii=False))
+    out = out.replace("__HAKIMI_TELEMETRY_INLINE__", telemetry_inline)
+    out = out.replace("__HAKIMI_CORE_INLINE__", engine_src)
+
+    out_path = os.path.join(dsh_dir, "client.js")
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(out)
+
+    total = os.path.getsize(out_path)
+    print(f"adapters/deepseek-harness/client.js -> {total} bytes ({total / 1024:.1f} KB)")
 
 
 if __name__ == "__main__":
