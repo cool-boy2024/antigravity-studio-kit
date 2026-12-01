@@ -13349,7 +13349,9 @@ const ccState = {
   isOpen: false,
   activeTab: 'overview',
   loading: false,
+  hasAttemptedFetch: false,
   sidecarV14Ready: false,
+  wasLoggedOut: false,
   offlineNotice: '',
   lastFetchedAt: 0,
   serverState: null,
@@ -13602,8 +13604,25 @@ function normalizeTokenBreakdown(raw = {}) {
  * 根据 sidecar v1.4 接口连通状态，统一输出面板安全展示态
  * 严禁在后端未就绪/降级状态下渲染「100分全绿」或「已安全锁定」
  */
-function resolvePanelViewState({ sidecarV14Ready, auditData, billingLockData }) {
+function resolvePanelViewState({ sidecarV14Ready, auditData, billingLockData, isInitialLoading }) {
   if (!sidecarV14Ready) {
+    if (isInitialLoading) {
+      return {
+        mode: 'loading',
+        scoreText: '…',
+        scoreBadge: '正在连接本地体检服务',
+        scoreTone: 'fair',
+        rulesSummary: '正在读取只读 SQLite 账本与本地工具配置，请稍候…',
+        billingLock: {
+          verified: false,
+          statusLabel: '检测中…',
+          buttonLabel: '正在检测',
+          tone: 'fair',
+          disabled: true,
+          description: '正在读取本地配置中的付费额度兜底开关状态…',
+        },
+      };
+    }
     return {
       mode: 'degraded',
       scoreText: '--',
@@ -13932,6 +13951,7 @@ function getControlCenterViewModel() {
 
   const viewState = resolvePanelViewState({
     sidecarV14Ready: Boolean(ccState.sidecarV14Ready),
+    isInitialLoading: !ccState.hasAttemptedFetch && ccState.loading,
     auditData: audit,
     billingLockData,
   });
@@ -13957,7 +13977,10 @@ function getControlCenterViewModel() {
   const settingsObj = srv.settings || srv.toolbox || ccTel.toolbox || {};
   const autoEcoThinking = typeof settingsObj.autoEcoThinking === 'boolean' ? settingsObj.autoEcoThinking : ccState.autoEco.enabled;
   const longConvThreshold = Number(settingsObj.longConvThreshold) || ccState.autoEco.longConvThreshold || 100000;
-  const terminalTruncator = typeof settingsObj.terminalTruncator === 'boolean' ? settingsObj.terminalTruncator : ccState.autoEco.terminalTruncator;
+  const rawTrunc = typeof settingsObj.terminalTruncateEnabled === 'boolean'
+    ? settingsObj.terminalTruncateEnabled
+    : settingsObj.terminalTruncator;
+  const terminalTruncator = typeof rawTrunc === 'boolean' ? rawTrunc : ccState.autoEco.terminalTruncator;
 
   const tb = resolveControlCenterTokenBreakdown(srv, ccTel, m);
 
@@ -14065,11 +14088,14 @@ function updateControlCenterStatusButton(payload) {
   const m = srv.metrics || tel.metrics || null;
   const ap = (tel.quota && tel.quota.activePool) || (srv.quota && srv.quota.activePool) || null;
 
-  const audit = srv.audit || cc.audit || {};
+  const audit = srv.audit || cc.audit || (Number.isFinite(Number(cc.healthScore)) ? { healthScore: Number(cc.healthScore), triggeredCount: Number(cc.triggeredCount || 0) } : {});
   const creditsSt = srv.creditsStatus || {};
   const creditsRisk = Boolean(creditsSt.usePaidCreditsRisk ?? cc.usePaidCreditsRisk ?? (creditsSt.useAiCredits || creditsSt.useG1Credits));
+  const effectiveV14Ready = Boolean(ccState.sidecarV14Ready || Number.isFinite(Number(cc.healthScore)));
+  if (effectiveV14Ready && !ccState.sidecarV14Ready) ccState.sidecarV14Ready = true;
   const viewState = resolvePanelViewState({
-    sidecarV14Ready: Boolean(ccState.sidecarV14Ready),
+    sidecarV14Ready: effectiveV14Ready,
+    isInitialLoading: !ccState.hasAttemptedFetch && ccState.loading,
     auditData: audit,
     billingLockData: srv.billingLock || { locked: !creditsRisk },
   });
@@ -14152,7 +14178,8 @@ async function loadToolboxSettingsOnce(force) {
   const tb = res.data.settings;
   if (typeof tb.autoEcoThinking === 'boolean') ccState.autoEco.enabled = tb.autoEcoThinking;
   if (Number(tb.longConvThreshold) > 0) ccState.autoEco.longConvThreshold = Number(tb.longConvThreshold);
-  if (typeof tb.terminalTruncator === 'boolean') ccState.autoEco.terminalTruncator = tb.terminalTruncator;
+  const rawTrunc = typeof tb.terminalTruncateEnabled === 'boolean' ? tb.terminalTruncateEnabled : tb.terminalTruncator;
+  if (typeof rawTrunc === 'boolean') ccState.autoEco.terminalTruncator = rawTrunc;
   writeLocalToolboxPrefs(ccState.autoEco);
   updateControlCenterStatusButton(window.__agyLastTelemetry);
   if (!ccState.sidecarV14Ready) {
@@ -14175,9 +14202,18 @@ async function refreshControlCenterState(opts) {
 
   const [ovRes, ctRes] = await Promise.all([ccFetchJson(ovUrl), ccFetchJson(ctUrl)]);
   ccState.loading = false;
+  ccState.hasAttemptedFetch = true;
 
   const ovReady = Boolean(ovRes.ok && ovRes.data && ovRes.data.ok === true);
   ccState.sidecarV14Ready = ovReady;
+
+  const prevConvId = ccState.serverState && ccState.serverState.activeConversationId;
+  const nextConvId = ovRes.ok && ovRes.data ? ovRes.data.activeConversationId : prevConvId;
+  if (prevConvId && nextConvId && prevConvId !== nextConvId) {
+    ccState.cacheBustPromptPreview = { visible: false, text: '', copied: false };
+    ccState.loopHandoffPreview = { visible: false, text: '', copied: false, loading: false };
+    ccState.handoffPreview = { visible: false, text: '', copied: false, loading: false };
+  }
 
   const merged = Object.assign({}, ccState.serverState || {});
   if (ovRes.ok && ovRes.data) Object.assign(merged, ovRes.data);
@@ -14190,7 +14226,8 @@ async function refreshControlCenterState(opts) {
     if (tb) {
       if (typeof tb.autoEcoThinking === 'boolean') ccState.autoEco.enabled = tb.autoEcoThinking;
       if (Number(tb.longConvThreshold) > 0) ccState.autoEco.longConvThreshold = Number(tb.longConvThreshold);
-      if (typeof tb.terminalTruncator === 'boolean') ccState.autoEco.terminalTruncator = tb.terminalTruncator;
+      const rawTrunc2 = typeof tb.terminalTruncateEnabled === 'boolean' ? tb.terminalTruncateEnabled : tb.terminalTruncator;
+      if (typeof rawTrunc2 === 'boolean') ccState.autoEco.terminalTruncator = rawTrunc2;
       writeLocalToolboxPrefs(ccState.autoEco);
     }
     const autoWs = merged.workspaceDir || (Array.isArray(merged.recentWorkspaces) && merged.recentWorkspaces[0]) || '';
@@ -14399,12 +14436,13 @@ function syncDietBannerOnly() {
 function renderOverviewHtml(vm) {
   const vs = vm.viewState || resolvePanelViewState({ sidecarV14Ready: ccState.sidecarV14Ready, auditData: {}, billingLockData: {} });
   const isLive = vs.mode === 'live';
+  const isInitLoading = vs.mode === 'loading';
   const r = 34;
   const circ = 2 * Math.PI * r;
   const dashOffset = isLive ? (circ * (1 - vm.healthScore / 100)) : (circ * 0.72);
-  const ringStroke = isLive ? vm.grade.color : 'rgba(245, 158, 11, 0.50)';
-  const ringColor = isLive ? vm.grade.color : '#f59e0b';
-  const ringLabel = isLive ? vm.grade.label : '待激活';
+  const ringStroke = isLive ? vm.grade.color : (isInitLoading ? 'rgba(59, 130, 246, 0.45)' : 'rgba(245, 158, 11, 0.50)');
+  const ringColor = isLive ? vm.grade.color : (isInitLoading ? '#3b82f6' : '#f59e0b');
+  const ringLabel = isLive ? vm.grade.label : (isInitLoading ? '连接中' : '待激活');
   const scoreBadgeCls = vs.scoreTone === 'ok' ? 'good' : vs.scoreTone;
 
   const tb = vm.tokenBreakdown || {};
@@ -14751,7 +14789,7 @@ function renderControlsHtml(vm) {
             '</div>' +
             '<div class="agy-cc-row-right">' +
               (canToggle
-                ? '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-rule" data-rule-key="' + escHtml(rKey) + '" title="启用/停用该规则"></button>'
+                ? '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-rule" data-rule-key="' + escHtml(rKey) + '" data-scope="' + escHtml(r.scope || '') + '" data-config-path="' + escHtml(r.configPath || r.filePath || r.path || '') + '" title="启用/停用该规则"></button>'
                 : '<span class="agy-cc-badge neutral">项目只读</span>') +
             '</div>' +
           '</div>' +
@@ -14787,7 +14825,7 @@ function renderControlsHtml(vm) {
             '</div>' +
             '<div class="agy-cc-row-right">' +
               (canToggle
-                ? '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-plugin" data-plugin-key="' + escHtml(pKey) + '" title="启用/停用该插件"></button>'
+                ? '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-plugin" data-plugin-key="' + escHtml(pKey) + '" data-scope="' + escHtml(p.scope || '') + '" data-config-path="' + escHtml(p.configPath || p.path || '') + '" title="启用/停用该插件"></button>'
                 : '<span class="agy-cc-badge neutral">工作区插件</span>') +
             '</div>' +
           '</div>' +
@@ -14815,7 +14853,7 @@ function renderControlsHtml(vm) {
               '</div>' +
             '</div>' +
             '<div class="agy-cc-row-right">' +
-              '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-skill" data-skill-key="' + escHtml(skKey) + '"></button>' +
+              '<button type="button" class="agy-cc-switch" role="switch" aria-checked="' + String(enabled) + '" data-cc-act="toggle-skill" data-skill-key="' + escHtml(skKey) + '" data-scope="' + escHtml(sk.scope || '') + '" data-config-path="' + escHtml(sk.configPath || sk.path || '') + '"></button>' +
             '</div>' +
           '</div>' +
         '</div>'
@@ -15453,7 +15491,7 @@ async function handleControlCenterAction(actEl, event) {
     if (!srv) return;
     const res = await ccFetchJson('/api/control-center/mcp/eager', {
       method: 'POST',
-      body: { scope: srv.scope, pluginName: srv.pluginName || null, serverName: srv.name, eager: false, workspaceDir: vm.workspacePath }
+      body: { scope: srv.scope, configPath: srv.configPath || null, pluginName: srv.pluginName || null, serverName: srv.name, eager: false, workspaceDir: vm.workspacePath }
     });
     if (res.ok) {
       const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
@@ -15473,7 +15511,7 @@ async function handleControlCenterAction(actEl, event) {
     const nextEnabled = actEl.getAttribute('aria-checked') !== 'true';
     const res = await ccFetchJson('/api/control-center/mcp/toggle', {
       method: 'POST',
-      body: { scope: srv.scope, pluginName: srv.pluginName || null, serverName: srv.name, disabled: !nextEnabled, workspaceDir: vm.workspacePath }
+      body: { scope: srv.scope, configPath: srv.configPath || null, pluginName: srv.pluginName || null, serverName: srv.name, disabled: !nextEnabled, workspaceDir: vm.workspacePath }
     });
     if (res.ok) {
       const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
@@ -15495,7 +15533,7 @@ async function handleControlCenterAction(actEl, event) {
       : [];
     const res = await ccFetchJson('/api/control-center/mcp/tools', {
       method: 'POST',
-      body: { scope: srv.scope, pluginName: srv.pluginName || null, serverName: srv.name, enabledTools: checkedTools, workspaceDir: vm.workspacePath }
+      body: { scope: srv.scope, configPath: srv.configPath || null, pluginName: srv.pluginName || null, serverName: srv.name, enabledTools: checkedTools, workspaceDir: vm.workspacePath }
     });
     if (res.ok) {
       const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
@@ -15512,7 +15550,14 @@ async function handleControlCenterAction(actEl, event) {
     const nextEnabled = actEl.getAttribute('aria-checked') !== 'true';
     const res = await ccFetchJson('/api/control-center/rule/toggle', {
       method: 'POST',
-      body: { ruleId: rKey, enabled: nextEnabled, workspaceDir: vm.workspacePath }
+      body: {
+        ruleId: rKey,
+        scope: actEl.dataset.scope || null,
+        configPath: actEl.dataset.configPath || null,
+        path: actEl.dataset.configPath || null,
+        enabled: nextEnabled,
+        workspaceDir: vm.workspacePath
+      }
     });
     if (res.ok) {
       const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
@@ -15529,7 +15574,15 @@ async function handleControlCenterAction(actEl, event) {
     const nextEnabled = actEl.getAttribute('aria-checked') !== 'true';
     const res = await ccFetchJson('/api/control-center/plugin/toggle', {
       method: 'POST',
-      body: { kind: 'plugin', id: pKey, enabled: nextEnabled, workspaceDir: vm.workspacePath }
+      body: {
+        kind: 'plugin',
+        id: pKey,
+        scope: actEl.dataset.scope || null,
+        configPath: actEl.dataset.configPath || null,
+        path: actEl.dataset.configPath || null,
+        enabled: nextEnabled,
+        workspaceDir: vm.workspacePath
+      }
     });
     if (res.ok) {
       const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
@@ -15546,7 +15599,15 @@ async function handleControlCenterAction(actEl, event) {
     const nextEnabled = actEl.getAttribute('aria-checked') !== 'true';
     const res = await ccFetchJson('/api/control-center/plugin/toggle', {
       method: 'POST',
-      body: { kind: 'skill', id: skKey, enabled: nextEnabled, workspaceDir: vm.workspacePath }
+      body: {
+        kind: 'skill',
+        id: skKey,
+        scope: actEl.dataset.scope || null,
+        configPath: actEl.dataset.configPath || null,
+        path: actEl.dataset.configPath || null,
+        enabled: nextEnabled,
+        workspaceDir: vm.workspacePath
+      }
     });
     if (res.ok) {
       const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
@@ -15833,7 +15894,49 @@ function ensureControlCenterModal() {
   return ensureControlCenterDrawer();
 }
 
+function isSignedOutLoginScreen() {
+  if (document.querySelector('.surface-composer')) return false;
+  if (document.querySelector('[data-testid="conversation-row-sidebar"], div[role="navigation"]')) return false;
+  const root = document.getElementById('root') || document.body;
+  if (!root) return false;
+  const txt = (root.innerText || '').slice(0, 1200);
+  return /Welcome to Antigravity|Use Business Account|Continue with Google|使用\s*Google\s*账号继续|Sign in to Antigravity|登录遇到问题/i.test(txt);
+}
+
+function syncSignedOutOverlayCleanup() {
+  const loggedOut = isSignedOutLoginScreen();
+  const stage = document.getElementById('hakimi-muse-stage');
+  const sayNode = document.getElementById('hakimi-say');
+  if (loggedOut) {
+    if (ccState.isOpen) closeControlCenter(false);
+    closePulseViews(false);
+    if (typeof closeInlineAskPopover === 'function') {
+      try { closeInlineAskPopover(); } catch (_) {}
+    }
+    if (stage && stage.style.display !== 'none') stage.style.display = 'none';
+    if (sayNode && sayNode.style.display !== 'none') sayNode.style.display = 'none';
+    if (!ccState.wasLoggedOut) {
+      ccState.wasLoggedOut = true;
+      ccState.serverState = null;
+      ccState.hasAttemptedFetch = false;
+      ccState.lastPanelHtml = { overview: '', controls: '', toolbox: '' };
+      ccState.cacheBustPromptPreview = { visible: false, text: '', copied: false };
+      ccState.loopHandoffPreview = { visible: false, text: '', copied: false, loading: false };
+      ccState.handoffPreview = { visible: false, text: '', copied: false, loading: false };
+      window.__agyLastTelemetry = null;
+    }
+    return true;
+  }
+  if (ccState.wasLoggedOut) {
+    ccState.wasLoggedOut = false;
+    if (stage && stage.style.display === 'none') stage.style.display = '';
+    void loadToolboxSettingsOnce(true);
+  }
+  return false;
+}
+
 function openControlCenter(tab, opts) {
+  if (typeof syncSignedOutOverlayCleanup === 'function' && syncSignedOutOverlayCleanup()) return false;
   closePulseViews(false);
   const existed = Boolean(document.getElementById('agy-cc-drawer'));
   const drawer = ensureControlCenterDrawer();
@@ -16331,6 +16434,7 @@ function ensureObserver() {
   let mountCheckQueued = false;
   function runLightweightMountCheck() {
     mountCheckQueued = false;
+    if (syncSignedOutOverlayCleanup()) return;
     syncHakimiStateThrottled(false);
     const composer = document.querySelector('.surface-composer');
     const composerChanged = composer && composer !== lastObservedComposer;
@@ -16367,6 +16471,7 @@ function ensureObserver() {
   if (!window.__AGY_HAKIMI_HEARTBEAT__) {
     window.__AGY_HAKIMI_HEARTBEAT__ = window.setInterval(() => {
       if (document.hidden) return;
+      if (syncSignedOutOverlayCleanup()) return;
       syncHakimiStateNow();
       checkLiveDomStallForSupervisor();
       if (ccState.isOpen) scheduleControlCenterConvSync();
