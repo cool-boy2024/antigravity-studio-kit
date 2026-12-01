@@ -230,7 +230,20 @@ function detectCacheBust(turns, compactionEvents, t) {
     message: `检测到 ${evidence.length} 次前缀缓存击穿，命中率自 >=${t.cacheBustPrevHitPct}% 骤降至 <${t.cacheBustDropToPct}%，白烧约 ${wastedTokens.toLocaleString()} tokens（12.5 倍价差）。`,
     evidence,
     suggestion: "避免在对话中途动态改动系统提示词、切换工具列表顺序或修改 MCP 定义，保持前缀稳定以维持 Prompt Cache 命中。",
-    fixAction: null
+    fixAction: {
+      type: "copy_cache_bust_prompt",
+      label: "复制排障指令交给 AI",
+      payload: {
+        bustCount: evidence.length,
+        wastedTokens,
+        sampleTurns: evidence.slice(-5).map((e) => ({
+          turnIndex: e.turnIndex,
+          prevPct: e.prevCacheHitPct,
+          currPct: e.currCacheHitPct,
+          fresh: e.freshInputTokens
+        }))
+      }
+    }
   };
 }
 
@@ -775,7 +788,21 @@ function detectAgentLoop(turns, compactionEvents, t) {
     message: `检测到 ${evidence.length} 处 Agent 死循环/异常重试信号（重复读文件、相同报错命令重试或高频自动 Compaction）。`,
     evidence,
     suggestion: "建议立即中断当前死循环步骤，补充明确排查线索或开启新会话拆分任务。",
-    fixAction: null
+    fixAction: {
+      type: "copy_loop_escape_handoff",
+      label: "生成避坑交接摘要",
+      payload: {
+        loopCount: evidence.length,
+        wastedTokens,
+        repeatedFiles: [...new Set(
+          evidence.filter((e) => e.kind === "repeated_read_file" && e.filePath).map((e) => basename(e.filePath))
+        )].slice(0, 6),
+        repeatedCommands: [...new Set(
+          evidence.filter((e) => e.kind === "repeated_error_command" && e.command).map((e) => String(e.command).slice(0, 80))
+        )].slice(0, 4),
+        compactionEvents: evidence.filter((e) => e.kind === "rapid_compaction").length
+      }
+    }
   };
 }
 

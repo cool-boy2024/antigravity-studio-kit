@@ -14602,6 +14602,67 @@ async function handleFindingFix(finding) {
     return;
   }
 
+  if (ftype === 'copy_cache_bust_prompt' || finding.ruleId === 'WASTE_CACHE_BUST') {
+    const p = act.payload || {};
+    const bustCount = Number(p.bustCount || finding.occurrences || 0);
+    const sampleLines = Array.isArray(p.sampleTurns) && p.sampleTurns.length
+      ? p.sampleTurns.map((s) => '  - 第 ' + s.turnIndex + ' 轮：缓存命中率 ' + s.prevPct + '% → ' + s.currPct + '%（重算 Fresh ' + fmtCompact(s.fresh) + ' tok）').join('\n')
+      : '  - 多次出现连续轮次命中率由 >=70% 骤降至 <15%';
+    const activeMcps = (vm.mcpServers || []).filter((s) => !s.disabled).map((s) => s.name + (s.eager ? '[eager]' : '[lazy]'));
+    const hookedPlugins = (vm.plugins || []).filter((pl) => pl.enabled !== false && Array.isArray(pl.hooks) && pl.hooks.length).map((pl) => pl.name + '(' + pl.hooks.join('/') + ')');
+    const promptText =
+      '请帮我排查当前 Antigravity 环境中的「Prompt Cache 前缀缓存击穿」问题（只读排查，先给结论和修复方案再改文件）：\n\n' +
+      '## 审计证据\n' +
+      '- 历史检测到缓存击穿：' + bustCount + ' 次，累计多烧约 ~' + fmtCompact(Number(finding.wastedTokens || 0)) + ' Tokens\n' +
+      '- 最近击穿样本：\n' + sampleLines + '\n' +
+      '- 当前启用 MCP：' + (activeMcps.length ? activeMcps.join('、') : '无') + '\n' +
+      '- 带生命周期 Hooks 插件：' + (hookedPlugins.length ? hookedPlugins.join('、') : '无') + '\n\n' +
+      '## 请逐项帮我核查\n' +
+      '1. 检查我的 Rules（AGENTS.md / GEMINI.md / rules/*.md）与插件 hooks.json 是否向系统提示词注入了动态时间戳、随机值或易变状态；\n' +
+      '2. 检查是否有频繁重连或工具列表顺序抖动的 MCP Server；\n' +
+      '3. 给出最小改动优化方案，确保后续长对话 Prompt Cache 命中率稳定保持在 85%+。';
+    const ok = await ccCopyText(promptText);
+    showControlCenterToast(ok ? '已复制排障指令，直接粘贴发给 AI 即可自动排查缓存击穿原因' : '排障指令生成成功，请手动复制');
+    return;
+  }
+
+  if (ftype === 'copy_loop_escape_handoff' || finding.ruleId === 'WASTE_AGENT_LOOP') {
+    const p = act.payload || {};
+    const repFiles = Array.isArray(p.repeatedFiles) ? p.repeatedFiles : [];
+    const repCmds = Array.isArray(p.repeatedCommands) ? p.repeatedCommands : [];
+    const compCnt = Number(p.compactionEvents || 0);
+
+    ccState.handoffPreview.loading = true;
+    setControlCenterTab('toolbox');
+    renderControlCenter();
+    const hRes = await ccFetchJson('/api/control-center/toolbox/handoff', {
+      method: 'POST',
+      body: { convId: 'auto' }
+    });
+    const baseText = (hRes.ok && hRes.data && (hRes.data.prompt || hRes.data.summary || hRes.data.text))
+      ? (hRes.data.prompt || hRes.data.summary || hRes.data.text)
+      : ('# 新对话交接摘要\n- 原会话：' + (vm.activeTitle || '当前任务') + '\n- 当前窗口上下文：' + fmtCompact(vm.ctxTokens) + ' Tokens');
+
+    const guardLines = [
+      '',
+      '## 避坑约束（来自 Token 体检仪死循环审计，请严格遵守）',
+      '- 上一会话已触发 ' + Number(p.loopCount || finding.occurrences || 1) + ' 处死循环/异常重试信号（累计浪费 ~' + fmtCompact(Number(finding.wastedTokens || 0)) + ' Tokens）。'
+    ];
+    if (repFiles.length) guardLines.push('- 禁止无意义重复整文件读取：' + repFiles.join('、') + '（请先定位行号再精确读取）。');
+    if (repCmds.length) guardLines.push('- 以下命令此前连续报错，请先分析根因再换方案，禁止原样盲目重试：' + repCmds.join(' ； '));
+    if (compCnt > 0) guardLines.push('- 此前高频触发 ' + compCnt + ' 次自动上下文压缩，请小步拆分任务并只输出关键结果。');
+    guardLines.push('- 请先用 3 句话确认当前目标与全新排查路径，再动手执行。');
+
+    const fullHandoff = baseText + '\n' + guardLines.join('\n');
+    ccState.handoffPreview.loading = false;
+    ccState.handoffPreview.visible = true;
+    ccState.handoffPreview.text = fullHandoff;
+    ccState.handoffPreview.copied = await ccCopyText(fullHandoff);
+    renderControlCenter();
+    showControlCenterToast(ccState.handoffPreview.copied ? '已生成并复制避坑交接摘要，点「+ 新建对话」粘贴即可跳出死循环' : '已生成避坑交接摘要，请在下方复制');
+    return;
+  }
+
   let res = null;
   let savedDelta = 0;
   let receiptMsg = '';
