@@ -1,6 +1,7 @@
 // Antigravity Studio Kit · 120fps+ Desk Companion + Context Ring + Gemini Pulse + Inline Side-Reply + i18n Engine
 // Injected by dist/custom-theme-main.js on dom-ready inside an outer IIFE providing:
-//   AGY_PHRASES, AGY_TELEMETRY_PORT, and optional AGY_TELEMETRY_TOKEN.
+//   AGY_PHRASES, AGY_TELEMETRY_PORT, AGY_TELEMETRY_TOKEN, AGY_UPDATER_PORT, AGY_UPDATER_TOKEN,
+//   AGY_KIT_META, AGY_UPDATE_STATE, and optional AGY_SAVED_PREFS.
 
 const POSES = __HAKIMI_POSES__;
 const AGY_THEMES = __AGY_THEMES__;
@@ -14,6 +15,7 @@ const WP_ALPHA_STORE = 'agy-wallpaper-alpha:v1';
 const WUHUN_ENABLED_STORE = 'agy-wuhun-enabled:v1';
 const SUPERVISOR_ENABLED_STORE = 'agy-supervisor-enabled:v1';
 const MUSE_COLLAPSED_STORE = 'agy-hakimi-collapsed:v1';
+const MAX_CUSTOM_WALLPAPER_BYTES = 25 * 1024 * 1024;
 const VALID_THEMES = ['codex', 'claude', 'google', 'off'];
 const VALID_WALLPAPERS = ['hakimi-dream', 'hakimi-sky', 'obsidian-silk', 'glacier-glass', 'amber-dune', 'mist-jade', 'custom', 'none'];
 const LEGACY_WP_MAP = {
@@ -22,6 +24,115 @@ const LEGACY_WP_MAP = {
   'crimson-eclipse': 'amber-dune',
   'cloud-atelier': 'mist-jade',
 };
+
+// Origin-independent disk-backed preferences injected by main process (backward-compatible with older injectors)
+const diskPrefsState = (
+  typeof AGY_SAVED_PREFS !== 'undefined' &&
+  AGY_SAVED_PREFS &&
+  typeof AGY_SAVED_PREFS === 'object'
+) ? Object.assign({}, AGY_SAVED_PREFS) : {};
+
+let pendingDiskPrefsPatch = null;
+let pendingDiskWallpaperBlob = null;
+let pendingWallpaperHydrate = false;
+let alphaDiskPersistTimer = 0;
+let customWallpaperHydrateInFlight = false;
+let customWallpaperHydratedFromDisk = false;
+let customWallpaperSeq = 0;
+
+function getUpdaterConnection() {
+  const port = normalizeTelemetryPort(
+    window.__agyUpdaterPort || (typeof AGY_UPDATER_PORT !== 'undefined' ? AGY_UPDATER_PORT : null)
+  );
+  const token = (typeof window.__agyUpdaterToken === 'string' && window.__agyUpdaterToken)
+    ? window.__agyUpdaterToken
+    : ((typeof AGY_UPDATER_TOKEN !== 'undefined' && typeof AGY_UPDATER_TOKEN === 'string') ? AGY_UPDATER_TOKEN : '');
+  if (!port || !token) return null;
+  return { port, token };
+}
+
+async function flushPendingDiskPrefs() {
+  if (!pendingDiskPrefsPatch) return false;
+  const conn = getUpdaterConnection();
+  if (!conn) return false;
+  const payload = pendingDiskPrefsPatch;
+  pendingDiskPrefsPatch = null;
+  try {
+    const res = await fetch('http://127.0.0.1:' + conn.port + '/prefs', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Agy-Kit-Token': conn.token,
+      },
+      body: JSON.stringify(payload),
+    });
+    return Boolean(res && res.ok);
+  } catch (_) {
+    return false;
+  }
+}
+
+function persistDiskPrefs(patch) {
+  if (!patch || typeof patch !== 'object') return;
+  Object.assign(diskPrefsState, patch);
+  pendingDiskPrefsPatch = Object.assign(pendingDiskPrefsPatch || {}, patch);
+  void flushPendingDiskPrefs();
+}
+
+async function uploadCustomWallpaperToDisk(blob, opts) {
+  const silent = Boolean(opts && opts.silent);
+  if (!blob) return false;
+  if (typeof blob.size === 'number' && blob.size > MAX_CUSTOM_WALLPAPER_BYTES) {
+    if (!silent) {
+      say('本地壁纸超过 25 MB 限制，无法写入磁盘保留哦～', 3200);
+    }
+    return false;
+  }
+  const conn = getUpdaterConnection();
+  if (!conn) {
+    pendingDiskWallpaperBlob = { blob, silent };
+    return false;
+  }
+  pendingDiskWallpaperBlob = null;
+  try {
+    const res = await fetch('http://127.0.0.1:' + conn.port + '/wallpaper', {
+      method: 'POST',
+      headers: {
+        'Content-Type': (blob.type && blob.type.startsWith('image/')) ? blob.type : 'application/octet-stream',
+        'X-Agy-Kit-Token': conn.token,
+      },
+      body: blob,
+    });
+    if (res.status === 413) {
+      if (!silent) say('本地壁纸超过 25 MB 限制，无法写入磁盘保留哦～', 3200);
+      return false;
+    }
+    if (!res.ok) {
+      if (!silent && res.status === 400) {
+        say('暂不支持该图片格式落盘，请换 PNG / JPG / WebP / GIF / AVIF / BMP / SVG 试试～', 3200);
+      }
+      return false;
+    }
+    const data = await res.json().catch(() => null);
+    if (data && data.ok && data.prefs) {
+      diskPrefsState.hasCustomWallpaper = Boolean(data.prefs.hasCustomWallpaper);
+      if (data.prefs.customWallpaperMime) diskPrefsState.customWallpaperMime = data.prefs.customWallpaperMime;
+      if (data.prefs.customWallpaperUpdatedAt) diskPrefsState.customWallpaperUpdatedAt = data.prefs.customWallpaperUpdatedAt;
+      customWallpaperHydratedFromDisk = true;
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function flushPendingDiskWallpaper() {
+  if (!pendingDiskWallpaperBlob) return false;
+  const item = pendingDiskWallpaperBlob;
+  if (!getUpdaterConnection()) return false;
+  pendingDiskWallpaperBlob = null;
+  return uploadCustomWallpaperToDisk(item.blob, { silent: item.silent });
+}
 
 const THEME_META = {
   codex:  { dot: '#111113', darkDot: '#f3f3f6', label: '极简工作台', desc: '极简工作台' },
@@ -47,6 +158,10 @@ function normalizeWallpaperKey(mode) {
 }
 
 function readWallpaperMode() {
+  if (typeof diskPrefsState.wallpaper === 'string' && diskPrefsState.wallpaper) {
+    const mappedDisk = LEGACY_WP_MAP[diskPrefsState.wallpaper] || diskPrefsState.wallpaper;
+    if (VALID_WALLPAPERS.includes(mappedDisk)) return mappedDisk;
+  }
   try {
     const raw = localStorage.getItem(WP_STORE);
     if (raw) {
@@ -58,6 +173,9 @@ function readWallpaperMode() {
 }
 
 function readAmbientEnabled() {
+  if (typeof diskPrefsState.ambientEnabled === 'boolean') {
+    return diskPrefsState.ambientEnabled;
+  }
   try {
     return localStorage.getItem(AMBIENT_STORE) !== '0';
   } catch (_) {
@@ -65,9 +183,13 @@ function readAmbientEnabled() {
   }
 }
 
-function applyAmbientEnabled(enabled) {
+function applyAmbientEnabled(enabled, opts) {
+  const persist = !(opts && opts.persist === false);
   const on = Boolean(enabled);
   try { localStorage.setItem(AMBIENT_STORE, on ? '1' : '0'); } catch (_) {}
+  if (persist) {
+    persistDiskPrefs({ ambientEnabled: on });
+  }
   window.__agyAmbientEnabled = on;
   const menu = document.getElementById('agy-theme-menu');
   if (menu) {
@@ -86,6 +208,14 @@ function applyAmbientEnabled(enabled) {
 }
 
 function readWallpaperAlpha() {
+  if (
+    typeof diskPrefsState.wallpaperAlpha === 'number' &&
+    Number.isFinite(diskPrefsState.wallpaperAlpha) &&
+    diskPrefsState.wallpaperAlpha >= 20 &&
+    diskPrefsState.wallpaperAlpha <= 92
+  ) {
+    return Math.round(diskPrefsState.wallpaperAlpha);
+  }
   try {
     const raw = Number(localStorage.getItem(WP_ALPHA_STORE));
     if (Number.isFinite(raw) && raw >= 20 && raw <= 92) return Math.round(raw);
@@ -94,6 +224,9 @@ function readWallpaperAlpha() {
 }
 
 function readWuhunEnabled() {
+  if (typeof diskPrefsState.wuhunEnabled === 'boolean') {
+    return diskPrefsState.wuhunEnabled;
+  }
   try {
     return localStorage.getItem(WUHUN_ENABLED_STORE) !== '0';
   } catch (_) {
@@ -101,9 +234,13 @@ function readWuhunEnabled() {
   }
 }
 
-function applyWuhunEnabled(enabled) {
+function applyWuhunEnabled(enabled, opts) {
+  const persist = !(opts && opts.persist === false);
   const on = Boolean(enabled);
   try { localStorage.setItem(WUHUN_ENABLED_STORE, on ? '1' : '0'); } catch (_) {}
+  if (persist) {
+    persistDiskPrefs({ wuhunEnabled: on });
+  }
   window.__agyWuhunEnabled = on;
   const menu = document.getElementById('agy-theme-menu');
   if (menu) {
@@ -122,6 +259,9 @@ function applyWuhunEnabled(enabled) {
 }
 
 function readSupervisorEnabled() {
+  if (typeof diskPrefsState.supervisorEnabled === 'boolean') {
+    return diskPrefsState.supervisorEnabled;
+  }
   try {
     return localStorage.getItem(SUPERVISOR_ENABLED_STORE) !== '0';
   } catch (_) {
@@ -129,9 +269,13 @@ function readSupervisorEnabled() {
   }
 }
 
-function applySupervisorEnabled(enabled) {
+function applySupervisorEnabled(enabled, opts) {
+  const persist = !(opts && opts.persist === false);
   const on = Boolean(enabled);
   try { localStorage.setItem(SUPERVISOR_ENABLED_STORE, on ? '1' : '0'); } catch (_) {}
+  if (persist) {
+    persistDiskPrefs({ supervisorEnabled: on });
+  }
   window.__agySupervisorEnabled = on;
   const menu = document.getElementById('agy-theme-menu');
   if (menu) {
@@ -147,6 +291,30 @@ function applySupervisorEnabled(enabled) {
     syncSupervisorEnabledState(on);
   }
   return on;
+}
+
+function readMuseCollapsed() {
+  if (typeof diskPrefsState.museCollapsed === 'boolean') {
+    return diskPrefsState.museCollapsed;
+  }
+  try {
+    return localStorage.getItem(MUSE_COLLAPSED_STORE) === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
+function applyMuseCollapsed(collapsed, opts) {
+  const persist = !(opts && opts.persist === false);
+  const isCollapsed = Boolean(collapsed);
+  try { localStorage.setItem(MUSE_COLLAPSED_STORE, isCollapsed ? '1' : '0'); } catch (_) {}
+  if (persist) {
+    persistDiskPrefs({ museCollapsed: isCollapsed });
+  }
+  if (typeof stageEl !== 'undefined' && stageEl) {
+    stageEl.classList.toggle('collapsed', isCollapsed);
+  }
+  return isCollapsed;
 }
 
 let liveCustomWallpaperUrl = '';
@@ -215,6 +383,9 @@ function syncCustomWallpaperCardUI() {
     card.style.display = 'flex';
     const thumb = card.querySelector('.agy-wp-custom-thumb');
     if (thumb) thumb.style.backgroundImage = 'url("' + url + '")';
+    card.classList.toggle('active', readWallpaperMode() === 'custom');
+  } else if (diskPrefsState.hasCustomWallpaper) {
+    card.style.display = 'flex';
     card.classList.toggle('active', readWallpaperMode() === 'custom');
   } else {
     card.style.display = 'none';
@@ -1024,7 +1195,8 @@ function scheduleWallpaperShellSync(delayMs = 120) {
   }, delayMs);
 }
 
-function applyWallpaperAlpha(pct) {
+function applyWallpaperAlpha(pct, opts) {
+  const persist = !(opts && opts.persist === false);
   const clamped = Math.max(20, Math.min(92, Math.round(Number(pct) || 68)));
   // Higher 通透度 (e.g. 68% -> 92%) = vivid crystal-clear wallpaper; lower = calmer frosted veil
   const veilAlpha = Math.max(0.10, Math.min(0.80, (96 - clamped * 0.85) / 100)).toFixed(2);
@@ -1032,6 +1204,14 @@ function applyWallpaperAlpha(pct) {
   document.documentElement.style.setProperty('--agy-wp-veil-alpha', veilAlpha);
   document.documentElement.style.setProperty('--agy-wp-side-alpha', sideAlpha);
   try { localStorage.setItem(WP_ALPHA_STORE, String(clamped)); } catch (_) {}
+  if (persist) {
+    diskPrefsState.wallpaperAlpha = clamped;
+    if (alphaDiskPersistTimer) window.clearTimeout(alphaDiskPersistTimer);
+    alphaDiskPersistTimer = window.setTimeout(() => {
+      alphaDiskPersistTimer = 0;
+      persistDiskPrefs({ wallpaperAlpha: clamped });
+    }, 180);
+  }
   const valEl = document.getElementById('agy-wp-alpha-val');
   if (valEl) valEl.textContent = clamped + '%';
   const sliderEl = document.getElementById('agy-wp-alpha-slider');
@@ -1039,17 +1219,23 @@ function applyWallpaperAlpha(pct) {
   return clamped;
 }
 
-function applyWallpaperMode(mode) {
+function applyWallpaperMode(mode, opts) {
+  const persist = !(opts && opts.persist === false);
   let normalized = normalizeWallpaperKey(mode);
   let imgUrl = '';
+  let pendingCustomLoad = false;
   if (normalized === 'custom') {
     imgUrl = readCustomWallpaperData();
     if (!imgUrl) {
-      // Keep stored preference as 'custom' so async IndexedDB hydration can upgrade seamlessly
+      // Anti-flicker: keep wallpaper layer active while async GET /wallpaper or IDB blob loads
+      // instead of flashing or overwriting with hakimi-dream on startup.
       let storedMode = '';
       try { storedMode = localStorage.getItem(WP_STORE) || ''; } catch (_) {}
-      if (storedMode === 'custom') {
-        imgUrl = (AGY_WALLPAPERS && AGY_WALLPAPERS['hakimi-dream']) || '';
+      const expectingDiskCustom = Boolean(
+        diskPrefsState.hasCustomWallpaper || diskPrefsState.wallpaper === 'custom'
+      );
+      if (expectingDiskCustom || storedMode === 'custom') {
+        pendingCustomLoad = true;
       } else {
         normalized = 'hakimi-dream';
       }
@@ -1061,7 +1247,7 @@ function applyWallpaperMode(mode) {
   }
 
   const { bg, imgA, imgB, veil } = ensureWallpaperLayers();
-  if (normalized === 'none' || !imgUrl) {
+  if (normalized === 'none' || (!imgUrl && !pendingCustomLoad)) {
     wpSwapToken += 1;
     document.documentElement.setAttribute('data-agy-wallpaper', 'off');
     bg.setAttribute('data-wp-active', '0');
@@ -1081,7 +1267,9 @@ function applyWallpaperMode(mode) {
     veil.setAttribute('data-wp-active', '1');
     bg.style.opacity = '1';
     veil.style.opacity = '1';
-    crossfadeWallpaperTo(imgUrl);
+    if (imgUrl) {
+      crossfadeWallpaperTo(imgUrl);
+    }
     syncWallpaperShellTransparency();
     scheduleWallpaperShellSync(320);
     window.setTimeout(() => {
@@ -1090,10 +1278,13 @@ function applyWallpaperMode(mode) {
       }
     }, 1100);
   }
-  applyWallpaperAlpha(readWallpaperAlpha());
+  applyWallpaperAlpha(readWallpaperAlpha(), { persist: false });
   try { localStorage.setItem(WP_STORE, normalized); } catch (_) {}
+  if (persist) {
+    persistDiskPrefs({ wallpaper: normalized });
+  }
   window.__agyCurrentWallpaper = normalized;
-  if (normalized === 'none' || !imgUrl) {
+  if (normalized === 'none' || (!imgUrl && !pendingCustomLoad)) {
     stopAmbient();
   } else {
     startAmbient();
@@ -1154,6 +1345,26 @@ function cacheCustomPreviewToLocalStorage(file, previewObjUrl) {
   probe.src = previewObjUrl;
 }
 
+function applyLoadedCustomWallpaperBlob(blob) {
+  if (!blob) return false;
+  try {
+    const objUrl = URL.createObjectURL(blob);
+    const prevUrl = liveCustomWallpaperUrl;
+    liveCustomWallpaperUrl = objUrl;
+    if (readWallpaperMode() === 'custom') {
+      applyWallpaperMode('custom', { persist: false });
+    } else {
+      syncCustomWallpaperCardUI();
+    }
+    if (prevUrl && prevUrl !== objUrl) {
+      window.setTimeout(() => { try { URL.revokeObjectURL(prevUrl); } catch (_) {} }, 600);
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 function applyCustomWallpaperFile(file) {
   if (!file) return false;
   const isImg = (file.type && file.type.startsWith('image/')) || /\.(png|jpe?g|webp|gif|avif|svg|bmp)$/i.test(file.name || '');
@@ -1172,11 +1383,23 @@ function applyCustomWallpaperFile(file) {
     say('读取本地壁纸失败，请换一张图片试试～', 2400);
     return false;
   }
+  customWallpaperSeq += 1;
   // 0ms instant smooth crossfade via GPU Blob ObjectURL (supports 4K/8K & animated GIF!)
   liveCustomWallpaperUrl = objUrl;
-  applyWallpaperMode('custom');
+  const tooLargeForDisk = typeof file.size === 'number' && file.size > MAX_CUSTOM_WALLPAPER_BYTES;
+  if (!tooLargeForDisk) {
+    diskPrefsState.hasCustomWallpaper = true;
+    diskPrefsState.wallpaper = 'custom';
+    diskPrefsState.customWallpaperUpdatedAt = Date.now();
+  }
+  applyWallpaperMode('custom', { persist: false });
   syncCustomWallpaperCardUI();
-  say('已丝滑换上你的本地壁纸！✨', 2200);
+  if (tooLargeForDisk) {
+    say('已临时换上壁纸，但图片超过 25 MB 限制无法写入磁盘，重启后将无法保留哦～', 3400);
+  } else {
+    say('已丝滑换上你的本地壁纸！✨', 2200);
+    void uploadCustomWallpaperToDisk(file, { silent: false });
+  }
   if (prevUrl && prevUrl !== objUrl) {
     window.setTimeout(() => { try { URL.revokeObjectURL(prevUrl); } catch (_) {} }, 600);
   }
@@ -1186,23 +1409,72 @@ function applyCustomWallpaperFile(file) {
   return true;
 }
 
-function hydrateCustomWallpaperFromIDB() {
-  loadCustomWallpaperBlob().then((blob) => {
-    if (!blob) return;
-    try {
-      const objUrl = URL.createObjectURL(blob);
-      const prevUrl = liveCustomWallpaperUrl;
-      liveCustomWallpaperUrl = objUrl;
-      if (readWallpaperMode() === 'custom') {
-        applyWallpaperMode('custom');
-      } else {
-        syncCustomWallpaperCardUI();
+async function hydrateCustomWallpaperFromIDB() {
+  if (customWallpaperHydrateInFlight) return;
+  customWallpaperHydrateInFlight = true;
+  const seq = customWallpaperSeq;
+  try {
+    const conn = getUpdaterConnection();
+    let diskStatus = 0; // 200 = loaded, 404 = absent on disk, 0 = unavailable/error
+    if (conn) {
+      pendingWallpaperHydrate = false;
+      try {
+        const res = await fetch('http://127.0.0.1:' + conn.port + '/wallpaper', {
+          method: 'GET',
+          headers: { 'X-Agy-Kit-Token': conn.token },
+          cache: 'no-store',
+        });
+        diskStatus = res.status;
+        if (res.ok) {
+          const blob = await res.blob();
+          if (seq !== customWallpaperSeq) return;
+          if (blob && blob.size > 0) {
+            diskPrefsState.hasCustomWallpaper = true;
+            customWallpaperHydratedFromDisk = true;
+            applyLoadedCustomWallpaperBlob(blob);
+            return;
+          }
+        }
+      } catch (_) {
+        diskStatus = 0;
       }
-      if (prevUrl && prevUrl !== objUrl) {
-        window.setTimeout(() => { try { URL.revokeObjectURL(prevUrl); } catch (_) {} }, 600);
+    } else {
+      // Updater server not ready yet — retry immediately once window.__agySetUpdater runs
+      pendingWallpaperHydrate = true;
+    }
+
+    const idbBlob = await loadCustomWallpaperBlob();
+    if (seq !== customWallpaperSeq) return;
+    if (idbBlob && idbBlob.size > 0) {
+      applyLoadedCustomWallpaperBlob(idbBlob);
+      if (diskStatus === 404 && idbBlob.size <= MAX_CUSTOM_WALLPAPER_BYTES) {
+        const activeModeBefore = readWallpaperMode();
+        const uploaded = await uploadCustomWallpaperToDisk(idbBlob, { silent: true });
+        if (uploaded && activeModeBefore !== 'custom') {
+          persistDiskPrefs({ wallpaper: activeModeBefore });
+        }
       }
-    } catch (_) {}
-  });
+      return;
+    }
+
+    if (pendingWallpaperHydrate && (diskPrefsState.hasCustomWallpaper || readWallpaperMode() === 'custom')) {
+      return;
+    }
+
+    if (diskStatus === 404) {
+      diskPrefsState.hasCustomWallpaper = false;
+    }
+    if (!readCustomWallpaperData() && readWallpaperMode() === 'custom') {
+      applyWallpaperMode('hakimi-dream', { persist: diskStatus === 404 });
+    } else {
+      syncCustomWallpaperCardUI();
+    }
+  } finally {
+    customWallpaperHydrateInFlight = false;
+    if (pendingWallpaperHydrate && getUpdaterConnection() && !customWallpaperHydratedFromDisk) {
+      void hydrateCustomWallpaperFromIDB();
+    }
+  }
 }
 
 function openCustomWallpaperPicker() {
@@ -1226,6 +1498,9 @@ function openCustomWallpaperPicker() {
 }
 
 function readThemeMode() {
+  if (typeof diskPrefsState.theme === 'string' && VALID_THEMES.includes(diskPrefsState.theme)) {
+    return diskPrefsState.theme;
+  }
   try {
     const v = localStorage.getItem(THEME_STORE);
     return VALID_THEMES.includes(v) ? v : 'google';
@@ -1296,7 +1571,8 @@ function updateThemeButtonUI(mode) {
 
 let themeMorphTimer = 0;
 
-function applyThemeMode(mode) {
+function applyThemeMode(mode, opts) {
+  const persist = !(opts && opts.persist === false);
   const normalized = VALID_THEMES.includes(mode) ? mode : 'google';
   syncDarkAttribute();
   const prevTheme = document.documentElement.getAttribute('data-agy-theme');
@@ -1329,6 +1605,9 @@ function applyThemeMode(mode) {
     }
   }
   try { localStorage.setItem(THEME_STORE, normalized); } catch (_) {}
+  if (persist) {
+    persistDiskPrefs({ theme: normalized });
+  }
   window.__agyCurrentTheme = normalized;
   updateThemeButtonUI(normalized);
   syncPulseSurface();
@@ -8480,11 +8759,9 @@ function mountMuseHakimi() {
   stageEl = document.createElement('div');
   stageEl.id = 'hakimi-muse-stage';
   stageEl.className = 'notranslate';
-  try {
-    if (localStorage.getItem(MUSE_COLLAPSED_STORE) === '1') {
-      stageEl.classList.add('collapsed');
-    }
-  } catch (_) {}
+  if (readMuseCollapsed()) {
+    stageEl.classList.add('collapsed');
+  }
 
   const wrap = document.createElement('div');
   wrap.id = 'hakimi-muse-wrap';
@@ -8564,8 +8841,7 @@ function mountMuseHakimi() {
   mini.innerHTML = '<span style="color:var(--gs-accent,#1a73e8)">✦</span><span>哈基米</span>';
   mini.addEventListener('click', (e) => {
     e.stopPropagation();
-    stageEl.classList.remove('collapsed');
-    try { localStorage.setItem(MUSE_COLLAPSED_STORE, '0'); } catch (_) {}
+    applyMuseCollapsed(false);
     museMotion.lastStageTx = -99999;
     scheduleLayoutMuseStage();
   });
@@ -8628,8 +8904,7 @@ function mountMuseHakimi() {
     e.preventDefault();
     e.stopPropagation();
     if (typeof abortHakimiSupervise === 'function') abortHakimiSupervise(true);
-    stageEl.classList.add('collapsed');
-    try { localStorage.setItem(MUSE_COLLAPSED_STORE, '1'); } catch (_) {}
+    applyMuseCollapsed(true);
     stopMuseMotionLoop();
     museMotion.lastStageTx = -99999;
     scheduleLayoutMuseStage();
@@ -9370,8 +9645,7 @@ function dispatchHakimiSupervise(badgeEl, meta, kind, opts) {
 
   // If user manually called Hakimi while collapsed, gently expand Hakimi first!
   if (manual && stageEl.classList.contains('collapsed')) {
-    stageEl.classList.remove('collapsed');
-    try { localStorage.setItem(MUSE_COLLAPSED_STORE, '0'); } catch (_) {}
+    applyMuseCollapsed(false);
     layoutMuseStageNow();
   }
 
@@ -10753,6 +11027,13 @@ window.__agySetUpdater = function(nextPort, nextToken) {
   const valid = normalizeTelemetryPort(nextPort);
   if (valid) window.__agyUpdaterPort = valid;
   if (typeof nextToken === 'string' && nextToken) window.__agyUpdaterToken = nextToken;
+  if (getUpdaterConnection()) {
+    void flushPendingDiskPrefs();
+    void flushPendingDiskWallpaper();
+    if (pendingWallpaperHydrate && !customWallpaperHydratedFromDisk) {
+      void hydrateCustomWallpaperFromIDB();
+    }
+  }
 };
 
 window.__agySetUpdateState = function(nextState) {
@@ -12497,9 +12778,9 @@ function openThemeMenu(anchorBtn) {
     el.classList.toggle('active', el.dataset.wp === curWp);
   });
   syncCustomWallpaperCardUI();
-  applySupervisorEnabled(readSupervisorEnabled());
-  applyWuhunEnabled(readWuhunEnabled());
-  applyAmbientEnabled(readAmbientEnabled());
+  applySupervisorEnabled(readSupervisorEnabled(), { persist: false });
+  applyWuhunEnabled(readWuhunEnabled(), { persist: false });
+  applyAmbientEnabled(readAmbientEnabled(), { persist: false });
   const r = anchorBtn.getBoundingClientRect();
   menu.classList.add('open');
   const w = menu.offsetWidth || 248;
@@ -17915,7 +18196,7 @@ function mountCodexRingAndTopTheme() {
     }
     btn.style.marginRight = themeHost.position === 'prepend' || themeHost.position === 'before' ? '6px' : '0';
     btn.style.marginLeft = themeHost.position === 'append' ? '6px' : '0';
-    applyThemeMode(readThemeMode());
+    applyThemeMode(readThemeMode(), { persist: false });
   }
 
   if (!window.__agyTelemetryStarted) {
@@ -18106,7 +18387,7 @@ window.__AGY_THEME__ = {
 window.__AGY_I18N__ = {
   refresh() {
     syncDarkAttribute();
-    applyWallpaperMode(readWallpaperMode());
+    applyWallpaperMode(readWallpaperMode(), { persist: false });
     scan(document.body);
     ensureObserver();
     mountCodexRingAndTopTheme();
@@ -18142,7 +18423,9 @@ if (!tryTriggerStageEntrance()) {
   }, 2500);
 }
 try {
-  if (!localStorage.getItem(WP_GEN_STORE)) {
+  if (typeof diskPrefsState.wallpaper === 'string' && diskPrefsState.wallpaper) {
+    localStorage.setItem(WP_GEN_STORE, '1');
+  } else if (!localStorage.getItem(WP_GEN_STORE)) {
     const prevWp = localStorage.getItem(WP_STORE);
     if (prevWp !== 'custom' && prevWp !== 'none') {
       localStorage.setItem(WP_STORE, 'hakimi-dream');
@@ -18151,8 +18434,8 @@ try {
   }
 } catch (_) {}
 syncDarkAttribute();
-applyThemeMode(readThemeMode());
-applyWallpaperMode(readWallpaperMode());
+applyThemeMode(readThemeMode(), { persist: false });
+applyWallpaperMode(readWallpaperMode(), { persist: false });
 hydrateCustomWallpaperFromIDB();
 scan(document.body);
 ensureObserver();
