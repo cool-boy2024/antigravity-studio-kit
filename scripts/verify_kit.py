@@ -159,7 +159,8 @@ def check_js_and_pulse():
         'const fs = require("node:fs");'
         'const js = fs.readFileSync(process.argv[1], "utf8");'
         'new Function("AGY_PHRASES", "AGY_TELEMETRY_PORT", "AGY_TELEMETRY_TOKEN", '
-        '"AGY_UPDATER_PORT", "AGY_UPDATER_TOKEN", "AGY_KIT_META", "AGY_UPDATE_STATE", js);'
+        '"AGY_UPDATER_PORT", "AGY_UPDATER_TOKEN", "AGY_KIT_META", "AGY_UPDATE_STATE", '
+        '"AGY_SAVED_PREFS", js);'
     )
     subprocess.run([node, "-e", check_iife, str(ROOT / "theme/dist/renderer.js")], check=True)
 
@@ -248,6 +249,296 @@ def check_js_and_pulse():
                 proc.kill()
                 proc.wait(timeout=5)
     print("[ok] JS syntax & gemini-pulse security verification passed")
+
+    check_injector_persistence(node)
+
+
+def check_injector_persistence(node):
+    """End-to-end test of injector/custom-theme-main.js disk persistence & cold restart."""
+    test_script = r"""
+const assert = require('node:assert/strict');
+const EventEmitter = require('node:events');
+const fs = require('node:fs');
+const http = require('node:http');
+const Module = require('node:module');
+const path = require('node:path');
+
+const injectorPath = path.resolve(process.argv[1]);
+const tempHome = path.resolve(process.argv[2]);
+const customRoot = path.join(tempHome, '.gemini', 'antigravity', 'custom_theme');
+const appDir = path.join(customRoot, 'app');
+
+fs.mkdirSync(appDir, { recursive: true });
+fs.writeFileSync(path.join(appDir, 'theme.css'), '/* test */\n', 'utf8');
+fs.writeFileSync(path.join(appDir, 'renderer.js'), '/* test renderer */\n', 'utf8');
+fs.writeFileSync(path.join(appDir, 'localization_dict.json'), '[]\n', 'utf8');
+fs.writeFileSync(
+  path.join(appDir, 'kit-meta.json'),
+  JSON.stringify({ version: '1.4.1', injectorVersion: 5, repo: 'cool-boy2024/antigravity-studio-kit', channel: 'github-releases' }),
+  'utf8'
+);
+// Seed fresh update cache so mount() never makes outbound GitHub API requests during test
+fs.writeFileSync(
+  path.join(customRoot, 'update-cache.json'),
+  JSON.stringify({ repo: 'cool-boy2024/antigravity-studio-kit', latestVersion: '1.4.1', checkedAt: Date.now() }),
+  'utf8'
+);
+
+// Mock electron module before loading custom-theme-main.js
+const origLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+  if (request === 'electron') {
+    return {
+      ipcMain: { handle() {} },
+      shell: { openExternal: async () => {} },
+    };
+  }
+  return origLoad.apply(this, arguments);
+};
+
+function createMockWebContents() {
+  const wc = new EventEmitter();
+  wc.destroyed = false;
+  wc.scripts = [];
+  wc.updaterPort = null;
+  wc.updaterToken = '';
+  wc.savedPrefs = null;
+  wc.isDestroyed = () => wc.destroyed;
+  wc.insertCSS = async () => 'css-key';
+  wc.reload = () => {};
+  wc.executeJavaScript = async (code) => {
+    wc.scripts.push(code);
+    const setUpd = code.match(/__agySetUpdater\((\d+),\s*"([^"]+)"\)/);
+    if (setUpd) {
+      wc.updaterPort = Number(setUpd[1]);
+      wc.updaterToken = setUpd[2];
+    }
+    const portMatch = code.match(/const AGY_UPDATER_PORT = ([^;]+);/);
+    const tokMatch = code.match(/const AGY_UPDATER_TOKEN = ([^;]+);/);
+    const prefsMatch = code.match(/const AGY_SAVED_PREFS = ([^;]+);/);
+    if (portMatch) {
+      const p = JSON.parse(portMatch[1]);
+      if (typeof p === 'number' && p > 0) wc.updaterPort = p;
+    }
+    if (tokMatch) {
+      const t = JSON.parse(tokMatch[1]);
+      if (typeof t === 'string' && t) wc.updaterToken = t;
+    }
+    if (prefsMatch) {
+      wc.savedPrefs = JSON.parse(prefsMatch[1]);
+    }
+    return 'OK';
+  };
+  return wc;
+}
+
+function waitFor(condFn, timeoutMs = 4000) {
+  return new Promise((resolve, reject) => {
+    const start = Date.now();
+    const tick = () => {
+      if (condFn()) { resolve(); return; }
+      if (Date.now() - start > timeoutMs) { reject(new Error('Timed out waiting for condition')); return; }
+      setTimeout(tick, 20);
+    };
+    tick();
+  });
+}
+
+function httpReq(port, method, reqPath, { headers = {}, body = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const reqHeaders = { Host: `127.0.0.1:${port}`, ...headers };
+    if (body !== null && reqHeaders['Content-Length'] === undefined) {
+      reqHeaders['Content-Length'] = Buffer.byteLength(body);
+    }
+    const req = http.request(
+      { hostname: '127.0.0.1', port, method, path: reqPath, headers: reqHeaders },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({
+          status: res.statusCode,
+          headers: res.headers,
+          body: Buffer.concat(chunks),
+        }));
+      }
+    );
+    req.on('error', reject);
+    if (body !== null) req.write(body);
+    req.end();
+  });
+}
+
+(async () => {
+  // --- Session 1 ---
+  const mod1 = require(injectorPath);
+  const wc1 = createMockWebContents();
+  mod1.attach(wc1);
+  wc1.emit('dom-ready');
+  await waitFor(() => wc1.updaterPort && wc1.updaterToken && wc1.savedPrefs !== null);
+
+  const port1 = wc1.updaterPort;
+  const tok1 = wc1.updaterToken;
+  const origin1 = 'https://127.0.0.1:41234';
+  assert.equal(wc1.savedPrefs.hasCustomWallpaper, false);
+
+  // 1. Missing token -> 401
+  let r = await httpReq(port1, 'GET', '/prefs');
+  assert.equal(r.status, 401, 'expected 401 without token');
+
+  // 2. Foreign Origin -> 403
+  r = await httpReq(port1, 'GET', '/prefs', {
+    headers: { Origin: 'https://evil.example', 'X-Agy-Kit-Token': tok1 },
+  });
+  assert.equal(r.status, 403, 'expected 403 for foreign origin');
+
+  // 3. Empty wallpaper -> 404
+  r = await httpReq(port1, 'GET', '/wallpaper', {
+    headers: { Origin: origin1, 'X-Agy-Kit-Token': tok1 },
+  });
+  assert.equal(r.status, 404, 'expected 404 when no custom wallpaper exists');
+
+  // 4. Non-image payload -> 400
+  r = await httpReq(port1, 'POST', '/wallpaper', {
+    headers: { Origin: origin1, 'X-Agy-Kit-Token': tok1, 'Content-Type': 'image/png' },
+    body: Buffer.from('not-an-image-payload', 'utf8'),
+  });
+  assert.equal(r.status, 400, 'expected 400 for spoofed non-image payload');
+
+  // 5. Upload valid PNG & read back verbatim
+  const pngBytes = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+    0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+    0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+    0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+    0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+    0x42, 0x60, 0x82,
+  ]);
+  r = await httpReq(port1, 'POST', '/wallpaper', {
+    headers: { Origin: origin1, 'X-Agy-Kit-Token': tok1, 'Content-Type': 'image/png' },
+    body: pngBytes,
+  });
+  assert.equal(r.status, 200, 'expected 200 for PNG upload');
+  assert.ok(fs.existsSync(path.join(customRoot, 'custom-wallpaper.png')));
+
+  r = await httpReq(port1, 'GET', '/wallpaper', {
+    headers: { Origin: origin1, 'X-Agy-Kit-Token': tok1 },
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers['content-type'], 'image/png');
+  assert.equal(r.headers['cache-control'], 'no-store');
+  assert.equal(r.headers['content-security-policy'], "default-src 'none'");
+  assert.ok(r.body.equals(pngBytes), 'PNG read-back bytes mismatch');
+
+  // 6. Switch to GIF -> auto-clean old .png
+  const gifBytes = Buffer.from([
+    0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00,
+    0x01, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0xff, 0xff, 0xff, 0x2c, 0x00, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x02, 0x44,
+    0x01, 0x00, 0x3b,
+  ]);
+  r = await httpReq(port1, 'POST', '/wallpaper', {
+    headers: { Origin: origin1, 'X-Agy-Kit-Token': tok1, 'Content-Type': 'image/gif' },
+    body: gifBytes,
+  });
+  assert.equal(r.status, 200, 'expected 200 for GIF upload');
+  assert.ok(fs.existsSync(path.join(customRoot, 'custom-wallpaper.gif')));
+  assert.equal(fs.existsSync(path.join(customRoot, 'custom-wallpaper.png')), false, 'old .png must be removed');
+
+  // 7. POST /prefs merge & whitelist validation
+  r = await httpReq(port1, 'POST', '/prefs', {
+    headers: { Origin: origin1, 'X-Agy-Kit-Token': tok1, 'Content-Type': 'application/json' },
+    body: Buffer.from(JSON.stringify({
+      theme: 'claude',
+      wallpaperAlpha: 84,
+      ambientEnabled: false,
+      supervisorEnabled: false,
+      wuhunEnabled: false,
+      museCollapsed: true,
+      customWallpaperFile: '../../../etc/passwd',
+      unexpectedKey: 'drop-me',
+    }), 'utf8'),
+  });
+  assert.equal(r.status, 200, 'expected 200 for POST /prefs');
+  const prefsDisk = JSON.parse(fs.readFileSync(path.join(customRoot, 'user-prefs.json'), 'utf8'));
+  assert.equal(prefsDisk.theme, 'claude');
+  assert.equal(prefsDisk.wallpaper, 'custom');
+  assert.equal(prefsDisk.wallpaperAlpha, 84);
+  assert.equal(prefsDisk.ambientEnabled, false);
+  assert.equal(prefsDisk.supervisorEnabled, false);
+  assert.equal(prefsDisk.wuhunEnabled, false);
+  assert.equal(prefsDisk.museCollapsed, true);
+  assert.equal(prefsDisk.customWallpaperFile, 'custom-wallpaper.gif');
+  assert.equal(prefsDisk.unexpectedKey, undefined);
+
+  r = await httpReq(port1, 'GET', '/prefs', {
+    headers: { Origin: origin1, 'X-Agy-Kit-Token': tok1 },
+  });
+  assert.equal(r.status, 200);
+  const prefsGet = JSON.parse(r.body.toString('utf8'));
+  assert.equal(prefsGet.ok, true);
+  assert.equal(prefsGet.prefs.theme, 'claude');
+  assert.equal(prefsGet.prefs.hasCustomWallpaper, true);
+
+  // Oversized /prefs (> 16 KB) -> 413
+  r = await httpReq(port1, 'POST', '/prefs', {
+    headers: { Origin: origin1, 'X-Agy-Kit-Token': tok1, 'Content-Type': 'application/json' },
+    body: Buffer.from(JSON.stringify({ theme: 'codex', pad: 'x'.repeat(20 * 1024) }), 'utf8'),
+  });
+  assert.equal(r.status, 413, 'expected 413 for oversized /prefs payload');
+
+  // Destroy session 1 cleanly (closes updaterServer)
+  wc1.destroyed = true;
+  wc1.emit('destroyed');
+  await new Promise((r) => setTimeout(r, 40));
+
+  // --- Session 2: simulate cold restart (fresh require + new random port/token) ---
+  delete require.cache[require.resolve(injectorPath)];
+  const mod2 = require(injectorPath);
+  const wc2 = createMockWebContents();
+  mod2.attach(wc2);
+  wc2.emit('dom-ready');
+  await waitFor(() => wc2.updaterPort && wc2.updaterToken && wc2.savedPrefs !== null);
+
+  assert.notEqual(wc2.updaterToken, tok1, 'restarted session should mint a new random token');
+  assert.equal(wc2.savedPrefs.theme, 'claude');
+  assert.equal(wc2.savedPrefs.wallpaper, 'custom');
+  assert.equal(wc2.savedPrefs.wallpaperAlpha, 84);
+  assert.equal(wc2.savedPrefs.ambientEnabled, false);
+  assert.equal(wc2.savedPrefs.supervisorEnabled, false);
+  assert.equal(wc2.savedPrefs.wuhunEnabled, false);
+  assert.equal(wc2.savedPrefs.museCollapsed, true);
+  assert.equal(wc2.savedPrefs.hasCustomWallpaper, true);
+  assert.equal(wc2.savedPrefs.customWallpaperMime, 'image/gif');
+
+  const origin2 = 'https://127.0.0.1:59876';
+  r = await httpReq(wc2.updaterPort, 'GET', '/wallpaper', {
+    headers: { Origin: origin2, 'X-Agy-Kit-Token': wc2.updaterToken },
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers['content-type'], 'image/gif');
+  assert.ok(r.body.equals(gifBytes), 'restarted session must read back exact GIF bytes');
+
+  wc2.destroyed = true;
+  wc2.emit('destroyed');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+"""
+    with tempfile.TemporaryDirectory(prefix="agy-injector-verify-") as tmp:
+        env = dict(os.environ)
+        env["HOME"] = tmp
+        env["USERPROFILE"] = tmp
+        subprocess.run(
+            [node, "-e", test_script, str(ROOT / "injector/custom-theme-main.js"), tmp],
+            env=env,
+            check=True,
+        )
+    print("[ok] Injector disk persistence, wallpaper validation & cold-restart test passed")
 
 
 def check_privacy_and_hygiene():

@@ -28,13 +28,44 @@ const assetDirs = [USER_ASSET_DIR, BUNDLED_ASSET_DIR];
 
 const CUSTOM_ROOT_DIR = path.join(os.homedir(), '.gemini', 'antigravity', 'custom_theme');
 const UPDATE_CACHE_FILE = path.join(CUSTOM_ROOT_DIR, 'update-cache.json');
+const USER_PREFS_FILE = path.join(CUSTOM_ROOT_DIR, 'user-prefs.json');
 
 const TELEMETRY_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'gemini-pulse', 'sidecars', 'pulse');
 const TELEMETRY_RUNTIME_FILE = path.join(TELEMETRY_DIR, 'runtime.json');
 const TELEMETRY_PORT_FILE = path.join(TELEMETRY_DIR, 'port.txt');
 
 const CHANNEL = 'custom-theme:set-mode:v1';
-const INJECTOR_VERSION = 4;
+const INJECTOR_VERSION = 5;
+const MAX_PREFS_BYTES = 16 * 1024; // 16 KB max for user-prefs.json POST payload
+const MAX_WALLPAPER_BYTES = 25 * 1024 * 1024; // 25 MB max for custom wallpaper binary
+const VALID_THEMES = new Set(['codex', 'claude', 'google', 'off']);
+const VALID_WALLPAPERS = new Set([
+    'hakimi-dream',
+    'hakimi-sky',
+    'obsidian-silk',
+    'glacier-glass',
+    'amber-dune',
+    'mist-jade',
+    'custom',
+    'none',
+]);
+const LEGACY_WP_MAP = {
+    'cyber-sakura': 'obsidian-silk',
+    'starlight-aurora': 'glacier-glass',
+    'crimson-eclipse': 'amber-dune',
+    'cloud-atelier': 'mist-jade',
+};
+const WALLPAPER_EXT_TO_MIME = {
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    avif: 'image/avif',
+    bmp: 'image/bmp',
+    svg: 'image/svg+xml',
+};
+const ALLOWED_WALLPAPER_MIMES = new Set(Object.values(WALLPAPER_EXT_TO_MIME));
+const CUSTOM_WALLPAPER_FILE_RE = /^custom-wallpaper\.(png|jpg|webp|gif|avif|bmp|svg)$/;
 const UPDATE_CHECK_TTL_MS = 30 * 60 * 1000; // 30 minutes (ETag 304 costs 0 GitHub API quota)
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const ALLOWED_DOWNLOAD_HOSTS = new Set([
@@ -227,6 +258,311 @@ function saveUpdateCache(data) {
         fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', 'utf8');
         fs.renameSync(tmp, UPDATE_CACHE_FILE);
     } catch (_) {}
+}
+
+function atomicWriteFile(targetPath, data, encoding) {
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    const tmp = `${targetPath}.tmp.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
+    try {
+        if (encoding) {
+            fs.writeFileSync(tmp, data, encoding);
+        } else {
+            fs.writeFileSync(tmp, data);
+        }
+        fs.renameSync(tmp, targetPath);
+    } catch (err) {
+        try {
+            if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+        } catch (_) {}
+        throw err;
+    }
+}
+
+function detectImageFormat(buf) {
+    if (!Buffer.isBuffer(buf) || buf.length < 2) return null;
+
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    if (
+        buf.length >= 8 &&
+        buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47 &&
+        buf[4] === 0x0D && buf[5] === 0x0A && buf[6] === 0x1A && buf[7] === 0x0A
+    ) {
+        return { ext: 'png', mime: 'image/png' };
+    }
+
+    // JPEG: FF D8 FF
+    if (buf.length >= 3 && buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) {
+        return { ext: 'jpg', mime: 'image/jpeg' };
+    }
+
+    // GIF: GIF87a / GIF89a
+    if (buf.length >= 6) {
+        const hdr6 = buf.subarray(0, 6).toString('ascii');
+        if (hdr6 === 'GIF87a' || hdr6 === 'GIF89a') {
+            return { ext: 'gif', mime: 'image/gif' };
+        }
+    }
+
+    // WebP: RIFF....WEBP
+    if (
+        buf.length >= 12 &&
+        buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buf.subarray(8, 12).toString('ascii') === 'WEBP'
+    ) {
+        return { ext: 'webp', mime: 'image/webp' };
+    }
+
+    // AVIF: ISO BMFF ftyp box with avif / avis brand
+    if (buf.length >= 12 && buf.subarray(4, 8).toString('ascii') === 'ftyp') {
+        const boxSize = buf.readUInt32BE(0);
+        const scanEnd = Math.min(buf.length, boxSize >= 12 ? Math.min(boxSize, 128) : 64);
+        const major = buf.subarray(8, 12).toString('ascii');
+        if (major === 'avif' || major === 'avis') {
+            return { ext: 'avif', mime: 'image/avif' };
+        }
+        for (let off = 16; off + 4 <= scanEnd; off += 4) {
+            const brand = buf.subarray(off, off + 4).toString('ascii');
+            if (brand === 'avif' || brand === 'avis') {
+                return { ext: 'avif', mime: 'image/avif' };
+            }
+        }
+    }
+
+    // BMP: BM
+    if (buf[0] === 0x42 && buf[1] === 0x4D) {
+        return { ext: 'bmp', mime: 'image/bmp' };
+    }
+
+    // SVG: UTF-8 text without NUL bytes starting with <svg after optional XML/comment/doctype prolog
+    if (buf.indexOf(0) === -1) {
+        let head = buf.subarray(0, Math.min(buf.length, 4096)).toString('utf8');
+        if (head.charCodeAt(0) === 0xFEFF) head = head.slice(1);
+        head = head.trimStart();
+        for (let i = 0; i < 8; i++) {
+            const stripped = head
+                .replace(/^<\?xml[\s\S]*?\?>\s*/i, '')
+                .replace(/^<!--[\s\S]*?-->\s*/, '')
+                .replace(/^<!DOCTYPE\s+svg[\s\S]*?>\s*/i, '')
+                .trimStart();
+            if (stripped === head) break;
+            head = stripped;
+        }
+        if (/^<svg(?:\s|>|\/)/i.test(head)) {
+            return { ext: 'svg', mime: 'image/svg+xml' };
+        }
+    }
+
+    return null;
+}
+
+function sanitizePrefsPatch(raw, { allowInternal = false } = {}) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out = {};
+
+    if (typeof raw.theme === 'string' && VALID_THEMES.has(raw.theme)) {
+        out.theme = raw.theme;
+    }
+    if (typeof raw.wallpaper === 'string') {
+        const mapped = LEGACY_WP_MAP[raw.wallpaper] || raw.wallpaper;
+        if (VALID_WALLPAPERS.has(mapped)) {
+            out.wallpaper = mapped;
+        }
+    }
+    if (typeof raw.wallpaperAlpha === 'number' && Number.isFinite(raw.wallpaperAlpha)) {
+        out.wallpaperAlpha = Math.max(20, Math.min(92, Math.round(raw.wallpaperAlpha)));
+    }
+    if (typeof raw.ambientEnabled === 'boolean') {
+        out.ambientEnabled = raw.ambientEnabled;
+    }
+    if (typeof raw.supervisorEnabled === 'boolean') {
+        out.supervisorEnabled = raw.supervisorEnabled;
+    }
+    if (typeof raw.wuhunEnabled === 'boolean') {
+        out.wuhunEnabled = raw.wuhunEnabled;
+    }
+    if (typeof raw.museCollapsed === 'boolean') {
+        out.museCollapsed = raw.museCollapsed;
+    }
+
+    if (allowInternal) {
+        if (
+            typeof raw.customWallpaperFile === 'string' &&
+            path.basename(raw.customWallpaperFile) === raw.customWallpaperFile &&
+            CUSTOM_WALLPAPER_FILE_RE.test(raw.customWallpaperFile)
+        ) {
+            out.customWallpaperFile = raw.customWallpaperFile;
+        }
+        if (typeof raw.customWallpaperMime === 'string' && ALLOWED_WALLPAPER_MIMES.has(raw.customWallpaperMime)) {
+            out.customWallpaperMime = raw.customWallpaperMime;
+        }
+        if (typeof raw.customWallpaperUpdatedAt === 'number' && Number.isFinite(raw.customWallpaperUpdatedAt) && raw.customWallpaperUpdatedAt >= 0) {
+            out.customWallpaperUpdatedAt = Math.round(raw.customWallpaperUpdatedAt);
+        }
+    }
+
+    return out;
+}
+
+function readUserPrefs() {
+    try {
+        if (!fs.existsSync(USER_PREFS_FILE)) return {};
+        const raw = fs.readFileSync(USER_PREFS_FILE, 'utf8');
+        return sanitizePrefsPatch(JSON.parse(raw), { allowInternal: true });
+    } catch (_) {
+        return {};
+    }
+}
+
+function resolveExistingCustomWallpaper(prefs) {
+    const p = prefs || readUserPrefs();
+    const candidates = [];
+    if (
+        typeof p.customWallpaperFile === 'string' &&
+        path.basename(p.customWallpaperFile) === p.customWallpaperFile &&
+        CUSTOM_WALLPAPER_FILE_RE.test(p.customWallpaperFile)
+    ) {
+        candidates.push(p.customWallpaperFile);
+    }
+
+    try {
+        if (fs.existsSync(CUSTOM_ROOT_DIR)) {
+            const files = fs.readdirSync(CUSTOM_ROOT_DIR)
+                .filter((name) => CUSTOM_WALLPAPER_FILE_RE.test(name) && !candidates.includes(name));
+            for (const name of files) candidates.push(name);
+        }
+    } catch (_) {}
+
+    for (const file of candidates) {
+        try {
+            const fullPath = path.join(CUSTOM_ROOT_DIR, file);
+            const resolvedDir = path.resolve(CUSTOM_ROOT_DIR);
+            const resolvedPath = path.resolve(fullPath);
+            if (!resolvedPath.startsWith(resolvedDir + path.sep)) continue;
+            const st = fs.statSync(resolvedPath);
+            if (!st.isFile() || st.size <= 0 || st.size > MAX_WALLPAPER_BYTES) continue;
+            const match = CUSTOM_WALLPAPER_FILE_RE.exec(file);
+            if (!match) continue;
+            const ext = match[1];
+            const mime = WALLPAPER_EXT_TO_MIME[ext];
+            if (!mime) continue;
+            return {
+                file,
+                fullPath: resolvedPath,
+                ext,
+                mime,
+                updatedAt: Math.round(st.mtimeMs || Date.now()),
+            };
+        } catch (_) {}
+    }
+    return null;
+}
+
+function buildClientPrefs() {
+    const stored = readUserPrefs();
+    const wpInfo = resolveExistingCustomWallpaper(stored);
+    const out = {};
+    if (stored.theme !== undefined) out.theme = stored.theme;
+    if (stored.wallpaper !== undefined) out.wallpaper = stored.wallpaper;
+    if (stored.wallpaperAlpha !== undefined) out.wallpaperAlpha = stored.wallpaperAlpha;
+    if (stored.ambientEnabled !== undefined) out.ambientEnabled = stored.ambientEnabled;
+    if (stored.supervisorEnabled !== undefined) out.supervisorEnabled = stored.supervisorEnabled;
+    if (stored.wuhunEnabled !== undefined) out.wuhunEnabled = stored.wuhunEnabled;
+    if (stored.museCollapsed !== undefined) out.museCollapsed = stored.museCollapsed;
+    out.hasCustomWallpaper = Boolean(wpInfo);
+    out.customWallpaperMime = wpInfo ? wpInfo.mime : '';
+    out.customWallpaperUpdatedAt = wpInfo ? (stored.customWallpaperUpdatedAt || wpInfo.updatedAt) : 0;
+    return out;
+}
+
+function saveUserPrefsMerge(patch, { allowInternal = false } = {}) {
+    const current = readUserPrefs();
+    const clean = sanitizePrefsPatch(patch, { allowInternal });
+    const merged = { ...current, ...clean };
+    atomicWriteFile(USER_PREFS_FILE, JSON.stringify(merged, null, 2) + '\n', 'utf8');
+    return buildClientPrefs();
+}
+
+function cleanupOldCustomWallpapers(keepFile) {
+    try {
+        if (!fs.existsSync(CUSTOM_ROOT_DIR)) return;
+        const entries = fs.readdirSync(CUSTOM_ROOT_DIR);
+        for (const name of entries) {
+            if (!CUSTOM_WALLPAPER_FILE_RE.test(name) || name === keepFile) continue;
+            try {
+                fs.unlinkSync(path.join(CUSTOM_ROOT_DIR, name));
+            } catch (_) {}
+        }
+    } catch (_) {}
+}
+
+function saveCustomWallpaperBuffer(buf) {
+    if (!Buffer.isBuffer(buf) || buf.length === 0) {
+        return { ok: false, status: 400, error: 'empty_body' };
+    }
+    if (buf.length > MAX_WALLPAPER_BYTES) {
+        return { ok: false, status: 413, error: 'wallpaper_too_large' };
+    }
+    const fmt = detectImageFormat(buf);
+    if (!fmt) {
+        return { ok: false, status: 400, error: 'unsupported_image_format' };
+    }
+    const fileName = `custom-wallpaper.${fmt.ext}`;
+    const targetPath = path.join(CUSTOM_ROOT_DIR, fileName);
+    atomicWriteFile(targetPath, buf);
+    cleanupOldCustomWallpapers(fileName);
+    const prefs = saveUserPrefsMerge(
+        {
+            wallpaper: 'custom',
+            customWallpaperFile: fileName,
+            customWallpaperMime: fmt.mime,
+            customWallpaperUpdatedAt: Date.now(),
+        },
+        { allowInternal: true }
+    );
+    return { ok: true, status: 200, prefs };
+}
+
+function readRequestBody(req, maxBytes) {
+    return new Promise((resolve, reject) => {
+        const clHeader = req.headers['content-length'];
+        if (clHeader !== undefined) {
+            const cl = Number(clHeader);
+            if (Number.isFinite(cl) && cl > maxBytes) {
+                const err = new Error('Payload too large');
+                err.code = 'PAYLOAD_TOO_LARGE';
+                req.resume();
+                reject(err);
+                return;
+            }
+        }
+        const chunks = [];
+        let total = 0;
+        let tooLarge = false;
+        req.on('data', (chunk) => {
+            total += chunk.length;
+            if (total > maxBytes) {
+                tooLarge = true;
+                chunks.length = 0;
+                return;
+            }
+            if (!tooLarge) chunks.push(chunk);
+        });
+        req.on('end', () => {
+            if (tooLarge) {
+                const err = new Error('Payload too large');
+                err.code = 'PAYLOAD_TOO_LARGE';
+                reject(err);
+                return;
+            }
+            resolve(Buffer.concat(chunks));
+        });
+        req.on('error', reject);
+        req.on('aborted', () => {
+            const err = new Error('Request aborted');
+            err.code = 'REQUEST_ABORTED';
+            reject(err);
+        });
+    });
 }
 
 function broadcastUpdateState(state) {
@@ -527,6 +863,88 @@ function ensureUpdaterServer() {
             res.end(JSON.stringify({ ok: true, url: target }));
             return;
         }
+        if (url.pathname === '/prefs' && req.method === 'GET') {
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify({ ok: true, prefs: buildClientPrefs() }));
+            return;
+        }
+        if (url.pathname === '/prefs' && req.method === 'POST') {
+            try {
+                const rawBuf = await readRequestBody(req, MAX_PREFS_BYTES);
+                let parsed;
+                try {
+                    parsed = JSON.parse(rawBuf.toString('utf8'));
+                } catch (_) {
+                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+                    res.end(JSON.stringify({ ok: false, error: 'invalid_json' }));
+                    return;
+                }
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+                    res.end(JSON.stringify({ ok: false, error: 'invalid_payload' }));
+                    return;
+                }
+                const prefs = saveUserPrefsMerge(parsed, { allowInternal: false });
+                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+                res.end(JSON.stringify({ ok: true, prefs }));
+            } catch (err) {
+                const isTooLarge = err && err.code === 'PAYLOAD_TOO_LARGE';
+                const headers = {
+                    'Content-Type': 'application/json; charset=utf-8',
+                    'Cache-Control': 'no-store',
+                };
+                if (isTooLarge) headers.Connection = 'close';
+                res.writeHead(isTooLarge ? 413 : 500, headers);
+                res.end(JSON.stringify({ ok: false, error: isTooLarge ? 'payload_too_large' : 'save_failed' }));
+            }
+            return;
+        }
+        if (url.pathname === '/wallpaper' && req.method === 'GET') {
+            const wpInfo = resolveExistingCustomWallpaper();
+            if (!wpInfo) {
+                res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+                res.end(JSON.stringify({ ok: false, error: 'wallpaper_not_found' }));
+                return;
+            }
+            try {
+                const data = fs.readFileSync(wpInfo.fullPath);
+                res.writeHead(200, {
+                    'Content-Type': wpInfo.mime,
+                    'Content-Length': String(data.length),
+                    'Cache-Control': 'no-store',
+                    'Content-Security-Policy': "default-src 'none'",
+                });
+                res.end(data);
+            } catch (_) {
+                res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+                res.end(JSON.stringify({ ok: false, error: 'wallpaper_read_failed' }));
+            }
+            return;
+        }
+        if (url.pathname === '/wallpaper' && req.method === 'POST') {
+            try {
+                const rawBuf = await readRequestBody(req, MAX_WALLPAPER_BYTES);
+                const result = saveCustomWallpaperBuffer(rawBuf);
+                res.writeHead(result.status, {
+                    'Content-Type': 'application/json; charset=utf-8',
+                    'Cache-Control': 'no-store',
+                });
+                res.end(JSON.stringify(result.ok
+                    ? { ok: true, prefs: result.prefs }
+                    : { ok: false, error: result.error }
+                ));
+            } catch (err) {
+                const isTooLarge = err && err.code === 'PAYLOAD_TOO_LARGE';
+                const headers = {
+                    'Content-Type': 'application/json; charset=utf-8',
+                    'Cache-Control': 'no-store',
+                };
+                if (isTooLarge) headers.Connection = 'close';
+                res.writeHead(isTooLarge ? 413 : 500, headers);
+                res.end(JSON.stringify({ ok: false, error: isTooLarge ? 'wallpaper_too_large' : 'save_failed' }));
+            }
+            return;
+        }
         res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ ok: false, error: 'not_found' }));
     });
@@ -736,6 +1154,7 @@ exports.attach = function attach(wc) {
             if (gen !== generation) return;
             if (wc.isDestroyed && wc.isDestroyed()) return;
             const kitMeta = readLocalKitMeta();
+            const savedPrefs = buildClientPrefs();
             await wc.insertCSS(css, { cssOrigin: 'user' });
             if (gen !== generation) return;
             if (wc.isDestroyed && wc.isDestroyed()) return;
@@ -748,6 +1167,7 @@ exports.attach = function attach(wc) {
                     const AGY_UPDATER_TOKEN = ${JSON.stringify(updaterToken)};
                     const AGY_KIT_META = ${JSON.stringify(kitMeta)};
                     const AGY_UPDATE_STATE = ${JSON.stringify(updateState)};
+                    const AGY_SAVED_PREFS = ${JSON.stringify(savedPrefs)};
                     ${js}
                 })()`,
                 true
