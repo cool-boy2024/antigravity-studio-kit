@@ -320,6 +320,44 @@ describe("wasteDetector - 7 red-light rules (positives & boundary negatives)", (
     assert.equal(ttlFinding.fixAction.payload.sampleTurns[0].cause, "ttl_idle_expired");
     assert.equal(ttlFinding.fixAction.payload.sampleTurns[0].gapSec, 900);
     assert.ok(ttlFinding.message.includes("空闲超时导致云端缓存过期"));
+
+    // Classify isolated large-context (>=150K) short-gap miss that recovers >=85% on next turn (same model)
+    // as cloud_transient_eviction instead of local prefix mutation
+    const evictRes = runWasteAudit({
+      snapshot: {
+        turns: [
+          { conversationId: "c1", stepIndex: 10, timestampMs: baseTs, model: "gemini-4-neon-high", freshInputTokens: 15693, cacheReadTokens: 259671 },
+          { conversationId: "c1", stepIndex: 11, timestampMs: baseTs + 12 * 1000, model: "gemini-4-neon-high", freshInputTokens: 291210, cacheReadTokens: 0 },
+          { conversationId: "c1", stepIndex: 12, timestampMs: baseTs + 40 * 1000, model: "gemini-4-neon-high", freshInputTokens: 3743, cacheReadTokens: 288548 }
+        ]
+      }
+    });
+    const evictFinding = evictRes.findings.find((f) => f.ruleId === "WASTE_CACHE_BUST");
+    assert.ok(evictFinding);
+    assert.equal(evictFinding.severity, "high");
+    assert.equal(evictFinding.fixAction.payload.transientEvictionCount, 1);
+    assert.equal(evictFinding.fixAction.payload.prefixMutatedCount, 0);
+    assert.equal(evictFinding.fixAction.payload.ttlExpiredCount, 0);
+    assert.equal(evictFinding.fixAction.payload.sampleTurns[0].cause, "cloud_transient_eviction");
+    assert.equal(evictFinding.fixAction.payload.sampleTurns[0].nextPct, 98.7);
+    assert.ok(evictFinding.message.includes("偶发驱逐"));
+
+    // Boundary: model hot-switch at >=150K MUST remain prefix_mutated (critical) even if next turn recovers
+    const modelSwitchRes = runWasteAudit({
+      snapshot: {
+        turns: [
+          { conversationId: "c1", stepIndex: 10, timestampMs: baseTs, model: "gemini-4-neon-high", freshInputTokens: 10000, cacheReadTokens: 190000 },
+          { conversationId: "c1", stepIndex: 11, timestampMs: baseTs + 15 * 1000, model: "gemini-4-carbon-high", freshInputTokens: 210000, cacheReadTokens: 0 },
+          { conversationId: "c1", stepIndex: 12, timestampMs: baseTs + 30 * 1000, model: "gemini-4-carbon-high", freshInputTokens: 3000, cacheReadTokens: 207000 }
+        ]
+      }
+    });
+    const msFinding = modelSwitchRes.findings.find((f) => f.ruleId === "WASTE_CACHE_BUST");
+    assert.ok(msFinding);
+    assert.equal(msFinding.severity, "critical");
+    assert.equal(msFinding.fixAction.payload.prefixMutatedCount, 1);
+    assert.equal(msFinding.fixAction.payload.transientEvictionCount, 0);
+    assert.equal(msFinding.fixAction.payload.sampleTurns[0].cause, "prefix_mutated");
   });
 
   it("Rule 1 (WASTE_CACHE_BUST): does NOT trigger after compaction reset or across different sessions", () => {

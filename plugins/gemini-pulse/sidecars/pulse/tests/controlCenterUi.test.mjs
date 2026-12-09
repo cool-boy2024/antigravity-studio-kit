@@ -263,6 +263,25 @@ describe("Control Center UI interactions for WASTE_CACHE_BUST & WASTE_AGENT_LOOP
     assert.ok(!copied.includes("disabled-one"));
     assert.ok(copied.includes("theme-canvas(SessionStart)"));
 
+    // Verify cloud_transient_eviction cause formatting in copied prompt
+    const evictAudit = runWasteAudit({
+      snapshot: {
+        turns: [
+          { conversationId: "c2", stepIndex: 1, timestampMs: baseTs, model: "gemini-4-neon-high", freshInputTokens: 15000, cacheReadTokens: 260000 },
+          { conversationId: "c2", stepIndex: 2, timestampMs: baseTs + 12 * 1000, model: "gemini-4-neon-high", freshInputTokens: 290000, cacheReadTokens: 0 },
+          { conversationId: "c2", stepIndex: 3, timestampMs: baseTs + 40 * 1000, model: "gemini-4-neon-high", freshInputTokens: 3500, cacheReadTokens: 288000 }
+        ]
+      }
+    });
+    const evictFinding = evictAudit.findings.find((f) => f.ruleId === "WASTE_CACHE_BUST");
+    assert.ok(evictFinding);
+    await h.sandbox.handleFindingFix(evictFinding);
+    const evictCopied = h.copiedTexts.at(-1);
+    assert.ok(evictCopied.includes("大上下文云端偶发驱逐 1 次"));
+    assert.ok(evictCopied.includes("下轮已恢复 98.8%"));
+    // Restore original finding preview state for subsequent assertions
+    await h.sandbox.handleFindingFix(finding);
+
     assert.equal(h.ccState.cacheBustPromptPreview.visible, true);
     assert.equal(h.ccState.cacheBustPromptPreview.copied, true);
     assert.equal(h.scrolledIds[0]?.id, "agy-cc-cache-bust-preview");

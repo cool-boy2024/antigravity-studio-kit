@@ -8,6 +8,8 @@ export const DEFAULT_AUDIT_THRESHOLDS = Object.freeze({
   cacheBustDropToPct: 15,
   cacheBustWasteFactor: 0.9,
   cacheBustTtlSec: 300,
+  cacheBustRecoveryHitPct: 85,
+  cacheBustLargeCtxTokens: 150000,
 
   // Rule 2: WASTE_EAGER_MCP
   mcpRecentTurnsWindow: 10,
@@ -212,12 +214,50 @@ function detectCacheBust(turns, compactionEvents, t) {
       const prevTs = Number(prev.timestampMs || 0);
       const currTs = Number(curr.timestampMs || 0);
       const gapSec = (prevTs > 0 && currTs >= prevTs) ? Math.round((currTs - prevTs) / 1000) : null;
-      const cause = (gapSec !== null && gapSec > t.cacheBustTtlSec) ? "ttl_idle_expired" : "prefix_mutated";
+
+      // Inspect immediately following turn to detect transient cloud eviction / replica drift
+      // (single-turn 0% drop under large context >=150K with same model, immediately recovering >=85% on next turn)
+      let nextCacheHitPct = null;
+      let isTransientCloudEviction = false;
+      const sameModelPrevCurr = !prev.model || !curr.model || prev.model === curr.model;
+      if (
+        (gapSec === null || gapSec <= t.cacheBustTtlSec) &&
+        currTotalIn >= t.cacheBustLargeCtxTokens &&
+        sameModelPrevCurr &&
+        i + 1 < plannerTurns.length
+      ) {
+        const next = plannerTurns[i + 1];
+        const sameConvNext = next &&
+          next.isNewSession !== true &&
+          (next.conversationId || "") === cid &&
+          next.postCompaction !== true &&
+          next.isCompactionReset !== true;
+        let compactedAfter = false;
+        if (sameConvNext && typeof curr.stepIndex === "number" && typeof next.stepIndex === "number") {
+          compactedAfter = cList.some(
+            (ce) => typeof ce.stepIndex === "number" && ce.stepIndex > curr.stepIndex && ce.stepIndex < next.stepIndex
+          );
+        }
+        const sameModelCurrNext = sameConvNext && (!curr.model || !next.model || curr.model === next.model);
+        if (sameConvNext && !compactedAfter && sameModelCurrNext) {
+          const nHit = getTurnCacheHitPct(next);
+          if (nHit >= t.cacheBustRecoveryHitPct) {
+            nextCacheHitPct = Number(nHit.toFixed(1));
+            isTransientCloudEviction = true;
+          }
+        }
+      }
+
+      const cause = (gapSec !== null && gapSec > t.cacheBustTtlSec)
+        ? "ttl_idle_expired"
+        : (isTransientCloudEviction ? "cloud_transient_eviction" : "prefix_mutated");
+
       evidence.push({
         stepIndex: curr.stepIndex ?? i,
         turnIndex: curr.turnIndex ?? i + 1,
         prevCacheHitPct: Number(prevHitPct.toFixed(1)),
         currCacheHitPct: Number(currHitPct.toFixed(1)),
+        ...(nextCacheHitPct !== null ? { nextCacheHitPct } : {}),
         freshInputTokens: currFreshIn,
         wastedTokens: wasted,
         gapSec,
@@ -229,19 +269,32 @@ function detectCacheBust(turns, compactionEvents, t) {
   if (evidence.length === 0) return null;
 
   const ttlExpiredCount = evidence.filter((e) => e.cause === "ttl_idle_expired").length;
-  const prefixMutatedCount = evidence.length - ttlExpiredCount;
+  const transientEvictionCount = evidence.filter((e) => e.cause === "cloud_transient_eviction").length;
+  const prefixMutatedCount = evidence.length - ttlExpiredCount - transientEvictionCount;
   const ttlMins = Math.max(1, Math.round(t.cacheBustTtlSec / 60));
+  const largeCtxK = Math.round(t.cacheBustLargeCtxTokens / 1000);
 
   let message;
   let suggestion;
   let fixLabel;
-  if (prefixMutatedCount === 0 && ttlExpiredCount > 0) {
+  if (prefixMutatedCount === 0 && transientEvictionCount === 0 && ttlExpiredCount > 0) {
     message = `检测到 ${ttlExpiredCount} 次长对话空闲超时导致云端缓存过期（相邻间隔 > ${ttlMins} 分钟），命中率骤降至 <${t.cacheBustDropToPct}%，被迫全价重算约 ${wastedTokens.toLocaleString()} tokens。`;
     suggestion = `高上下文会话暂离超过 ${ttlMins} 分钟后云端缓存会自动过期，建议回来后先生成交接摘要再开新对话，避免为整段历史付全价 Fresh。`;
     fixLabel = "复制排障指令交给 AI";
-  } else if (ttlExpiredCount > 0 && prefixMutatedCount > 0) {
-    message = `检测到 ${evidence.length} 次缓存失效（${prefixMutatedCount} 次为 ${ttlMins} 分钟内疑似前缀变动击穿，${ttlExpiredCount} 次为空闲超时过期），白烧约 ${wastedTokens.toLocaleString()} tokens（12.5 倍价差）。`;
-    suggestion = `短间隔击穿请排查 Rules/Hooks/MCP 动态注入或中途切工具；长对话暂离超 ${ttlMins} 分钟回来建议直接用交接摘要开新会话。`;
+  } else if (prefixMutatedCount === 0 && transientEvictionCount > 0 && ttlExpiredCount === 0) {
+    message = `检测到 ${transientEvictionCount} 次超大上下文（>=${largeCtxK}K）下的云端隐式缓存偶发驱逐 / 副本漂移（下一轮均已自动恢复 >=${t.cacheBustRecoveryHitPct}% 命中，非本地前缀污染），重算约 ${wastedTokens.toLocaleString()} tokens。`;
+    suggestion = `单轮归零后下一轮即恢复高命中通常为超大前缀云端副本漂移或 KV 驱逐，建议在 150K–180K 内主动 /compact 以降低驱逐概率与单次重算成本。`;
+    fixLabel = "复制排障指令交给 AI";
+  } else if (prefixMutatedCount === 0 && transientEvictionCount > 0 && ttlExpiredCount > 0) {
+    message = `检测到 ${evidence.length} 次云端缓存失效（${ttlExpiredCount} 次空闲超时过期，${transientEvictionCount} 次大上下文偶发驱逐/副本漂移且下轮恢复 >=${t.cacheBustRecoveryHitPct}%，未见本地前缀持续污染），重算约 ${wastedTokens.toLocaleString()} tokens。`;
+    suggestion = `长对话暂离超 ${ttlMins} 分钟回来建议先摘要开新窗；连续作业接近 150K–180K 时主动 /compact，避免超大 KV 被云端提前驱逐。`;
+    fixLabel = "复制排障指令交给 AI";
+  } else if (prefixMutatedCount > 0 && (ttlExpiredCount > 0 || transientEvictionCount > 0)) {
+    const parts = [`${prefixMutatedCount} 次为 ${ttlMins} 分钟内疑似前缀变动击穿`];
+    if (ttlExpiredCount > 0) parts.push(`${ttlExpiredCount} 次为空闲超时过期`);
+    if (transientEvictionCount > 0) parts.push(`${transientEvictionCount} 次为大上下文偶发驱逐`);
+    message = `检测到 ${evidence.length} 次缓存失效（${parts.join("，")}），白烧约 ${wastedTokens.toLocaleString()} tokens（12.5 倍价差）。`;
+    suggestion = `短间隔击穿请排查 Rules/Hooks/MCP 动态注入或中途切模型；长对话暂离超 ${ttlMins} 分钟建议先摘要开新会话，并控制在 150K–180K 内主动 /compact。`;
     fixLabel = "复制排障指令交给 AI";
   } else {
     message = `检测到 ${evidence.length} 次前缀缓存击穿，命中率自 >=${t.cacheBustPrevHitPct}% 骤降至 <${t.cacheBustDropToPct}%，白烧约 ${wastedTokens.toLocaleString()} tokens（12.5 倍价差）。`;
@@ -264,12 +317,14 @@ function detectCacheBust(turns, compactionEvents, t) {
       payload: {
         bustCount: evidence.length,
         ttlExpiredCount,
+        transientEvictionCount,
         prefixMutatedCount,
         wastedTokens,
         sampleTurns: evidence.slice(-5).map((e) => ({
           turnIndex: e.turnIndex,
           prevPct: e.prevCacheHitPct,
           currPct: e.currCacheHitPct,
+          ...(e.nextCacheHitPct != null ? { nextPct: e.nextCacheHitPct } : {}),
           fresh: e.freshInputTokens,
           gapSec: e.gapSec,
           cause: e.cause
@@ -1072,7 +1127,13 @@ function buildHakimiAlert(findings) {
   const ruleIds = hit.map((f) => f.ruleId);
   const snippets = [];
   if (ruleIds.includes("WASTE_CACHE_BUST")) {
-    snippets.push("前缀缓存被击穿了喵！Fresh 输入贵 12.5 倍，快把变动内容挪到消息末尾");
+    const cbFinding = hit.find((f) => f.ruleId === "WASTE_CACHE_BUST");
+    const hasPrefixMutation = Number(cbFinding?.fixAction?.payload?.prefixMutatedCount ?? 1) > 0;
+    snippets.push(
+      hasPrefixMutation
+        ? "前缀缓存被击穿了喵！Fresh 输入贵 12.5 倍，快把变动内容挪到消息末尾"
+        : "高上下文缓存出现云端过期或偶发驱逐喵！建议在 150K–180K 内及时 /compact 避免重算"
+    );
   }
   if (ruleIds.includes("WASTE_AGENT_LOOP")) {
     snippets.push("Agent 正在原地打转空烧额度！建议立刻暂停并换个切入点");

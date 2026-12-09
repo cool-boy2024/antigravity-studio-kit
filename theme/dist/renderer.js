@@ -16022,6 +16022,7 @@ async function handleFindingFix(finding) {
     const p = act.payload || {};
     const bustCount = Number(p.bustCount || finding.occurrences || 0);
     const ttlCnt = Number(p.ttlExpiredCount || 0);
+    const evictCnt = Number(p.transientEvictionCount || 0);
     const mutCnt = Number(p.prefixMutatedCount || 0);
     const fmtGap = (sec) => {
       if (sec === null || sec === undefined || !Number.isFinite(Number(sec))) return '';
@@ -16033,14 +16034,18 @@ async function handleFindingFix(finding) {
           const gapText = fmtGap(s.gapSec);
           const causeTag = s.cause === 'ttl_idle_expired'
             ? '疑似空闲超 5 分钟 TTL 过期'
-            : (s.cause === 'prefix_mutated' ? '短间隔疑似前缀变动击穿' : '');
+            : (s.cause === 'cloud_transient_eviction'
+              ? ('大上下文下云端缓存偶发驱逐/副本漂移' + (s.nextPct != null ? ('（下轮已恢复 ' + s.nextPct + '%）') : ''))
+              : (s.cause === 'prefix_mutated' ? '短间隔疑似前缀变动击穿' : ''));
           const meta = [gapText ? ('间隔 ' + gapText) : '', causeTag].filter(Boolean).join(' · ');
           return '  - 第 ' + s.turnIndex + ' 轮：缓存命中率 ' + s.prevPct + '% → ' + s.currPct + '%（重算 Fresh ' + fmtCompact(s.fresh) + ' tok' + (meta ? ('，' + meta) : '') + '）';
         }).join('\n')
       : '  - 多次出现连续轮次命中率由 >=70% 骤降至 <15%';
-    const causeSummary = (ttlCnt > 0 || mutCnt > 0)
-      ? ('（其中前缀变动击穿 ' + mutCnt + ' 次，空闲超时过期 ' + ttlCnt + ' 次）')
-      : '';
+    const causeParts = [];
+    if (mutCnt > 0 || (ttlCnt > 0 && evictCnt === 0)) causeParts.push('前缀变动击穿 ' + mutCnt + ' 次');
+    if (ttlCnt > 0 || (mutCnt > 0 && evictCnt === 0)) causeParts.push('空闲超时过期 ' + ttlCnt + ' 次');
+    if (evictCnt > 0) causeParts.push('大上下文云端偶发驱逐 ' + evictCnt + ' 次');
+    const causeSummary = causeParts.length ? ('（其中' + causeParts.join('，') + '）') : '';
     const activeMcps = (vm.mcpServers || []).filter((s) => !s.disabled).map((s) => s.name + (s.eager ? '[eager]' : '[lazy]'));
     const hookedPlugins = (vm.plugins || []).filter((pl) => pl.enabled !== false && Array.isArray(pl.hooks) && pl.hooks.length).map((pl) => pl.name + '(' + pl.hooks.join('/') + ')');
     const promptText =
