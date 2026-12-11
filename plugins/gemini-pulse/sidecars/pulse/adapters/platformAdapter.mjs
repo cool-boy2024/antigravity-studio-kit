@@ -3427,6 +3427,104 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
     return { merged, added };
   }
 
+  _isExcludedSyncName(name) {
+    const excluded = new Set([".DS_Store", "Thumbs.db", "runtime.json", "port.txt", ".git", "__pycache__"]);
+    return excluded.has(name) || name.endsWith(".pyc") || name.endsWith(".pyo");
+  }
+
+  _listMissingTreeRelPaths(srcDir, dstDir, relPrefix = "") {
+    const missing = [];
+    if (!isExistingDir(srcDir) || !isExistingDir(dstDir)) return missing;
+    let entries = [];
+    try {
+      entries = readdirSync(srcDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    } catch {
+      return missing;
+    }
+    for (const ent of entries) {
+      if (this._isExcludedSyncName(ent.name)) continue;
+      const srcPath = join(srcDir, ent.name);
+      const dstPath = join(dstDir, ent.name);
+      const rel = relPrefix ? `${relPrefix}/${ent.name}` : ent.name;
+      if (isDirectoryEntry(srcDir, ent)) {
+        if (!existsSync(dstPath)) {
+          // Walk inside so we only count real files
+          const sub = this._collectAllSyncFiles(srcPath, rel);
+          missing.push(...sub);
+        } else if (isExistingDir(dstPath)) {
+          missing.push(...this._listMissingTreeRelPaths(srcPath, dstPath, rel));
+        }
+      } else {
+        try {
+          if (!statSync(srcPath).isFile()) continue;
+        } catch {
+          continue;
+        }
+        if (!existsSync(dstPath)) missing.push(rel);
+      }
+    }
+    return missing;
+  }
+
+  _collectAllSyncFiles(srcDir, relPrefix = "") {
+    const out = [];
+    let entries = [];
+    try {
+      entries = readdirSync(srcDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    } catch {
+      return out;
+    }
+    for (const ent of entries) {
+      if (this._isExcludedSyncName(ent.name)) continue;
+      const srcPath = join(srcDir, ent.name);
+      const rel = relPrefix ? `${relPrefix}/${ent.name}` : ent.name;
+      if (isDirectoryEntry(srcDir, ent)) {
+        out.push(...this._collectAllSyncFiles(srcPath, rel));
+      } else {
+        try {
+          if (statSync(srcPath).isFile()) out.push(rel);
+        } catch {}
+      }
+    }
+    return out;
+  }
+
+  _backfillMissingTreeFiles(srcDir, dstDir) {
+    const missing = this._listMissingTreeRelPaths(srcDir, dstDir);
+    let copied = 0;
+    for (const rel of missing) {
+      const srcFile = join(srcDir, ...rel.split("/"));
+      const dstFile = join(dstDir, ...rel.split("/"));
+      if (existsSync(dstFile)) continue;
+      mkdirSync(dirname(dstFile), { recursive: true });
+      copyFileSync(srcFile, dstFile);
+      copied += 1;
+    }
+    return copied;
+  }
+
+  _relocateTildeValue(val, officialHome, previewHome) {
+    if (typeof val !== "string" || !val.startsWith("~/")) return val;
+    const rel = val.slice(2);
+    const offCand = join(officialHome, rel);
+    const preCand = join(previewHome, rel);
+    if (existsSync(offCand) && !existsSync(preCand)) {
+      return offCand;
+    }
+    return val;
+  }
+
+  _relocateMcpEntry(entry, officialHome, previewHome) {
+    const cloned = JSON.parse(JSON.stringify(entry));
+    if (!cloned || typeof cloned !== "object" || Array.isArray(cloned)) return cloned;
+    if ("command" in cloned) cloned.command = this._relocateTildeValue(cloned.command, officialHome, previewHome);
+    if ("cwd" in cloned) cloned.cwd = this._relocateTildeValue(cloned.cwd, officialHome, previewHome);
+    if (Array.isArray(cloned.args)) {
+      cloned.args = cloned.args.map((a) => this._relocateTildeValue(a, officialHome, previewHome));
+    }
+    return cloned;
+  }
+
   getOfficialSyncPlan(opts = {}) {
     const { officialHome, previewHome } = this._resolveOfficialSyncHomes(opts);
     const sameHome = Boolean(officialHome && previewHome && officialHome === previewHome);
@@ -3438,8 +3536,11 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
 
     const pending = {
       plugins: [],
+      pluginBins: [],
       pluginEnables: [],
+      builtinPluginEnables: [],
       skills: [],
+      skillBackfills: [],
       globalSkills: [],
       rules: [],
       workflows: [],
@@ -3470,19 +3571,30 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
 
     const offCfg = join(offGemini, "config");
     const preCfg = join(preGemini, "config");
+    const offPluginBin = join(offGemini, "antigravity", "plugin_bin");
+    const prePluginBin = join(preGemini, "antigravitycommunitypreview", "plugin_bin");
 
-    // 1. Plugins directories
+    // 1. Plugins directories + matching CLI binaries in plugin_bin
     const offPluginsDir = join(offCfg, "plugins");
     const prePluginsDir = join(preCfg, "plugins");
+    const knownPluginNames = new Set();
     if (isExistingDir(offPluginsDir)) {
       try {
         for (const ent of readdirSync(offPluginsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
           if (ent.name.startsWith(".") || !isDirectoryEntry(offPluginsDir, ent)) continue;
-          if (PROTECTED_PLUGIN_IDS.includes(ent.name) || existsSync(join(prePluginsDir, ent.name))) {
+          if (PROTECTED_PLUGIN_IDS.includes(ent.name)) {
             skipped.plugins.push(ent.name);
             continue;
           }
-          pending.plugins.push(ent.name);
+          knownPluginNames.add(ent.name);
+          if (existsSync(join(prePluginsDir, ent.name))) {
+            skipped.plugins.push(ent.name);
+          } else {
+            pending.plugins.push(ent.name);
+          }
+          if (isExistingDir(join(offPluginBin, ent.name)) && !existsSync(join(prePluginBin, ent.name))) {
+            pending.pluginBins.push(ent.name);
+          }
         }
       } catch {}
     }
@@ -3494,10 +3606,17 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
     const prePlugMap = preConfigDoc && typeof preConfigDoc.plugins === "object" && !Array.isArray(preConfigDoc.plugins) ? preConfigDoc.plugins : {};
     for (const pname of Object.keys(offPlugMap).sort()) {
       if (PROTECTED_PLUGIN_IDS.includes(pname)) continue;
-      if (!(pname in prePlugMap)) pending.pluginEnables.push(pname);
+      if (!(pname in prePlugMap)) {
+        pending.pluginEnables.push(pname);
+        const val = offPlugMap[pname];
+        const isEnabled = !(val && typeof val === "object" && val.enabled === false);
+        if (isEnabled && !knownPluginNames.has(pname)) {
+          pending.builtinPluginEnables.push(pname);
+        }
+      }
     }
 
-    // 3. Skills & global_skills
+    // 3. Skills & global_skills (with additive multi-file asset backfill)
     for (const [key, rel, disRel] of [
       ["skills", "skills", ".skills-disabled"],
       ["globalSkills", "global_skills", ".global-skills-disabled"]
@@ -3511,7 +3630,18 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
             if (ent.name.startsWith(".")) continue;
             const isDir = isDirectoryEntry(offSdir, ent);
             if (!isDir && !(ent.isFile() && ent.name.endsWith(".md"))) continue;
-            if (existsSync(join(preSdir, ent.name)) || existsSync(join(preDis, ent.name))) {
+            if (existsSync(join(preDis, ent.name))) {
+              if (key === "skills") skipped.skills.push(ent.name);
+              continue;
+            }
+            if (existsSync(join(preSdir, ent.name))) {
+              if (key === "skills" && isDir && isExistingDir(join(preSdir, ent.name))) {
+                const missingSub = this._listMissingTreeRelPaths(join(offSdir, ent.name), join(preSdir, ent.name));
+                if (missingSub.length > 0) {
+                  pending.skillBackfills.push(ent.name);
+                  continue;
+                }
+              }
               if (key === "skills") skipped.skills.push(ent.name);
               continue;
             }
@@ -3604,7 +3734,9 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
 
     const totalPending =
       pending.plugins.length +
+      pending.builtinPluginEnables.length +
       pending.skills.length +
+      pending.skillBackfills.length +
       pending.globalSkills.length +
       pending.rules.length +
       pending.workflows.length +
@@ -3632,8 +3764,11 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
 
     const synced = {
       plugins: [],
+      pluginBins: [],
       pluginEnables: [],
+      builtinPluginEnables: [],
       skills: [],
+      skillBackfills: [],
       globalSkills: [],
       rules: [],
       workflows: [],
@@ -3665,26 +3800,32 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
     const preGemini = join(previewHome, ".gemini");
     const offCfg = join(offGemini, "config");
     const preCfg = join(preGemini, "config");
+    const offPluginBin = join(offGemini, "antigravity", "plugin_bin");
+    const prePluginBin = join(preGemini, "antigravitycommunitypreview", "plugin_bin");
     mkdirSync(preCfg, { recursive: true });
 
-    const excludedNames = new Set([".DS_Store", "Thumbs.db", "runtime.json", "port.txt", ".git", "__pycache__"]);
-    const copyFilter = (src) => {
-      const b = basename(src);
-      if (excludedNames.has(b) || b.endsWith(".pyc") || b.endsWith(".pyo")) return false;
-      return true;
-    };
+    const copyFilter = (src) => !this._isExcludedSyncName(basename(src));
     const copyDirSafe = (src, dst) => {
       mkdirSync(dirname(dst), { recursive: true });
       cpSync(src, dst, { recursive: true, force: false, errorOnExist: false, dereference: true, filter: copyFilter });
     };
 
-    // 1. Copy plugins
+    // 1. Copy plugins & matching plugin_bin CLI binaries
     for (const pname of plan.pending.plugins) {
       try {
         copyDirSafe(join(offCfg, "plugins", pname), join(preCfg, "plugins", pname));
         synced.plugins.push(pname);
       } catch (err) {
         errors.push(`plugin:${pname}: ${err?.message || err}`);
+      }
+    }
+
+    for (const pname of plan.pending.pluginBins) {
+      try {
+        copyDirSafe(join(offPluginBin, pname), join(prePluginBin, pname));
+        synced.pluginBins.push(pname);
+      } catch (err) {
+        errors.push(`plugin_bin:${pname}: ${err?.message || err}`);
       }
     }
 
@@ -3705,6 +3846,9 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
           const val = offPlugMap[pname];
           nextDoc.plugins[pname] = val && typeof val === "object" ? JSON.parse(JSON.stringify(val)) : { enabled: true };
           synced.pluginEnables.push(pname);
+          if (plan.pending.builtinPluginEnables.includes(pname)) {
+            synced.builtinPluginEnables.push(pname);
+          }
           changed = true;
         }
         for (const pname of synced.plugins) {
@@ -3732,7 +3876,7 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
       }
     }
 
-    // 3. Copy standalone skills & global_skills
+    // 3. Copy standalone skills, global_skills & additive multi-file asset backfills
     for (const [key, rel] of [
       ["skills", "skills"],
       ["globalSkills", "global_skills"]
@@ -3751,6 +3895,15 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
         } catch (err) {
           errors.push(`${key}:${sname}: ${err?.message || err}`);
         }
+      }
+    }
+
+    for (const sname of plan.pending.skillBackfills) {
+      try {
+        const copiedFiles = this._backfillMissingTreeFiles(join(offCfg, "skills", sname), join(preCfg, "skills", sname));
+        if (copiedFiles > 0) synced.skillBackfills.push(sname);
+      } catch (err) {
+        errors.push(`skillBackfill:${sname}: ${err?.message || err}`);
       }
     }
 
@@ -3786,7 +3939,7 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
       }
     }
 
-    // 5. Merge mcp_config.json
+    // 5. Merge mcp_config.json (with ~/ path relocation for overridden Preview HOME)
     if (plan.pending.mcpServers.length > 0) {
       try {
         const offMcpDoc = existsSync(join(offCfg, "mcp_config.json")) ? readJsonSafe(join(offCfg, "mcp_config.json"), {}) : {};
@@ -3803,7 +3956,7 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
         }
         for (const sname of plan.pending.mcpServers) {
           if (!(sname in nextDoc[mapKey]) && sname in offMcpMap) {
-            nextDoc[mapKey][sname] = JSON.parse(JSON.stringify(offMcpMap[sname]));
+            nextDoc[mapKey][sname] = this._relocateMcpEntry(offMcpMap[sname], officialHome, previewHome);
             synced.mcpServers.push(sname);
           }
         }
@@ -3847,7 +4000,9 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
 
     const totalSynced =
       synced.plugins.length +
+      synced.builtinPluginEnables.length +
       synced.skills.length +
+      synced.skillBackfills.length +
       synced.globalSkills.length +
       synced.rules.length +
       synced.workflows.length +

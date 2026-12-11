@@ -45,12 +45,12 @@ function makeStepMetadataBlob({ modelId = 1532, freshIn = 2000, cacheRead = 1800
   return Buffer.concat([encodeBytesField(1, ts), encodeBytesField(9, usage)]);
 }
 
-function requestJson(port, path, { method = "GET", token = "", body = null } = {}) {
+function requestJson(port, path, { method = "GET", token = "", body = null, origin = null } = {}) {
   return new Promise((resolve, reject) => {
     const payload = body !== null ? JSON.stringify(body) : null;
     const headers = {
       Host: `127.0.0.1:${port}`,
-      Origin: `http://127.0.0.1:${port}`
+      Origin: origin || `http://127.0.0.1:${port}`
     };
     if (token) headers["X-Gemini-Pulse-Token"] = token;
     if (payload !== null) {
@@ -656,5 +656,35 @@ describe("Token Control Center E2E (Sandboxed Sidecar HTTP)", () => {
     });
     assert.equal(badPathRes.status, 400);
     assert.equal(badPathRes.data.ok, false);
+  });
+
+  it("secures /api/control-center/sync-official/* routes and handles dry-run cleanly", async () => {
+    // 401 without token
+    const noTok = await requestJson(port, "/api/control-center/sync-official/status", { token: "" });
+    assert.equal(noTok.status, 401);
+
+    // 403 foreign origin
+    const badOrigin = await requestJson(port, "/api/control-center/sync-official/status", {
+      token,
+      origin: "https://evil.example"
+    });
+    assert.equal(badOrigin.status, 403);
+
+    // 200 status with valid token (in isolatedHome mode, supported is false safely)
+    const statusRes = await requestJson(port, "/api/control-center/sync-official/status", { token });
+    assert.equal(statusRes.status, 200);
+    assert.equal(statusRes.data.ok, true);
+    assert.equal(typeof statusRes.data.supported, "boolean");
+    assert.equal(typeof statusRes.data.totalPending, "number");
+
+    // 200 dry-run apply does not fail or mutate disk
+    const dryRes = await requestJson(port, "/api/control-center/sync-official/apply", {
+      method: "POST",
+      token,
+      body: { dryRun: true }
+    });
+    assert.equal(dryRes.status, 200);
+    assert.equal(dryRes.data.ok, true);
+    assert.equal(dryRes.data.dryRun, true);
   });
 });

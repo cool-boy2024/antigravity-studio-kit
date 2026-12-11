@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
@@ -18,24 +18,40 @@ function seedMockHomes(root) {
   const officialHome = join(root, "official");
   const previewHome = join(root, "preview");
 
-  // Official ~/.gemini/config
+  // Official ~/.gemini/config + plugin_bin + local tool binary for ~/ relocation test
   mkdirSync(join(officialHome, ".gemini/config/plugins/my-ext/scripts"), { recursive: true });
   mkdirSync(join(officialHome, ".gemini/config/plugins/gemini-pulse"), { recursive: true });
+  mkdirSync(join(officialHome, ".gemini/antigravity/plugin_bin/my-ext"), { recursive: true });
+  mkdirSync(join(officialHome, ".gemini/antigravity/plugin_data/my-ext"), { recursive: true });
   mkdirSync(join(officialHome, ".gemini/config/skills/data-skill/references"), { recursive: true });
+  mkdirSync(join(officialHome, ".gemini/config/skills/partial-skill/scripts"), { recursive: true });
   mkdirSync(join(officialHome, ".gemini/config/skills/disabled-in-preview"), { recursive: true });
   mkdirSync(join(officialHome, ".gemini/config/rules"), { recursive: true });
   mkdirSync(join(officialHome, ".gemini/config/projects"), { recursive: true });
+  mkdirSync(join(officialHome, ".local/bin"), { recursive: true });
   // Sensitive items that MUST NEVER be copied
   mkdirSync(join(officialHome, "Library/Keychains"), { recursive: true });
   writeFileSync(join(officialHome, "Library/Keychains/login.keychain-db"), "SECRET_KEYCHAIN");
+  writeFileSync(join(officialHome, ".gemini/antigravity/plugin_data/my-ext/secret.db"), "SECRET_PLUGIN_DATA");
+
+  // Local binary under officialHome for ~/ relocation check
+  writeFileSync(join(officialHome, ".local/bin/demo-mcp-bin"), "#!/bin/sh\necho ok\n");
+  chmodSync(join(officialHome, ".local/bin/demo-mcp-bin"), 0o755);
 
   writeFileSync(join(officialHome, ".gemini/config/plugins/my-ext/plugin.json"), JSON.stringify({ name: "my-ext" }));
   writeFileSync(join(officialHome, ".gemini/config/plugins/my-ext/scripts/run.sh"), "#!/bin/sh\necho hi\n");
   writeFileSync(join(officialHome, ".gemini/config/plugins/my-ext/runtime.json"), '{"port":9999,"token":"secret"}');
   writeFileSync(join(officialHome, ".gemini/config/plugins/gemini-pulse/plugin.json"), JSON.stringify({ name: "old-pulse" }));
 
+  const binPath = join(officialHome, ".gemini/antigravity/plugin_bin/my-ext/my-ext-cli");
+  writeFileSync(binPath, "#!/bin/sh\necho cli\n");
+  chmodSync(binPath, 0o755);
+
   writeFileSync(join(officialHome, ".gemini/config/skills/data-skill/SKILL.md"), "---\nname: data-skill\n---\n# Data\n");
   writeFileSync(join(officialHome, ".gemini/config/skills/data-skill/references/guide.md"), "# Guide\n");
+  // Partial skill (simulates v1.4.1 pure hot-update that copied SKILL.md only; scripts/ must be backfilled without overwriting SKILL.md!)
+  writeFileSync(join(officialHome, ".gemini/config/skills/partial-skill/SKILL.md"), "# Official SKILL.md\n");
+  writeFileSync(join(officialHome, ".gemini/config/skills/partial-skill/scripts/helper.py"), "print('helper')\n");
   writeFileSync(join(officialHome, ".gemini/config/skills/disabled-in-preview/SKILL.md"), "---\nname: disabled-in-preview\n---\n");
 
   writeFileSync(join(officialHome, ".gemini/config/rules/coding.md"), "# Coding\n");
@@ -46,7 +62,11 @@ function seedMockHomes(root) {
     join(officialHome, ".gemini/config/mcp_config.json"),
     JSON.stringify({
       mcpServers: {
-        "official-mcp": { command: "npx", args: ["-y", "demo-mcp"], eager: false },
+        "official-mcp": {
+          command: "~/.local/bin/demo-mcp-bin",
+          args: ["--config", "~/nonexistent-stays-tilde.json"],
+          eager: false
+        },
         "shared-mcp": { command: "old-cmd" }
       }
     }, null, 2)
@@ -60,6 +80,8 @@ function seedMockHomes(root) {
     JSON.stringify({
       plugins: {
         "my-ext": { enabled: true },
+        "builtin-swarm": { enabled: true },
+        "disabled-builtin": { enabled: false },
         "gemini-pulse": { enabled: false }
       }
     }, null, 2)
@@ -73,14 +95,16 @@ function seedMockHomes(root) {
     JSON.stringify({ id: "sidecar-proj", name: "swarm/board", sidecar: { sidecarId: "swarm/board" } })
   );
 
-  // Preview ~/.gemini/config (already has Studio Kit plugins, one shared MCP, one disabled skill & rule)
+  // Preview ~/.gemini/config (already has Studio Kit plugins, partial-skill SKILL.md only, shared MCP, disabled skill & rule)
   mkdirSync(join(previewHome, ".gemini/config/plugins/gemini-pulse"), { recursive: true });
   mkdirSync(join(previewHome, ".gemini/config/plugins/theme-canvas"), { recursive: true });
+  mkdirSync(join(previewHome, ".gemini/config/skills/partial-skill"), { recursive: true });
   mkdirSync(join(previewHome, ".gemini/config/.skills-disabled/disabled-in-preview"), { recursive: true });
   mkdirSync(join(previewHome, ".gemini/config/rules"), { recursive: true });
 
   writeFileSync(join(previewHome, ".gemini/config/plugins/gemini-pulse/plugin.json"), JSON.stringify({ name: "studio-kit-pulse" }));
   writeFileSync(join(previewHome, ".gemini/config/plugins/theme-canvas/plugin.json"), JSON.stringify({ name: "theme-canvas" }));
+  writeFileSync(join(previewHome, ".gemini/config/skills/partial-skill/SKILL.md"), "# Customized Preview SKILL.md\n");
   writeFileSync(join(previewHome, ".gemini/config/rules/muted.md.disabled"), "# Disabled in preview\n");
   writeFileSync(
     join(previewHome, ".gemini/config/mcp_config.json"),
@@ -110,7 +134,7 @@ function extractFunctionSource(src, signature) {
 }
 
 describe("macOS official-to-preview lossless config sync", () => {
-  it("Node adapter merges plugins/skills/rules/MCP/hooks/projects safely and is idempotent", () => {
+  it("Node adapter merges plugins/plugin_bin/skills/backfills/rules/MCP(with ~/ relocation)/hooks/projects safely and is idempotent", () => {
     const tmp = mkdtempSync(join(tmpdir(), "agy-sync-node-"));
     try {
       const { officialHome, previewHome } = seedMockHomes(tmp);
@@ -119,22 +143,37 @@ describe("macOS official-to-preview lossless config sync", () => {
       const plan = adapter.getOfficialSyncPlan({ officialHome, previewHome });
       assert.equal(plan.supported, true);
       assert.deepEqual(plan.pending.plugins, ["my-ext"]);
+      assert.deepEqual(plan.pending.pluginBins, ["my-ext"]);
+      assert.deepEqual(plan.pending.builtinPluginEnables, ["builtin-swarm"]); // excludes disabled-builtin
       assert.deepEqual(plan.pending.skills, ["data-skill"]);
+      assert.deepEqual(plan.pending.skillBackfills, ["partial-skill"]);
       assert.deepEqual(plan.pending.rules, ["coding.md"]);
       assert.deepEqual(plan.pending.rootRules, ["AGENTS.md"]);
       assert.deepEqual(plan.pending.mcpServers, ["official-mcp"]);
       assert.equal(plan.pending.hooksAdded, 1);
       assert.deepEqual(plan.pending.projects, ["custom-proj.json"]);
+      assert.equal(plan.totalPending, 9);
 
       const res = adapter.syncOfficialToPreview({ officialHome, previewHome, dryRun: false });
       assert.equal(res.ok, true);
-      assert.equal(res.totalSynced, 7);
+      assert.equal(res.totalSynced, 9);
       assert.equal(res.needsReload, true);
 
-      // Verify full directory copies and runtime.json exclusion
+      // Verify full directory copies, plugin_bin copy, backfill preservation, and strict exclusions
       assert.ok(existsSync(join(previewHome, ".gemini/config/plugins/my-ext/scripts/run.sh")));
       assert.equal(existsSync(join(previewHome, ".gemini/config/plugins/my-ext/runtime.json")), false);
+      const copiedBin = join(previewHome, ".gemini/antigravitycommunitypreview/plugin_bin/my-ext/my-ext-cli");
+      assert.ok(existsSync(copiedBin));
+      assert.ok((statSync(copiedBin).mode & 0o111) !== 0, "plugin_bin executable bit must be preserved");
+      assert.equal(existsSync(join(previewHome, ".gemini/antigravitycommunitypreview/plugin_data/my-ext/secret.db")), false);
+
       assert.ok(existsSync(join(previewHome, ".gemini/config/skills/data-skill/references/guide.md")));
+      assert.ok(existsSync(join(previewHome, ".gemini/config/skills/partial-skill/scripts/helper.py")));
+      assert.equal(
+        readFileSync(join(previewHome, ".gemini/config/skills/partial-skill/SKILL.md"), "utf8"),
+        "# Customized Preview SKILL.md\n",
+        "Skill backfill must never overwrite existing Preview SKILL.md"
+      );
       assert.equal(existsSync(join(previewHome, ".gemini/config/skills/disabled-in-preview")), false);
       assert.equal(existsSync(join(previewHome, ".gemini/config/rules/muted.md")), false);
       assert.ok(existsSync(join(previewHome, ".gemini/config/rules/coding.md")));
@@ -143,16 +182,18 @@ describe("macOS official-to-preview lossless config sync", () => {
       assert.equal(existsSync(join(previewHome, ".gemini/config/projects/sidecar-proj.json")), false);
       assert.equal(existsSync(join(previewHome, "Library/Keychains/login.keychain-db")), false);
 
-      // Verify Studio Kit plugins & existing Preview MCP preserved
+      // Verify Studio Kit plugins & MCP ~/ path relocation
       const pulseManifest = JSON.parse(readFileSync(join(previewHome, ".gemini/config/plugins/gemini-pulse/plugin.json"), "utf8"));
       assert.equal(pulseManifest.name, "studio-kit-pulse");
       const preCfg = JSON.parse(readFileSync(join(previewHome, ".gemini/config/config.json"), "utf8"));
       assert.equal(preCfg.plugins["gemini-pulse"].enabled, true);
       assert.equal(preCfg.plugins["theme-canvas"].enabled, true);
       assert.equal(preCfg.plugins["my-ext"].enabled, true);
+      assert.equal(preCfg.plugins["builtin-swarm"].enabled, true);
       const preMcp = JSON.parse(readFileSync(join(previewHome, ".gemini/config/mcp_config.json"), "utf8"));
       assert.equal(preMcp.mcpServers["shared-mcp"].command, "preview-cmd");
-      assert.equal(preMcp.mcpServers["official-mcp"].command, "npx");
+      assert.equal(preMcp.mcpServers["official-mcp"].command, join(officialHome, ".local/bin/demo-mcp-bin"));
+      assert.equal(preMcp.mcpServers["official-mcp"].args[1], "~/nonexistent-stays-tilde.json");
 
       // Idempotency check
       const secondPlan = adapter.getOfficialSyncPlan({ officialHome, previewHome });
@@ -164,7 +205,7 @@ describe("macOS official-to-preview lossless config sync", () => {
     }
   });
 
-  it("Python sync_official_config.py achieves identical lossless parity and never copies keychains", () => {
+  it("Python sync_official_config.py achieves 100% parity (plugin_bin, backfill, ~/ relocation, zero keychain/plugin_data)", () => {
     const tmp = mkdtempSync(join(tmpdir(), "agy-sync-py-"));
     try {
       const { officialHome, previewHome } = seedMockHomes(tmp);
@@ -175,8 +216,11 @@ describe("macOS official-to-preview lossless config sync", () => {
       );
       const dryJson = JSON.parse(dryOut);
       assert.equal(dryJson.supported, true);
-      assert.equal(dryJson.total_pending, 7);
+      assert.equal(dryJson.total_pending, 9);
       assert.deepEqual(dryJson.planned.plugins, ["my-ext"]);
+      assert.deepEqual(dryJson.planned.plugin_bins, ["my-ext"]);
+      assert.deepEqual(dryJson.planned.builtin_plugin_enables, ["builtin-swarm"]);
+      assert.deepEqual(dryJson.planned.skill_backfills, ["partial-skill"]);
       assert.deepEqual(dryJson.planned.mcp_servers, ["official-mcp"]);
 
       const runOut = execFileSync(
@@ -186,16 +230,25 @@ describe("macOS official-to-preview lossless config sync", () => {
       );
       const runJson = JSON.parse(runOut);
       assert.equal(runJson.ok, true);
-      assert.equal(runJson.total_synced, 7);
+      assert.equal(runJson.total_synced, 9);
       assert.ok(existsSync(join(previewHome, ".gemini/config/plugins/my-ext/scripts/run.sh")));
+      assert.ok(existsSync(join(previewHome, ".gemini/antigravitycommunitypreview/plugin_bin/my-ext/my-ext-cli")));
+      assert.ok(existsSync(join(previewHome, ".gemini/config/skills/partial-skill/scripts/helper.py")));
+      assert.equal(
+        readFileSync(join(previewHome, ".gemini/config/skills/partial-skill/SKILL.md"), "utf8"),
+        "# Customized Preview SKILL.md\n"
+      );
+      const preMcp = JSON.parse(readFileSync(join(previewHome, ".gemini/config/mcp_config.json"), "utf8"));
+      assert.equal(preMcp.mcpServers["official-mcp"].command, join(officialHome, ".local/bin/demo-mcp-bin"));
       assert.equal(existsSync(join(previewHome, ".gemini/config/plugins/my-ext/runtime.json")), false);
+      assert.equal(existsSync(join(previewHome, ".gemini/antigravitycommunitypreview/plugin_data/my-ext/secret.db")), false);
       assert.equal(existsSync(join(previewHome, "Library/Keychains/login.keychain-db")), false);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
 
-  it("Renderer v1.4.1 pure hot-update fallback migrates MCP/Rules/Skills directly and emits safe AI prompt for plugins", async () => {
+  it("Renderer v1.4.1 fallback skips disabled rules, migrates MCP/Rules/Skills, and emits safe AI prompt for plugins", async () => {
     const src = readFileSync(RENDERER_TEMPLATE_PATH, "utf8");
     const fns = [
       "function escHtml(",
@@ -237,7 +290,7 @@ describe("macOS official-to-preview lossless config sync", () => {
           return { ok: true, data: { ok: true } };
         }
         if (url === "/api/control-center/rule/detail") {
-          return { ok: true, data: { filename: "team.md", content: "# Team" } };
+          return { ok: true, data: { filename: "team.md", content: "# Team", enabled: true } };
         }
         if (url === "/api/control-center/rule/upsert") {
           return { ok: true, data: { ok: true } };
@@ -256,14 +309,17 @@ describe("macOS official-to-preview lossless config sync", () => {
     const officialSync = ctx.computeOfficialSyncModel(
       {},
       [{ name: "off-mcp", scope: "global", configPath: "/Users/<user>/.gemini/config/mcp_config.json" }],
-      [{ ruleId: "global-rule:team.md", name: "team.md", scope: "global", path: "/Users/<user>/.gemini/config/rules/team.md" }],
+      [
+        { ruleId: "global-rule:team.md", name: "team.md", scope: "global", enabled: true, path: "/Users/<user>/.gemini/config/rules/team.md" },
+        { ruleId: "global-rule:legacy.md", name: "legacy.md.disabled", scope: "global", enabled: false, path: "/Users/<user>/.gemini/config/rules/legacy.md.disabled" }
+      ],
       [
         { dirName: "gemini-pulse", scope: "sandbox" },
         { dirName: "custom-plugin", scope: "global" }
       ],
       [
-        { dirName: "demo-skill", scope: "global", path: "/Users/<user>/.gemini/config/skills/demo-skill" },
-        { dirName: "claude-only", scope: "global", path: "/Users/<user>/.claude/skills/claude-only" }
+        { dirName: "demo-skill", scope: "global", enabled: true, path: "/Users/<user>/.gemini/config/skills/demo-skill" },
+        { dirName: "claude-only", scope: "global", enabled: true, path: "/Users/<user>/.claude/skills/claude-only" }
       ],
       { scannedPaths: ["~/Library/Application Support/Antigravity Community Preview/Home/.gemini/config"] }
     );
@@ -271,7 +327,7 @@ describe("macOS official-to-preview lossless config sync", () => {
     assert.equal(officialSync.isMacSandbox, true);
     assert.equal(officialSync.nativeApi, false);
     assert.deepEqual(officialSync.pending.mcpServers, ["off-mcp"]);
-    assert.deepEqual(officialSync.pending.rules, ["team.md"]);
+    assert.deepEqual(officialSync.pending.rules, ["team.md"]); // strictly skips legacy.md.disabled!
     assert.deepEqual(officialSync.pending.plugins, ["custom-plugin"]);
     assert.deepEqual(officialSync.pending.skills, ["demo-skill"]); // excludes ~/.claude/skills
 
@@ -281,10 +337,144 @@ describe("macOS official-to-preview lossless config sync", () => {
 
     await ctx.executeOfficialSyncToPreview({ officialSync, workspacePath: "" });
     assert.ok(fetchCalls.some((c) => c.url === "/api/control-center/mcp/upsert" && c.opts.body.scope === "sandbox"));
-    assert.ok(fetchCalls.some((c) => c.url === "/api/control-center/rule/upsert" && c.opts.body.scope === "sandbox"));
+    assert.ok(fetchCalls.some((c) => c.url === "/api/control-center/rule/upsert" && c.opts.body.filename === "team.md"));
+    assert.equal(fetchCalls.some((c) => c.url === "/api/control-center/rule/upsert" && String(c.opts.body.filename).includes("disabled")), false);
     assert.ok(fetchCalls.some((c) => c.url === "/api/control-center/skill/upsert" && c.opts.body.scope === "sandbox"));
     assert.match(ccState.officialSync.summary, /1 个 MCP、1 条 Rules、1 个 Skills/);
     assert.match(ccState.officialSync.summary, /custom-plugin/);
     assert.match(ccState.officialSync.fallbackPrompt, /pwd\.getpwuid/);
+  });
+
+  it("Renderer v1.4.1 fallback avoids HTTP freeze on >15 bulk skills and hands them cleanly to lossless directory sync", async () => {
+    const src = readFileSync(RENDERER_TEMPLATE_PATH, "utf8");
+    const fns = [
+      "function escHtml(",
+      "function isMacHostPlatform(",
+      "function readOfficialSyncDismissSig(",
+      "function writeOfficialSyncDismissSig(",
+      "function computeOfficialSyncModel(",
+      "function buildOfficialSyncAiPrompt(",
+      "function buildOfficialSyncCliCmd(",
+      "async function executeOfficialSyncToPreview("
+    ].map((sig) => extractFunctionSource(src, sig));
+
+    const fetchCalls = [];
+    const ccState = {
+      sidecarV14Ready: true,
+      officialSync: { running: false, summary: "", tone: "good", error: "", fallbackPrompt: "", cliCmd: "", remainingPlugins: [], promptCopied: false, dismissed: false }
+    };
+    const ctx = vm.createContext({
+      window: { __agyUpdateState: { platform: "darwin" } },
+      navigator: { platform: "MacIntel" },
+      localStorage: { getItem: () => "", setItem: () => {} },
+      ccState,
+      OFFICIAL_SYNC_DISMISS_KEY: "agy-official-sync-dismissed:v1",
+      renderControlCenter: () => {},
+      refreshControlCenterState: async () => {},
+      showControlCenterToast: () => {},
+      ccFetchJson: async (url, opts) => {
+        fetchCalls.push({ url, opts });
+        if (url === "/api/control-center/sync-official/apply") return { ok: false, status: 404 };
+        if (url === "/api/control-center/mcp/detail") return { ok: true, data: { rawConfig: { command: "uvx" } } };
+        if (url === "/api/control-center/mcp/upsert") return { ok: true, data: { ok: true } };
+        return { ok: false, status: 404 };
+      }
+    });
+    vm.runInContext(fns.join("\n\n"), ctx);
+
+    const bulkSkills = Array.from({ length: 25 }, (_, i) => ({
+      dirName: `skill-${i + 1}`,
+      scope: "global",
+      enabled: true,
+      path: `/Users/<user>/.gemini/config/skills/skill-${i + 1}`
+    }));
+
+    const officialSync = ctx.computeOfficialSyncModel(
+      {},
+      [{ name: "bulk-mcp", scope: "global", configPath: "/Users/<user>/.gemini/config/mcp_config.json" }],
+      [],
+      [{ dirName: "gemini-pulse", scope: "sandbox" }],
+      bulkSkills,
+      { scannedPaths: ["~/Library/Application Support/Antigravity Community Preview/Home/.gemini/config"] }
+    );
+
+    await ctx.executeOfficialSyncToPreview({ officialSync, workspacePath: "" });
+    assert.ok(fetchCalls.some((c) => c.url === "/api/control-center/mcp/upsert"), "MCP should still migrate immediately");
+    assert.equal(fetchCalls.some((c) => c.url === "/api/control-center/skill/upsert"), false, "Bulk >15 skills must NOT spam sequential skill/upsert");
+    assert.match(ccState.officialSync.summary, /25 个 Skills/);
+    assert.match(ccState.officialSync.fallbackPrompt, /25 个多文件 Skills/);
+  });
+
+  it("Windows host strictly hides all macOS sandbox sync banners and cards", () => {
+    const src = readFileSync(RENDERER_TEMPLATE_PATH, "utf8");
+    const fns = [
+      "function escHtml(",
+      "function isMacHostPlatform(",
+      "function readOfficialSyncDismissSig(",
+      "function writeOfficialSyncDismissSig(",
+      "function computeOfficialSyncModel(",
+      "function renderOfficialSyncOverviewNoticeHtml(",
+      "function renderOfficialSyncCardHtml("
+    ].map((sig) => extractFunctionSource(src, sig));
+
+    const ctx = vm.createContext({
+      window: { __agyUpdateState: { platform: "win32" } },
+      navigator: { platform: "Win32" },
+      localStorage: { getItem: () => "", setItem: () => {} },
+      ccState: { officialSync: {} },
+      OFFICIAL_SYNC_DISMISS_KEY: "agy-official-sync-dismissed:v1"
+    });
+    vm.runInContext(fns.join("\n\n"), ctx);
+
+    const officialSync = ctx.computeOfficialSyncModel(
+      { officialSync: { supported: true, isMacSandbox: true, totalPending: 5, pending: { plugins: ["p1"] } } },
+      [],
+      [],
+      [{ dirName: "p1", scope: "global" }],
+      [],
+      {}
+    );
+    assert.equal(officialSync.supported, false);
+    assert.equal(officialSync.isMacSandbox, false);
+    assert.equal(ctx.renderOfficialSyncOverviewNoticeHtml({ officialSync }), "");
+    assert.equal(ctx.renderOfficialSyncCardHtml({ officialSync }, "controls"), "");
+    assert.equal(ctx.renderOfficialSyncCardHtml({ officialSync }, "toolbox"), "");
+  });
+
+  it("Control Center version badge check-kit-update triggers immediate /check and opens update popover", async () => {
+    const src = readFileSync(RENDERER_TEMPLATE_PATH, "utf8");
+    const actionSrc = extractFunctionSource(src, "async function handleControlCenterAction(");
+
+    const apiCalls = [];
+    const toasts = [];
+    let pillSynced = false;
+    let popoverAnchor = null;
+    const removedKeys = [];
+
+    const ctx = vm.createContext({
+      window: { __agyUpdateState: null },
+      AGY_KIT_META: { version: "1.4.3" },
+      UPDATE_DISMISS_STORE: "agy-kit-update-dismissed:v1",
+      localStorage: { removeItem: (k) => removedKeys.push(k) },
+      ccState: { isOpen: true },
+      getControlCenterViewModel: () => ({ workspacePath: "" }),
+      showControlCenterToast: (m) => toasts.push(m),
+      syncSidebarUpdatePill: () => { pillSynced = true; },
+      openUpdatePopover: (el) => { popoverAnchor = el; },
+      callUpdaterApi: async (ep, method) => {
+        apiCalls.push({ ep, method });
+        return { available: true, currentVersion: "1.4.2", latestVersion: "1.4.3", canHotApply: true };
+      }
+    });
+    vm.runInContext(actionSrc, ctx);
+
+    const fakeBtn = { dataset: { ccAct: "check-kit-update" } };
+    await ctx.handleControlCenterAction(fakeBtn, {});
+
+    assert.deepEqual(apiCalls, [{ ep: "/check", method: "POST" }]);
+    assert.equal(pillSynced, true);
+    assert.equal(popoverAnchor, fakeBtn);
+    assert.deepEqual(removedKeys, ["agy-kit-update-dismissed:v1"]);
+    assert.ok(toasts.some((t) => t.includes("1.4.3")));
   });
 });

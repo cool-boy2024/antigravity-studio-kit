@@ -5,11 +5,12 @@ Copies only user workbench extensions & settings from the real macOS user HOME
 (~/.gemini/config/ and ~/.gemini/{AGENTS,GEMINI}.md) into the isolated preview HOME
 (~/Library/Application Support/Antigravity Community Preview/Home/.gemini/):
   - plugins/<name>/       (full directory copy; never overwrites existing or Studio Kit plugins)
-  - skills/<name>/        (full directory copy; skips skills already present or disabled in Preview)
+  - plugin_bin/<name>/    (matching CLI binaries from ~/.gemini/antigravity/plugin_bin/ if missing)
+  - skills/<name>/        (full copy + additive backfill of missing subfiles like scripts/ & references/)
   - global_skills/<name>/ (if present)
   - rules/<file>          (skips files already present or .disabled in Preview)
   - global_workflows/     (if present)
-  - mcp_config.json       (additive merge of mcpServers / servers with .bak backup)
+  - mcp_config.json       (additive merge of mcpServers / servers with ~/ path relocation & .bak backup)
   - hooks.json            (additive merge with .bak backup)
   - config.json           (additive merge of plugins enablement map; keeps Studio Kit plugins enabled)
   - projects/*.json       (non-sidecar custom project definitions only)
@@ -19,7 +20,7 @@ Strict safety boundaries:
   - Always resolves real macOS user home via pwd.getpwuid() (safe even when run inside Preview's
     overridden $HOME).
   - Never touches /Applications/Antigravity.app.
-  - Never copies macOS Keychains, OAuth tokens, Cookies, UserData, or conversation SQLite DBs.
+  - Never copies macOS Keychains, OAuth tokens, Cookies, UserData, plugin_data, or conversation DBs.
   - Additive & idempotent by default: never overwrites existing Preview configs or deletes files.
 """
 
@@ -121,12 +122,12 @@ def write_json_atomic(path: pathlib.Path, data: dict, backup_suffix: str = ".bef
     return backup_path
 
 
+def _is_excluded_name(name: str) -> bool:
+    return name in EXCLUDED_COPY_NAMES or name.endswith(".pyc") or name.endswith(".pyo")
+
+
 def _copy_ignore(_src_dir, names):
-    ignored = set()
-    for name in names:
-        if name in EXCLUDED_COPY_NAMES or name.endswith(".pyc") or name.endswith(".pyo"):
-            ignored.add(name)
-    return ignored
+    return {name for name in names if _is_excluded_name(name)}
 
 
 def _copy_tree_safe(src: pathlib.Path, dst: pathlib.Path):
@@ -138,6 +139,65 @@ def _copy_tree_safe(src: pathlib.Path, dst: pathlib.Path):
         ignore=_copy_ignore,
         ignore_dangling_symlinks=True,
     )
+
+
+def _list_missing_tree_relpaths(src_dir: pathlib.Path, dst_dir: pathlib.Path):
+    """Return relative file paths present in src_dir (non-excluded) that do not exist in dst_dir."""
+    missing = []
+    if not src_dir.is_dir() or not dst_dir.is_dir():
+        return missing
+    for dirpath, dirnames, filenames in os.walk(src_dir, followlinks=False):
+        dirnames[:] = sorted(d for d in dirnames if not _is_excluded_name(d))
+        cur = pathlib.Path(dirpath)
+        for fname in sorted(filenames):
+            if _is_excluded_name(fname):
+                continue
+            src_file = cur / fname
+            if src_file.is_symlink() and not src_file.exists():
+                continue
+            rel = src_file.relative_to(src_dir)
+            if not (dst_dir / rel).exists():
+                missing.append(rel.as_posix())
+    return missing
+
+
+def _backfill_missing_tree_files(src_dir: pathlib.Path, dst_dir: pathlib.Path) -> int:
+    copied = 0
+    for rel_posix in _list_missing_tree_relpaths(src_dir, dst_dir):
+        src_file = src_dir / rel_posix
+        dst_file = dst_dir / rel_posix
+        if dst_file.exists():
+            continue
+        dst_file.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_file, dst_file)
+        copied += 1
+    return copied
+
+
+def _relocate_tilde_value(val, official_home: pathlib.Path, preview_home: pathlib.Path):
+    """Resolve ~/... paths that exist in official_home (not preview_home) so Preview's overridden $HOME won't break MCP."""
+    if not isinstance(val, str):
+        return val
+    if val.startswith("~/"):
+        rel = val[2:]
+        off_cand = official_home / rel
+        pre_cand = preview_home / rel
+        if off_cand.exists() and not pre_cand.exists():
+            return str(off_cand)
+    return val
+
+
+def _relocate_mcp_entry(entry: dict, official_home: pathlib.Path, preview_home: pathlib.Path) -> dict:
+    cloned = json.loads(json.dumps(entry))
+    if not isinstance(cloned, dict):
+        return cloned
+    if "command" in cloned:
+        cloned["command"] = _relocate_tilde_value(cloned["command"], official_home, preview_home)
+    if "cwd" in cloned:
+        cloned["cwd"] = _relocate_tilde_value(cloned["cwd"], official_home, preview_home)
+    if isinstance(cloned.get("args"), list):
+        cloned["args"] = [_relocate_tilde_value(a, official_home, preview_home) for a in cloned["args"]]
+    return cloned
 
 
 def _norm_rule_base(filename: str) -> str:
@@ -189,6 +249,8 @@ def compute_sync_plan(official_home: pathlib.Path, preview_home: pathlib.Path) -
     pre_gemini = preview_home / ".gemini"
     off_cfg = off_gemini / "config"
     pre_cfg = pre_gemini / "config"
+    off_plugin_bin = off_gemini / "antigravity" / "plugin_bin"
+    pre_plugin_bin = pre_gemini / "antigravitycommunitypreview" / "plugin_bin"
 
     same_home = False
     try:
@@ -202,8 +264,11 @@ def compute_sync_plan(official_home: pathlib.Path, preview_home: pathlib.Path) -
         "official_exists": off_gemini.is_dir(),
         "preview_exists": pre_gemini.is_dir(),
         "plugins": [],
+        "plugin_bins": [],
         "plugin_enables": [],
+        "builtin_plugin_enables": [],
         "skills": [],
+        "skill_backfills": [],
         "global_skills": [],
         "rules": [],
         "workflows": [],
@@ -221,9 +286,10 @@ def compute_sync_plan(official_home: pathlib.Path, preview_home: pathlib.Path) -
     if not plan["supported"]:
         return plan
 
-    # 1. Plugins directories
+    # 1. Plugins directories + matching CLI binaries in plugin_bin
     off_plugins = off_cfg / "plugins"
     pre_plugins = pre_cfg / "plugins"
+    known_plugin_names = set()
     if off_plugins.is_dir():
         for entry in sorted(off_plugins.iterdir(), key=lambda p: p.name):
             name = entry.name
@@ -232,10 +298,13 @@ def compute_sync_plan(official_home: pathlib.Path, preview_home: pathlib.Path) -
             if name in PROTECTED_PLUGINS:
                 plan["skipped"]["plugins"].append(name)
                 continue
+            known_plugin_names.add(name)
             if (pre_plugins / name).exists():
                 plan["skipped"]["plugins"].append(name)
-                continue
-            plan["plugins"].append(name)
+            else:
+                plan["plugins"].append(name)
+            if (off_plugin_bin / name).is_dir() and not (pre_plugin_bin / name).exists():
+                plan["plugin_bins"].append(name)
 
     # 2. config.json plugin enablement entries
     off_config_doc = read_json_loose(off_cfg / "config.json") or {}
@@ -250,8 +319,12 @@ def compute_sync_plan(official_home: pathlib.Path, preview_home: pathlib.Path) -
                 continue
             if pname not in pre_plugin_map:
                 plan["plugin_enables"].append(pname)
+                entry_val = off_plugin_map.get(pname)
+                is_enabled = not (isinstance(entry_val, dict) and entry_val.get("enabled") is False)
+                if is_enabled and pname not in known_plugin_names:
+                    plan["builtin_plugin_enables"].append(pname)
 
-    # 3. Standalone skills (config/skills and config/global_skills)
+    # 3. Standalone skills (config/skills and config/global_skills) + additive multi-file backfill
     for bucket_key, rel_name in (("skills", "skills"), ("global_skills", "global_skills")):
         off_sdir = off_cfg / rel_name
         pre_sdir = pre_cfg / rel_name
@@ -263,7 +336,16 @@ def compute_sync_plan(official_home: pathlib.Path, preview_home: pathlib.Path) -
                     continue
                 if not (entry.is_dir() or (entry.is_file() and name.endswith(".md"))):
                     continue
-                if (pre_sdir / name).exists() or (pre_disabled / name).exists():
+                if (pre_disabled / name).exists():
+                    if bucket_key == "skills":
+                        plan["skipped"]["skills"].append(name)
+                    continue
+                if (pre_sdir / name).exists():
+                    if bucket_key == "skills" and entry.is_dir() and (pre_sdir / name).is_dir():
+                        missing_sub = _list_missing_tree_relpaths(entry, pre_sdir / name)
+                        if missing_sub:
+                            plan["skill_backfills"].append(name)
+                            continue
                     if bucket_key == "skills":
                         plan["skipped"]["skills"].append(name)
                     continue
@@ -339,7 +421,9 @@ def compute_sync_plan(official_home: pathlib.Path, preview_home: pathlib.Path) -
 
     plan["total_pending"] = (
         len(plan["plugins"])
+        + len(plan["builtin_plugin_enables"])
         + len(plan["skills"])
+        + len(plan["skill_backfills"])
         + len(plan["global_skills"])
         + len(plan["rules"])
         + len(plan["workflows"])
@@ -367,8 +451,11 @@ def sync_official_to_preview(
         "total_pending": plan.get("total_pending", 0),
         "synced": {
             "plugins": [],
+            "plugin_bins": [],
             "plugin_enables": [],
+            "builtin_plugin_enables": [],
             "skills": [],
+            "skill_backfills": [],
             "global_skills": [],
             "rules": [],
             "workflows": [],
@@ -388,8 +475,11 @@ def sync_official_to_preview(
                 k: plan[k]
                 for k in (
                     "plugins",
+                    "plugin_bins",
                     "plugin_enables",
+                    "builtin_plugin_enables",
                     "skills",
+                    "skill_backfills",
                     "global_skills",
                     "rules",
                     "workflows",
@@ -405,15 +495,24 @@ def sync_official_to_preview(
     pre_gemini = pre_home / ".gemini"
     off_cfg = off_gemini / "config"
     pre_cfg = pre_gemini / "config"
+    off_plugin_bin = off_gemini / "antigravity" / "plugin_bin"
+    pre_plugin_bin = pre_gemini / "antigravitycommunitypreview" / "plugin_bin"
     pre_cfg.mkdir(parents=True, exist_ok=True)
 
-    # 1. Copy plugin directories
+    # 1. Copy plugin directories & matching plugin_bin CLI binaries
     for pname in plan["plugins"]:
         try:
             _copy_tree_safe(off_cfg / "plugins" / pname, pre_cfg / "plugins" / pname)
             result["synced"]["plugins"].append(pname)
         except Exception as exc:
             result["errors"].append(f"plugin:{pname}: {exc}")
+
+    for pname in plan["plugin_bins"]:
+        try:
+            _copy_tree_safe(off_plugin_bin / pname, pre_plugin_bin / pname)
+            result["synced"]["plugin_bins"].append(pname)
+        except Exception as exc:
+            result["errors"].append(f"plugin_bin:{pname}: {exc}")
 
     # 2. Merge config.json plugins map (preserving gemini-pulse & theme-canvas enabled)
     if plan["plugin_enables"] or plan["plugins"]:
@@ -436,14 +535,14 @@ def sync_official_to_preview(
                     val = off_plugins_map.get(pname)
                     pre_plugins_map[pname] = json.loads(json.dumps(val)) if isinstance(val, dict) else {"enabled": True}
                     result["synced"]["plugin_enables"].append(pname)
+                    if pname in plan["builtin_plugin_enables"]:
+                        result["synced"]["builtin_plugin_enables"].append(pname)
                     changed_cfg = True
-            # Ensure copied plugins with no explicit entry are enabled if not already configured
             for pname in result["synced"]["plugins"]:
                 if pname not in pre_plugins_map:
                     pre_plugins_map[pname] = {"enabled": True}
                     result["synced"]["plugin_enables"].append(pname)
                     changed_cfg = True
-            # Always protect Studio Kit plugins if present in preview
             for kit_p in PROTECTED_PLUGINS:
                 if (pre_cfg / "plugins" / kit_p).is_dir():
                     entry = pre_plugins_map.get(kit_p)
@@ -457,7 +556,7 @@ def sync_official_to_preview(
         except Exception as exc:
             result["errors"].append(f"config.json: {exc}")
 
-    # 3. Copy standalone skills
+    # 3. Copy standalone skills & backfill missing subfiles (scripts/, references/, assets/)
     for bucket_key, rel_name in (("skills", "skills"), ("global_skills", "global_skills")):
         for sname in plan[bucket_key]:
             src = off_cfg / rel_name / sname
@@ -471,6 +570,14 @@ def sync_official_to_preview(
                 result["synced"][bucket_key].append(sname)
             except Exception as exc:
                 result["errors"].append(f"{bucket_key}:{sname}: {exc}")
+
+    for sname in plan["skill_backfills"]:
+        try:
+            copied_files = _backfill_missing_tree_files(off_cfg / "skills" / sname, pre_cfg / "skills" / sname)
+            if copied_files > 0:
+                result["synced"]["skill_backfills"].append(sname)
+        except Exception as exc:
+            result["errors"].append(f"skill_backfill:{sname}: {exc}")
 
     # 4. Copy rules, workflows, root rules
     for rname in plan["rules"]:
@@ -500,7 +607,7 @@ def sync_official_to_preview(
         except Exception as exc:
             result["errors"].append(f"root_rule:{root_md}: {exc}")
 
-    # 5. Merge mcp_config.json
+    # 5. Merge mcp_config.json (with ~/ path relocation for overridden Preview HOME)
     if plan["mcp_servers"]:
         try:
             off_mcp_doc = read_json_loose(off_cfg / "mcp_config.json") or {}
@@ -521,7 +628,7 @@ def sync_official_to_preview(
             pre_servers = pre_mcp_doc[map_key]
             for sname in plan["mcp_servers"]:
                 if sname not in pre_servers and sname in off_servers:
-                    pre_servers[sname] = json.loads(json.dumps(off_servers[sname]))
+                    pre_servers[sname] = _relocate_mcp_entry(off_servers[sname], off_home, pre_home)
                     result["synced"]["mcp_servers"].append(sname)
             if result["synced"]["mcp_servers"]:
                 bak = write_json_atomic(pre_mcp_path, pre_mcp_doc)
@@ -557,7 +664,9 @@ def sync_official_to_preview(
 
     result["total_synced"] = (
         len(result["synced"]["plugins"])
+        + len(result["synced"]["builtin_plugin_enables"])
         + len(result["synced"]["skills"])
+        + len(result["synced"]["skill_backfills"])
         + len(result["synced"]["global_skills"])
         + len(result["synced"]["rules"])
         + len(result["synced"]["workflows"])
@@ -582,8 +691,14 @@ def format_human_report(res: dict) -> str:
         lines = [f"[dry-run] Would losslessly sync {total} item(s) from official ~/.gemini/config into Preview:"]
         if p.get("plugins"):
             lines.append(f"  - plugins ({len(p['plugins'])}): {', '.join(p['plugins'])}")
+        if p.get("plugin_bins"):
+            lines.append(f"  - plugin CLI binaries ({len(p['plugin_bins'])}): {', '.join(p['plugin_bins'])}")
+        if p.get("builtin_plugin_enables"):
+            lines.append(f"  - built-in plugin toggles ({len(p['builtin_plugin_enables'])}): {', '.join(p['builtin_plugin_enables'])}")
         if p.get("skills"):
             lines.append(f"  - skills ({len(p['skills'])}): {', '.join(p['skills'][:12])}" + (" ..." if len(p["skills"]) > 12 else ""))
+        if p.get("skill_backfills"):
+            lines.append(f"  - skill asset backfills ({len(p['skill_backfills'])}): {', '.join(p['skill_backfills'][:12])}")
         if p.get("global_skills"):
             lines.append(f"  - global_skills ({len(p['global_skills'])}): {', '.join(p['global_skills'][:12])}")
         if p.get("rules"):
@@ -598,7 +713,7 @@ def format_human_report(res: dict) -> str:
             lines.append(f"  - hooks entries: {p['hooks_added']}")
         if p.get("projects"):
             lines.append(f"  - custom projects ({len(p['projects'])}): {', '.join(p['projects'])}")
-        lines.append("  (Keychains, OAuth tokens, Cookies, and conversation DBs are NEVER copied.)")
+        lines.append("  (Keychains, OAuth tokens, Cookies, plugin_data, and conversation DBs are NEVER copied.)")
         return "\n".join(lines)
 
     s = res.get("synced", {})
@@ -609,8 +724,14 @@ def format_human_report(res: dict) -> str:
     lines = [f"[ok] Losslessly synced {total} item(s) from official Antigravity into Preview:"]
     if s.get("plugins"):
         lines.append(f"  - plugins ({len(s['plugins'])}): {', '.join(s['plugins'])}")
+    if s.get("plugin_bins"):
+        lines.append(f"  - plugin CLI binaries ({len(s['plugin_bins'])}): {', '.join(s['plugin_bins'])}")
+    if s.get("builtin_plugin_enables"):
+        lines.append(f"  - built-in plugin toggles ({len(s['builtin_plugin_enables'])}): {', '.join(s['builtin_plugin_enables'])}")
     if s.get("skills"):
         lines.append(f"  - skills ({len(s['skills'])}): {', '.join(s['skills'][:12])}" + (" ..." if len(s["skills"]) > 12 else ""))
+    if s.get("skill_backfills"):
+        lines.append(f"  - skill asset backfills ({len(s['skill_backfills'])}): {', '.join(s['skill_backfills'][:12])}")
     if s.get("global_skills"):
         lines.append(f"  - global_skills ({len(s['global_skills'])}): {', '.join(s['global_skills'][:12])}")
     if s.get("rules"):

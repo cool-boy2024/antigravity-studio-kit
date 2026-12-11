@@ -4795,10 +4795,16 @@ html[data-agy-theme="claude"][data-agy-dark="1"] #agy-cc-drawer {
   font-size: 10px;
   font-weight: 700;
   line-height: 1.2;
-  padding: 1.5px 5.5px;
+  padding: 2px 6px;
   border-radius: 999px;
+  border: none;
+  cursor: pointer;
   background: var(--gs-accent-soft, rgba(26, 115, 232, 0.12));
   color: var(--gs-accent, #1a73e8);
+  transition: opacity 140ms ease;
+}
+.agy-cc-ver-badge:hover {
+  opacity: 0.82;
 }
 .agy-cc-sub {
   font-size: 11px;
@@ -10748,7 +10754,10 @@ function openUpdatePopover(anchorEl) {
   const r = anchorEl.getBoundingClientRect();
   const h = pop.offsetHeight || 168;
   const left = Math.max(8, Math.min(window.innerWidth - 294, r.left));
-  const top = Math.max(12, r.top - h - 8);
+  const preferBelow = r.top < h + 20;
+  const top = preferBelow
+    ? Math.min(window.innerHeight - h - 12, r.bottom + 8)
+    : Math.max(12, r.top - h - 8);
   pop.style.left = Math.round(left) + 'px';
   pop.style.top = Math.round(top) + 'px';
 }
@@ -15234,6 +15243,31 @@ function writeOfficialSyncDismissSig(sig) {
 
 function computeOfficialSyncModel(srv, mcpServers, rules, plugins, skills, diagnostics) {
   const isMac = isMacHostPlatform();
+  const emptyPending = {
+    plugins: [],
+    pluginBins: [],
+    builtinPluginEnables: [],
+    skills: [],
+    skillBackfills: [],
+    globalSkills: [],
+    rules: [],
+    workflows: [],
+    rootRules: [],
+    mcpServers: [],
+    hooksAdded: 0,
+    projects: []
+  };
+  if (!isMac) {
+    return {
+      supported: false,
+      isMacSandbox: false,
+      nativeApi: false,
+      pending: emptyPending,
+      pendingItems: { mcpServers: [], rules: [], plugins: [], skills: [] },
+      totalPending: 0,
+      signature: '0::'
+    };
+  }
   const protectedPlugins = new Set(['gemini-pulse', 'theme-canvas']);
   const backend = srv && srv.officialSync && typeof srv.officialSync === 'object' ? srv.officialSync : null;
 
@@ -15266,9 +15300,12 @@ function computeOfficialSyncModel(srv, mcpServers, rules, plugins, skills, diagn
   );
   const pendingRuleItems = (rules || []).filter((r) => {
     if (!r || r.scope !== 'global') return false;
+    // Skip disabled official rules in fallback mode so v1.4.1 upsertRule never creates *.disabled.md
+    const rawName = String(r.filename || r.name || '');
     const rawPath = String(r.path || r.filePath || r.configPath || '').replace(/\\/g, '/');
+    if (r.enabled === false || rawName.endsWith('.disabled') || rawPath.endsWith('.disabled')) return false;
     if (rawPath && !rawPath.includes('/.gemini/config/rules/')) return false;
-    const base = normRuleBase(r.filename || r.name || '');
+    const base = normRuleBase(rawName);
     return Boolean(base) && !sandboxRuleNames.has(base);
   });
   const pendingPluginItems = (plugins || []).filter((p) => {
@@ -15278,7 +15315,7 @@ function computeOfficialSyncModel(srv, mcpServers, rules, plugins, skills, diagn
     return !sandboxPluginIds.has(pid);
   });
   const pendingSkillItems = (skills || []).filter((s) => {
-    if (!s || s.scope !== 'global') return false;
+    if (!s || s.scope !== 'global' || s.enabled === false) return false;
     const rawPath = String(s.path || s.configPath || '').replace(/\\/g, '/');
     if (rawPath && !rawPath.includes('/.gemini/config/skills/')) return false;
     const sid = String(s.dirName || s.name || '');
@@ -15289,7 +15326,10 @@ function computeOfficialSyncModel(srv, mcpServers, rules, plugins, skills, diagn
     const bp = backend.pending || {};
     const pending = {
       plugins: Array.isArray(bp.plugins) ? bp.plugins : [],
+      pluginBins: Array.isArray(bp.pluginBins) ? bp.pluginBins : [],
+      builtinPluginEnables: Array.isArray(bp.builtinPluginEnables) ? bp.builtinPluginEnables : [],
       skills: Array.isArray(bp.skills) ? bp.skills : [],
+      skillBackfills: Array.isArray(bp.skillBackfills) ? bp.skillBackfills : [],
       globalSkills: Array.isArray(bp.globalSkills) ? bp.globalSkills : [],
       rules: Array.isArray(bp.rules) ? bp.rules : [],
       workflows: Array.isArray(bp.workflows) ? bp.workflows : [],
@@ -15317,7 +15357,10 @@ function computeOfficialSyncModel(srv, mcpServers, rules, plugins, skills, diagn
 
   const pending = {
     plugins: pendingPluginItems.map((p) => String(p.dirName || p.id || p.name)),
+    pluginBins: [],
+    builtinPluginEnables: [],
     skills: pendingSkillItems.map((s) => String(s.dirName || s.name)),
+    skillBackfills: [],
     globalSkills: [],
     rules: pendingRuleItems.map((r) => String(r.filename || r.name)),
     workflows: [],
@@ -15348,17 +15391,21 @@ function computeOfficialSyncModel(srv, mcpServers, rules, plugins, skills, diagn
   };
 }
 
-function buildOfficialSyncAiPrompt(remainingPlugins) {
+function buildOfficialSyncAiPrompt(remainingPlugins, bulkSkillsCount) {
   const list = Array.isArray(remainingPlugins) ? remainingPlugins.filter(Boolean) : [];
-  const focusLine = list.length > 0
-    ? ('（重点同步尚未迁移的插件目录：' + list.join('、') + '，以及其它新增的 Skills / Rules / MCP / Hooks）')
+  const bulkCnt = Number(bulkSkillsCount || 0);
+  const focusParts = [];
+  if (list.length > 0) focusParts.push('插件目录：' + list.join('、'));
+  if (bulkCnt > 0) focusParts.push(bulkCnt + ' 个多文件 Skills');
+  const focusLine = focusParts.length > 0
+    ? ('（重点同步尚未迁移的 ' + focusParts.join(' 与 ') + '，以及其它新增配置）')
     : '（增量同步原版全部插件、Skills、Rules、MCP 与 Hooks）';
   return (
     '请帮我把 macOS 原版 Antigravity 的配置无损同步到 Antigravity Community Preview 预览版' + focusLine + '，严格按以下步骤执行：\n' +
     '1. 先用 `python3 -c "import os, pwd; print(pwd.getpwuid(os.getuid()).pw_dir)"` 获取真实用户主目录 `REAL_HOME`（不要直接用 `$HOME`，因为预览版内置终端的 `$HOME` 指向沙盒目录）。\n' +
-    '2. 如果 `$REAL_HOME/Projects/antigravity-studio-kit`（或本机已克隆的 `antigravity-studio-kit` 仓库）存在，先 `git pull --ff-only`，然后执行 `python3 install.py --skip-asar --sync-official`（会同步新版后台并自动无损迁移）。\n' +
-    '3. 若本地没有该仓库，直接将 `$REAL_HOME/.gemini/config/` 下缺失的 `plugins/`（跳过并保留预览版自带的 `gemini-pulse` 与 `theme-canvas`）、`skills/`、`rules/`、`mcp_config.json`、`hooks.json` 增量合并到 `"$REAL_HOME/Library/Application Support/Antigravity Community Preview/Home/.gemini/config/"`，并备份后将原版 `config.json` 的 `plugins` 启用项合并进去。\n' +
-    '4. 严禁修改官方 `/Applications/Antigravity.app`，严禁复制任何钥匙串、OAuth 登录凭据或历史对话数据库；完成后向我汇报同步清单。'
+    '2. 如果 `$REAL_HOME/Projects/antigravity-studio-kit`（或本机已克隆的 `antigravity-studio-kit` 仓库）存在，先 `git pull --ff-only`，然后执行 `python3 install.py --skip-asar --sync-official`（会同步新版后台并自动无损迁移全部目录与附属脚本）。\n' +
+    '3. 若本地没有该仓库，直接将 `$REAL_HOME/.gemini/config/` 下缺失的 `plugins/`（跳过并保留预览版自带的 `gemini-pulse` 与 `theme-canvas`）、`skills/`（含附属 `scripts/`、`references/`）、`rules/`、`mcp_config.json`、`hooks.json` 增量合并到 `"$REAL_HOME/Library/Application Support/Antigravity Community Preview/Home/.gemini/config/"`，如有对应 `$REAL_HOME/.gemini/antigravity/plugin_bin/` 命令行二进制也同步到预览版 `antigravitycommunitypreview/plugin_bin/`，并备份后将原版 `config.json` 的 `plugins` 启用项合并进去。\n' +
+    '4. 严禁修改官方 `/Applications/Antigravity.app`，严禁复制任何钥匙串、OAuth 登录凭据、plugin_data 或历史对话数据库；完成后向我汇报同步清单。'
   );
 }
 
@@ -15373,9 +15420,12 @@ function renderOfficialSyncOverviewNoticeHtml(vm) {
   if (st.dismissed || readOfficialSyncDismissSig() === sync.signature) return '';
   const p = sync.pending || {};
   const parts = [];
-  if (p.plugins && p.plugins.length) parts.push(p.plugins.length + ' 个插件');
-  if (p.skills && p.skills.length) parts.push(p.skills.length + ' 个 Skills');
-  if (p.rules && p.rules.length) parts.push(p.rules.length + ' 条 Rules');
+  const plugCnt = (p.plugins ? p.plugins.length : 0) + (p.builtinPluginEnables ? p.builtinPluginEnables.length : 0);
+  if (plugCnt > 0) parts.push(plugCnt + ' 个插件');
+  const skCnt = (p.skills ? p.skills.length : 0) + (p.skillBackfills ? p.skillBackfills.length : 0) + (p.globalSkills ? p.globalSkills.length : 0);
+  if (skCnt > 0) parts.push(skCnt + ' 个 Skills');
+  const rlCnt = (p.rules ? p.rules.length : 0) + (p.rootRules ? p.rootRules.length : 0) + (p.workflows ? p.workflows.length : 0);
+  if (rlCnt > 0) parts.push(rlCnt + ' 条 Rules');
   if (p.mcpServers && p.mcpServers.length) parts.push(p.mcpServers.length + ' 个 MCP');
   if (p.hooksAdded > 0) parts.push(p.hooksAdded + ' 条 Hooks');
   const detailText = parts.length ? parts.join(' · ') : (sync.totalPending + ' 项配置');
@@ -15400,9 +15450,11 @@ function renderOfficialSyncCardHtml(vm, placement) {
 
   const p = sync.pending || {};
   const chips = [];
-  if (p.plugins && p.plugins.length) chips.push('<span class="agy-cc-badge fair">插件 ×' + p.plugins.length + '</span>');
+  const plugCnt = (p.plugins ? p.plugins.length : 0) + (p.builtinPluginEnables ? p.builtinPluginEnables.length : 0);
+  if (plugCnt > 0) chips.push('<span class="agy-cc-badge fair">插件 ×' + plugCnt + '</span>');
   const skillCnt = (p.skills ? p.skills.length : 0) + (p.globalSkills ? p.globalSkills.length : 0);
   if (skillCnt > 0) chips.push('<span class="agy-cc-badge fair">Skills ×' + skillCnt + '</span>');
+  if (p.skillBackfills && p.skillBackfills.length) chips.push('<span class="agy-cc-badge fair">Skill 附属资产补齐 ×' + p.skillBackfills.length + '</span>');
   const ruleCnt = (p.rules ? p.rules.length : 0) + (p.rootRules ? p.rootRules.length : 0) + (p.workflows ? p.workflows.length : 0);
   if (ruleCnt > 0) chips.push('<span class="agy-cc-badge fair">Rules ×' + ruleCnt + '</span>');
   if (p.mcpServers && p.mcpServers.length) chips.push('<span class="agy-cc-badge fair">MCP ×' + p.mcpServers.length + '</span>');
@@ -15470,7 +15522,7 @@ async function executeOfficialSyncToPreview(vm) {
   renderControlCenter();
 
   try {
-    // Path A: Try native v1.4.2 lossless full-directory backend endpoint first
+    // Path A: Try native v1.4.2+ lossless full-directory backend endpoint first
     const nativeRes = await ccFetchJson('/api/control-center/sync-official/apply', {
       method: 'POST',
       body: { dryRun: false }
@@ -15478,9 +15530,12 @@ async function executeOfficialSyncToPreview(vm) {
     if (nativeRes.ok && nativeRes.data && nativeRes.data.supported) {
       const s = nativeRes.data.synced || {};
       const parts = [];
-      if (s.plugins && s.plugins.length) parts.push(s.plugins.length + ' 个插件');
+      const plugCnt = (s.plugins ? s.plugins.length : 0) + (s.builtinPluginEnables ? s.builtinPluginEnables.length : 0);
+      if (plugCnt > 0) parts.push(plugCnt + ' 个插件');
+      if (s.pluginBins && s.pluginBins.length) parts.push(s.pluginBins.length + ' 个插件 CLI');
       const skCnt = (s.skills ? s.skills.length : 0) + (s.globalSkills ? s.globalSkills.length : 0);
       if (skCnt > 0) parts.push(skCnt + ' 个 Skills');
+      if (s.skillBackfills && s.skillBackfills.length) parts.push(s.skillBackfills.length + ' 组 Skill 附属脚本');
       const rlCnt = (s.rules ? s.rules.length : 0) + (s.rootRules ? s.rootRules.length : 0) + (s.workflows ? s.workflows.length : 0);
       if (rlCnt > 0) parts.push(rlCnt + ' 条 Rules');
       if (s.mcpServers && s.mcpServers.length) parts.push(s.mcpServers.length + ' 个 MCP');
@@ -15509,6 +15564,8 @@ async function executeOfficialSyncToPreview(vm) {
     const items = sync.pendingItems || {};
     const migrated = { mcp: 0, rules: 0, skills: 0 };
     const errs = [];
+    const MAX_DIRECT_SKILLS = 15;
+    let bulkSkillsDeferred = 0;
 
     if (ccState.sidecarV14Ready) {
       // 1) Losslessly migrate MCP servers via existing v1.4.1 CRUD routes
@@ -15526,44 +15583,49 @@ async function executeOfficialSyncToPreview(vm) {
           else errs.push('MCP ' + m.name + ': ' + (up.error || '写入失败'));
         }
       }
-      // 2) Losslessly migrate Rules via existing v1.4.1 CRUD routes
+      // 2) Losslessly migrate enabled Rules via existing v1.4.1 CRUD routes (never copy .disabled as *.disabled.md)
       for (const r of (items.rules || [])) {
+        if (r.enabled === false) continue;
         const det = await ccFetchJson('/api/control-center/rule/detail', {
           method: 'POST',
           body: { ruleId: r.ruleId || r.id || '', scope: 'global', configPath: r.configPath || null, path: r.path || r.filePath || null, workspaceDir: vm.workspacePath }
         });
-        const fname = (det.data && (det.data.filename || det.data.name)) || r.filename || r.name || '';
-        if (det.ok && det.data && fname) {
-          const up = await ccFetchJson('/api/control-center/rule/upsert', {
-            method: 'POST',
-            body: { mode: 'create', scope: 'sandbox', filename: fname, content: det.data.content ?? '', workspaceDir: vm.workspacePath }
-          });
-          if (up.ok) migrated.rules += 1;
-          else errs.push('Rule ' + fname + ': ' + (up.error || '写入失败'));
-        }
-      }
-      // 3) Migrate standalone SKILL.md via existing v1.4.1 CRUD routes
-      for (const sk of (items.skills || [])) {
-        const det = await ccFetchJson('/api/control-center/skill/detail', {
+        const rawFname = String((det.data && (det.data.filename || det.data.name)) || r.filename || r.name || '');
+        if (!det.ok || !det.data || !rawFname || rawFname.endsWith('.disabled') || det.data.enabled === false) continue;
+        const up = await ccFetchJson('/api/control-center/rule/upsert', {
           method: 'POST',
-          body: { id: sk.id || sk.dirName || '', scope: 'global', configPath: sk.configPath || null, path: sk.path || null, workspaceDir: vm.workspacePath }
+          body: { mode: 'create', scope: 'sandbox', filename: rawFname, content: det.data.content ?? '', workspaceDir: vm.workspacePath }
         });
-        const dname = (det.data && det.data.dirName) || sk.dirName || sk.name || '';
-        if (det.ok && det.data && dname) {
-          const up = await ccFetchJson('/api/control-center/skill/upsert', {
+        if (up.ok) migrated.rules += 1;
+        else errs.push('Rule ' + rawFname + ': ' + (up.error || '写入失败'));
+      }
+      // 3) Smart Skill handling: direct upsert for <=15 skills, fast bulk directory handoff for >15 skills
+      const skillList = items.skills || [];
+      if (skillList.length > MAX_DIRECT_SKILLS) {
+        bulkSkillsDeferred = skillList.length;
+      } else {
+        for (const sk of skillList) {
+          const det = await ccFetchJson('/api/control-center/skill/detail', {
             method: 'POST',
-            body: {
-              mode: 'create',
-              scope: 'sandbox',
-              dirName: dname,
-              name: det.data.name || dname,
-              description: det.data.description || '',
-              content: det.data.content ?? '',
-              workspaceDir: vm.workspacePath
-            }
+            body: { id: sk.id || sk.dirName || '', scope: 'global', configPath: sk.configPath || null, path: sk.path || null, workspaceDir: vm.workspacePath }
           });
-          if (up.ok) migrated.skills += 1;
-          else errs.push('Skill ' + dname + ': ' + (up.error || '写入失败'));
+          const dname = (det.data && det.data.dirName) || sk.dirName || sk.name || '';
+          if (det.ok && det.data && dname) {
+            const up = await ccFetchJson('/api/control-center/skill/upsert', {
+              method: 'POST',
+              body: {
+                mode: 'create',
+                scope: 'sandbox',
+                dirName: dname,
+                name: det.data.name || dname,
+                description: det.data.description || '',
+                content: det.data.content ?? '',
+                workspaceDir: vm.workspacePath
+              }
+            });
+            if (up.ok) migrated.skills += 1;
+            else errs.push('Skill ' + dname + ': ' + (up.error || '写入失败'));
+          }
         }
       }
     }
@@ -15575,19 +15637,24 @@ async function executeOfficialSyncToPreview(vm) {
     if (migrated.skills > 0) directParts.push(migrated.skills + ' 个 Skills');
     const directTotal = migrated.mcp + migrated.rules + migrated.skills;
 
-    if (remPlugins.length > 0 || (!ccState.sidecarV14Ready && sync.totalPending > 0)) {
+    if (remPlugins.length > 0 || bulkSkillsDeferred > 0 || (!ccState.sidecarV14Ready && sync.totalPending > 0)) {
       st.remainingPlugins = remPlugins;
-      st.fallbackPrompt = buildOfficialSyncAiPrompt(remPlugins);
+      st.fallbackPrompt = buildOfficialSyncAiPrompt(remPlugins, bulkSkillsDeferred);
       st.cliCmd = buildOfficialSyncCliCmd();
       st.tone = directTotal > 0 ? 'good' : 'warn';
+      const remParts = [];
+      if (remPlugins.length > 0) remParts.push(remPlugins.length + ' 个完整插件目录（' + remPlugins.join('、') + '）');
+      if (bulkSkillsDeferred > 0) remParts.push(bulkSkillsDeferred + ' 个 Skills 文件夹（含附属 scripts/references）');
       st.summary =
         (directTotal > 0 ? ('✓ 已直接无损同步 ' + directParts.join('、') + '！') : '') +
-        (remPlugins.length > 0
-          ? ('另有 ' + remPlugins.length + ' 个完整插件目录（' + remPlugins.join('、') + '）包含多文件脚本，点下方「复制 AI 一键同步指令」直接发给 AI 即可 10 秒无损补齐并升级后台。')
+        (remParts.length > 0
+          ? ('另有 ' + remParts.join(' 与 ') + '，点下方「复制 AI 一键同步指令」直接发给 AI 即可 10 秒全目录无损补齐并升级后台。')
           : '当前后台为旧版热更新状态，点下方「复制 AI 一键同步指令」发给 AI 即可一键补齐全部插件与配置。');
     } else if (directTotal > 0) {
       st.tone = 'good';
-      st.summary = '✓ 已在界面内直接无损同步原版配置（' + directParts.join('、') + '）！按 Cmd+R 刷新即可生效。';
+      st.summary =
+        '✓ 已在界面内直接无损同步原版配置（' + directParts.join('、') + '）！按 Cmd+R 刷新即可生效。' +
+        (migrated.skills > 0 ? '（如部分 Skill 含 scripts/ 或 references/ 附属目录，点上方「复制 AI 同步指令」可一并补齐。）' : '');
     } else {
       st.tone = 'good';
       st.summary = '✓ 预览版配置已与原版同步。如需同步 Hooks 或自定义多文件插件，可点上方「复制 AI 同步指令」。';
@@ -15598,11 +15665,11 @@ async function executeOfficialSyncToPreview(vm) {
     st.running = false;
     await refreshControlCenterState({ silent: true });
     renderControlCenter();
-    showControlCenterToast(directTotal > 0 ? ('已同步 ' + directParts.join('、')) : (remPlugins.length ? '已生成插件无损同步指令' : '检测完成'));
+    showControlCenterToast(directTotal > 0 ? ('已同步 ' + directParts.join('、')) : ((remPlugins.length || bulkSkillsDeferred) ? '已生成一键全量同步指令' : '检测完成'));
   } catch (err) {
     st.running = false;
     st.error = '同步异常：' + String((err && err.message) || err);
-    st.fallbackPrompt = buildOfficialSyncAiPrompt([]);
+    st.fallbackPrompt = buildOfficialSyncAiPrompt([], 0);
     st.cliCmd = buildOfficialSyncCliCmd();
     renderControlCenter();
   }
@@ -17747,6 +17814,36 @@ async function handleControlCenterAction(actEl, event) {
     showControlCenterToast(ok ? '已复制终端一键同步命令' : '请手动复制终端命令');
     return;
   }
+  if (act === 'check-kit-update') {
+    showControlCenterToast('正在检查工作台套件最新版本…');
+    try {
+      if (typeof callUpdaterApi !== 'function') {
+        showControlCenterToast('本地更新服务暂未就绪，请稍后重试');
+        return;
+      }
+      const nextSt = await callUpdaterApi('/check', 'POST');
+      if (nextSt && typeof nextSt === 'object') {
+        window.__agyUpdateState = nextSt;
+        try {
+          if (nextSt.available && nextSt.latestVersion && typeof localStorage !== 'undefined') {
+            localStorage.removeItem(UPDATE_DISMISS_STORE);
+          }
+        } catch (_) {}
+        if (typeof syncSidebarUpdatePill === 'function') syncSidebarUpdatePill();
+        if (nextSt.available) {
+          showControlCenterToast('发现新版本 v' + nextSt.latestVersion + '，正在打开更新面板');
+          if (typeof openUpdatePopover === 'function') openUpdatePopover(actEl);
+        } else if (nextSt.error) {
+          showControlCenterToast('检查更新失败：' + nextSt.error);
+        } else {
+          showControlCenterToast('当前已是最新版本 v' + (nextSt.currentVersion || (typeof AGY_KIT_META !== 'undefined' && AGY_KIT_META && AGY_KIT_META.version) || '1.4'));
+        }
+      }
+    } catch (_) {
+      showControlCenterToast('连接本地更新服务失败，请稍后重试');
+    }
+    return;
+  }
   if (act === 'sync-official-recheck') {
     if (ccState.officialSync) {
       ccState.officialSync.error = '';
@@ -17830,7 +17927,7 @@ function ensureControlCenterDrawer() {
           '<div class="agy-cc-title-text">' +
             '<div class="agy-cc-title-row">' +
               '<span class="agy-cc-title">Token 体检与控制中心</span>' +
-              '<span class="agy-cc-ver-badge">v1.4</span>' +
+              '<button type="button" class="agy-cc-ver-badge" data-cc-act="check-kit-update" title="点击立即检查 Antigravity Studio Kit 更新">v' + escHtml((typeof AGY_KIT_META !== 'undefined' && AGY_KIT_META && AGY_KIT_META.version) ? AGY_KIT_META.version : '1.4') + '</button>' +
             '</div>' +
             '<span class="agy-cc-sub">只读账本审计 · 开关精准治理</span>' +
           '</div>' +

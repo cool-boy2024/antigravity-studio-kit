@@ -2,6 +2,21 @@
 
 本项目遵循 [语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/) 规范。
 
+## [v1.4.3] - 2026-12-11
+
+针对 macOS 原版配置同步与客户端热更新的真实使用边界完成深度体检与加固，进一步提升实际体验与可靠性。
+
+### ✨ 真实体验加固（Hardened & Improved）
+- **插件商店 CLI 二进制同步（`plugin_bin`）**：同步原版插件时，自动将对应 `~/.gemini/antigravity/plugin_bin/<name>/` 命令行二进制（如 `gdrive`、`gmail` 等）保留可执行权限同步至预览版 `antigravitycommunitypreview/plugin_bin/`，同时严格跳过 `plugin_data/` 隔离账号缓存。
+- **多文件 Skill 附属资产增量补齐**：若用户此前通过纯热更新仅同步了 `SKILL.md`，后续运行完整同步时自动探测并仅补齐缺失的 `scripts/`、`references/`、`assets/` 子文件，绝不覆盖用户已改动的 `SKILL.md`。
+- **MCP `~/` 相对主目录路径自动重定位**：同步原版 `mcp_config.json` 时，自动检测在真实用户主目录存在但在预览沙盒 `$HOME` 不存在的 `~/...` 路径并转换为真实绝对路径，避免在预览版启动 MCP 报 `ENOENT`。
+- **内置插件开关同步 & 停用规则防护**：精准同步官方内置已启用插件（如 `swarm`）配置，同时在 `v1.4.1` 热更新降级路径中严格跳过已停用的 `.disabled` 规则，杜绝生成 `*.disabled.md`。
+- **大批量 Skills（>15 个）防卡顿智能分流**：纯热更新降级模式下检测到大量 Skills 时，毫秒级同步 MCP 与 Rules，并将大批量多文件 Skills 直接交由一键 AI / 终端全目录同步（避免逐个 HTTP 请求卡顿与附属脚本丢失）。
+- **控制中心版本号一键手动检查更新**：控制中心顶部版本徽章支持直接点击，立即触发 `POST /check` 检查 GitHub 新版 Release（免等 30 分钟缓存）并智能自适应上下弹出位置。
+
+### 🛡️ 测试保障（Tests）
+- 扩展 `officialSync.test.mjs` 与 `controlCenter.e2e.test.mjs`，完整覆盖 `plugin_bin`、Skill 附属补齐、MCP `~/` 重定位、批量 Skills 分流、停用规则防护、Windows 严格隐藏、`check-kit-update` 手动检查更新及真实 HTTP 鉴权 E2E（**38/38** 单元与 E2E 测试全绿，`verify_kit.py` 全项通过）。
+
 ## [v1.4.2] - 2026-12-11
 
 针对 **macOS 隔离预览副本（`Antigravity Community Preview.app`）** 用户反馈的原版插件与配置同步痛点，新增**全链路一键无损同步原版配置**能力（支持客户端内一键热更新直接迁移 + 命令行 `--sync-official` 全量目录迁移），同时优化大上下文缓存驱逐误报与双平台登录排障文档。
