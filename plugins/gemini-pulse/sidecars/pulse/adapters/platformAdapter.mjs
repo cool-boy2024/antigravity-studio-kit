@@ -1,5 +1,6 @@
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -3368,6 +3369,507 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
     return out;
   }
 
+  _resolveOfficialSyncHomes(opts = {}) {
+    if (opts.officialHome && opts.previewHome) {
+      return {
+        officialHome: resolve(String(opts.officialHome)),
+        previewHome: resolve(String(opts.previewHome))
+      };
+    }
+    const roots = this._getConfigRoots("");
+    const sandboxRoot = roots.find((r) => r.kind === "home" && r.scope === "sandbox");
+    const globalRoot = roots.find((r) => r.kind === "home" && r.scope === "global");
+    if (!sandboxRoot || !globalRoot) {
+      return { officialHome: "", previewHome: "" };
+    }
+    return {
+      officialHome: resolve(globalRoot.rootDir),
+      previewHome: resolve(sandboxRoot.rootDir)
+    };
+  }
+
+  _mergeHooksObject(srcDoc, dstDoc) {
+    if (!srcDoc || typeof srcDoc !== "object" || Array.isArray(srcDoc)) {
+      return { merged: dstDoc && typeof dstDoc === "object" && !Array.isArray(dstDoc) ? dstDoc : {}, added: 0 };
+    }
+    const merged =
+      dstDoc && typeof dstDoc === "object" && !Array.isArray(dstDoc)
+        ? JSON.parse(JSON.stringify(dstDoc))
+        : {};
+    let added = 0;
+    for (const [key, val] of Object.entries(srcDoc)) {
+      if (!(key in merged)) {
+        merged[key] = JSON.parse(JSON.stringify(val));
+        added += Array.isArray(val) ? val.length : 1;
+      } else if (Array.isArray(val) && Array.isArray(merged[key])) {
+        const existing = new Set(merged[key].map((item) => JSON.stringify(item)));
+        for (const item of val) {
+          const sig = JSON.stringify(item);
+          if (!existing.has(sig)) {
+            merged[key].push(JSON.parse(JSON.stringify(item)));
+            existing.add(sig);
+            added += 1;
+          }
+        }
+      } else if (
+        val &&
+        typeof val === "object" &&
+        !Array.isArray(val) &&
+        merged[key] &&
+        typeof merged[key] === "object" &&
+        !Array.isArray(merged[key])
+      ) {
+        const sub = this._mergeHooksObject(val, merged[key]);
+        merged[key] = sub.merged;
+        added += sub.added;
+      }
+    }
+    return { merged, added };
+  }
+
+  getOfficialSyncPlan(opts = {}) {
+    const { officialHome, previewHome } = this._resolveOfficialSyncHomes(opts);
+    const sameHome = Boolean(officialHome && previewHome && officialHome === previewHome);
+    const offGemini = officialHome ? join(officialHome, ".gemini") : "";
+    const preGemini = previewHome ? join(previewHome, ".gemini") : "";
+    const supported = Boolean(
+      officialHome && previewHome && !sameHome && offGemini && existsSync(offGemini)
+    );
+
+    const pending = {
+      plugins: [],
+      pluginEnables: [],
+      skills: [],
+      globalSkills: [],
+      rules: [],
+      workflows: [],
+      rootRules: [],
+      mcpServers: [],
+      hooksAdded: 0,
+      projects: []
+    };
+    const skipped = {
+      plugins: [],
+      skills: [],
+      rules: [],
+      mcpServers: []
+    };
+
+    if (!supported) {
+      return {
+        ok: true,
+        supported: false,
+        isMacSandbox: Boolean(previewHome && existsSync(previewHome)),
+        officialHint: officialHome ? sanitizePath(officialHome) : "",
+        previewHint: previewHome ? sanitizePath(previewHome) : "",
+        pending,
+        skipped,
+        totalPending: 0
+      };
+    }
+
+    const offCfg = join(offGemini, "config");
+    const preCfg = join(preGemini, "config");
+
+    // 1. Plugins directories
+    const offPluginsDir = join(offCfg, "plugins");
+    const prePluginsDir = join(preCfg, "plugins");
+    if (isExistingDir(offPluginsDir)) {
+      try {
+        for (const ent of readdirSync(offPluginsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+          if (ent.name.startsWith(".") || !isDirectoryEntry(offPluginsDir, ent)) continue;
+          if (PROTECTED_PLUGIN_IDS.includes(ent.name) || existsSync(join(prePluginsDir, ent.name))) {
+            skipped.plugins.push(ent.name);
+            continue;
+          }
+          pending.plugins.push(ent.name);
+        }
+      } catch {}
+    }
+
+    // 2. config.json plugins map
+    const offConfigDoc = existsSync(join(offCfg, "config.json")) ? readJsonSafe(join(offCfg, "config.json"), {}) : {};
+    const preConfigDoc = existsSync(join(preCfg, "config.json")) ? readJsonSafe(join(preCfg, "config.json"), {}) : {};
+    const offPlugMap = offConfigDoc && typeof offConfigDoc.plugins === "object" && !Array.isArray(offConfigDoc.plugins) ? offConfigDoc.plugins : {};
+    const prePlugMap = preConfigDoc && typeof preConfigDoc.plugins === "object" && !Array.isArray(preConfigDoc.plugins) ? preConfigDoc.plugins : {};
+    for (const pname of Object.keys(offPlugMap).sort()) {
+      if (PROTECTED_PLUGIN_IDS.includes(pname)) continue;
+      if (!(pname in prePlugMap)) pending.pluginEnables.push(pname);
+    }
+
+    // 3. Skills & global_skills
+    for (const [key, rel, disRel] of [
+      ["skills", "skills", ".skills-disabled"],
+      ["globalSkills", "global_skills", ".global-skills-disabled"]
+    ]) {
+      const offSdir = join(offCfg, rel);
+      const preSdir = join(preCfg, rel);
+      const preDis = join(preCfg, disRel);
+      if (isExistingDir(offSdir)) {
+        try {
+          for (const ent of readdirSync(offSdir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+            if (ent.name.startsWith(".")) continue;
+            const isDir = isDirectoryEntry(offSdir, ent);
+            if (!isDir && !(ent.isFile() && ent.name.endsWith(".md"))) continue;
+            if (existsSync(join(preSdir, ent.name)) || existsSync(join(preDis, ent.name))) {
+              if (key === "skills") skipped.skills.push(ent.name);
+              continue;
+            }
+            pending[key].push(ent.name);
+          }
+        } catch {}
+      }
+    }
+
+    // 4. Rules, workflows & root rules
+    const offRulesDir = join(offCfg, "rules");
+    const preRulesDir = join(preCfg, "rules");
+    const normRule = (f) => (f.endsWith(".disabled") ? f.slice(0, -".disabled".length) : f);
+    const existingRuleBases = new Set();
+    if (isExistingDir(preRulesDir)) {
+      try {
+        for (const ent of readdirSync(preRulesDir, { withFileTypes: true })) {
+          if (!ent.name.startsWith(".")) existingRuleBases.add(normRule(ent.name));
+        }
+      } catch {}
+    }
+    if (isExistingDir(offRulesDir)) {
+      try {
+        for (const ent of readdirSync(offRulesDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+          if (ent.name.startsWith(".") || !ent.isFile()) continue;
+          if (existingRuleBases.has(normRule(ent.name))) {
+            skipped.rules.push(ent.name);
+            continue;
+          }
+          pending.rules.push(ent.name);
+        }
+      } catch {}
+    }
+
+    const offWfDir = join(offCfg, "global_workflows");
+    const preWfDir = join(preCfg, "global_workflows");
+    if (isExistingDir(offWfDir)) {
+      try {
+        for (const ent of readdirSync(offWfDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+          if (ent.name.startsWith(".") || !ent.isFile()) continue;
+          if (!existsSync(join(preWfDir, ent.name))) pending.workflows.push(ent.name);
+        }
+      } catch {}
+    }
+
+    for (const rootMd of ["AGENTS.md", "GEMINI.md"]) {
+      if (existsSync(join(offGemini, rootMd)) && !existsSync(join(preGemini, rootMd))) {
+        pending.rootRules.push(rootMd);
+      }
+    }
+
+    // 5. MCP servers
+    const offMcpDoc = existsSync(join(offCfg, "mcp_config.json")) ? readJsonSafe(join(offCfg, "mcp_config.json"), {}) : {};
+    const preMcpDoc = existsSync(join(preCfg, "mcp_config.json")) ? readJsonSafe(join(preCfg, "mcp_config.json"), {}) : {};
+    const offMcpMap =
+      (offMcpDoc && typeof offMcpDoc.mcpServers === "object" && !Array.isArray(offMcpDoc.mcpServers) && offMcpDoc.mcpServers) ||
+      (offMcpDoc && typeof offMcpDoc.servers === "object" && !Array.isArray(offMcpDoc.servers) && offMcpDoc.servers) ||
+      {};
+    const preMcpMap =
+      (preMcpDoc && typeof preMcpDoc.mcpServers === "object" && !Array.isArray(preMcpDoc.mcpServers) && preMcpDoc.mcpServers) ||
+      (preMcpDoc && typeof preMcpDoc.servers === "object" && !Array.isArray(preMcpDoc.servers) && preMcpDoc.servers) ||
+      {};
+    for (const sname of Object.keys(offMcpMap).sort()) {
+      if (sname in preMcpMap) skipped.mcpServers.push(sname);
+      else pending.mcpServers.push(sname);
+    }
+
+    // 6. hooks.json
+    const offHooks = existsSync(join(offCfg, "hooks.json")) ? readJsonSafe(join(offCfg, "hooks.json"), {}) : {};
+    const preHooks = existsSync(join(preCfg, "hooks.json")) ? readJsonSafe(join(preCfg, "hooks.json"), {}) : {};
+    if (offHooks && typeof offHooks === "object" && Object.keys(offHooks).length > 0) {
+      pending.hooksAdded = this._mergeHooksObject(offHooks, preHooks).added;
+    }
+
+    // 7. Non-sidecar project definitions
+    const offProjDir = join(offCfg, "projects");
+    const preProjDir = join(preCfg, "projects");
+    if (isExistingDir(offProjDir)) {
+      try {
+        for (const ent of readdirSync(offProjDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+          if (!ent.isFile() || !ent.name.endsWith(".json") || ent.name === "default-cli-project.json") continue;
+          if (existsSync(join(preProjDir, ent.name))) continue;
+          const doc = readJsonSafe(join(offProjDir, ent.name), null);
+          if (doc && typeof doc === "object" && !doc.sidecar) {
+            pending.projects.push(ent.name);
+          }
+        }
+      } catch {}
+    }
+
+    const totalPending =
+      pending.plugins.length +
+      pending.skills.length +
+      pending.globalSkills.length +
+      pending.rules.length +
+      pending.workflows.length +
+      pending.rootRules.length +
+      pending.mcpServers.length +
+      pending.hooksAdded +
+      pending.projects.length;
+
+    return {
+      ok: true,
+      supported: true,
+      isMacSandbox: true,
+      officialHint: sanitizePath(join(officialHome, ".gemini", "config")),
+      previewHint: sanitizePath(join(previewHome, ".gemini", "config")),
+      pending,
+      skipped,
+      totalPending
+    };
+  }
+
+  syncOfficialToPreview(opts = {}) {
+    const dryRun = Boolean(opts.dryRun);
+    const plan = this.getOfficialSyncPlan(opts);
+    const { officialHome, previewHome } = this._resolveOfficialSyncHomes(opts);
+
+    const synced = {
+      plugins: [],
+      pluginEnables: [],
+      skills: [],
+      globalSkills: [],
+      rules: [],
+      workflows: [],
+      rootRules: [],
+      mcpServers: [],
+      hooksAdded: 0,
+      projects: []
+    };
+    const backups = [];
+    const errors = [];
+
+    if (!plan.supported || dryRun) {
+      return {
+        ok: true,
+        supported: plan.supported,
+        dryRun,
+        totalPending: plan.totalPending,
+        totalSynced: 0,
+        pending: plan.pending,
+        synced,
+        skipped: plan.skipped,
+        backups,
+        errors,
+        needsReload: false
+      };
+    }
+
+    const offGemini = join(officialHome, ".gemini");
+    const preGemini = join(previewHome, ".gemini");
+    const offCfg = join(offGemini, "config");
+    const preCfg = join(preGemini, "config");
+    mkdirSync(preCfg, { recursive: true });
+
+    const excludedNames = new Set([".DS_Store", "Thumbs.db", "runtime.json", "port.txt", ".git", "__pycache__"]);
+    const copyFilter = (src) => {
+      const b = basename(src);
+      if (excludedNames.has(b) || b.endsWith(".pyc") || b.endsWith(".pyo")) return false;
+      return true;
+    };
+    const copyDirSafe = (src, dst) => {
+      mkdirSync(dirname(dst), { recursive: true });
+      cpSync(src, dst, { recursive: true, force: false, errorOnExist: false, dereference: true, filter: copyFilter });
+    };
+
+    // 1. Copy plugins
+    for (const pname of plan.pending.plugins) {
+      try {
+        copyDirSafe(join(offCfg, "plugins", pname), join(preCfg, "plugins", pname));
+        synced.plugins.push(pname);
+      } catch (err) {
+        errors.push(`plugin:${pname}: ${err?.message || err}`);
+      }
+    }
+
+    // 2. Merge config.json plugins map
+    if (plan.pending.pluginEnables.length > 0 || synced.plugins.length > 0) {
+      try {
+        const offConfigDoc = existsSync(join(offCfg, "config.json")) ? readJsonSafe(join(offCfg, "config.json"), {}) : {};
+        const preConfigPath = join(preCfg, "config.json");
+        const preConfigDoc = existsSync(preConfigPath) ? readJsonSafe(preConfigPath, {}) : {};
+        const nextDoc = preConfigDoc && typeof preConfigDoc === "object" && !Array.isArray(preConfigDoc) ? preConfigDoc : {};
+        if (!nextDoc.plugins || typeof nextDoc.plugins !== "object" || Array.isArray(nextDoc.plugins)) {
+          nextDoc.plugins = {};
+        }
+        const offPlugMap = offConfigDoc && typeof offConfigDoc.plugins === "object" && !Array.isArray(offConfigDoc.plugins) ? offConfigDoc.plugins : {};
+        let changed = false;
+        for (const pname of plan.pending.pluginEnables) {
+          if (PROTECTED_PLUGIN_IDS.includes(pname) || pname in nextDoc.plugins) continue;
+          const val = offPlugMap[pname];
+          nextDoc.plugins[pname] = val && typeof val === "object" ? JSON.parse(JSON.stringify(val)) : { enabled: true };
+          synced.pluginEnables.push(pname);
+          changed = true;
+        }
+        for (const pname of synced.plugins) {
+          if (!(pname in nextDoc.plugins)) {
+            nextDoc.plugins[pname] = { enabled: true };
+            synced.pluginEnables.push(pname);
+            changed = true;
+          }
+        }
+        for (const kitP of PROTECTED_PLUGIN_IDS) {
+          if (isExistingDir(join(preCfg, "plugins", kitP))) {
+            const cur = nextDoc.plugins[kitP];
+            if (!cur || typeof cur !== "object" || cur.enabled !== true) {
+              nextDoc.plugins[kitP] = { ...(cur && typeof cur === "object" ? cur : {}), enabled: true };
+              changed = true;
+            }
+          }
+        }
+        if (changed) {
+          const bak = writeJsonAtomicWithBackup(preConfigPath, nextDoc);
+          if (bak) backups.push(sanitizePath(bak));
+        }
+      } catch (err) {
+        errors.push(`config.json: ${err?.message || err}`);
+      }
+    }
+
+    // 3. Copy standalone skills & global_skills
+    for (const [key, rel] of [
+      ["skills", "skills"],
+      ["globalSkills", "global_skills"]
+    ]) {
+      for (const sname of plan.pending[key]) {
+        const src = join(offCfg, rel, sname);
+        const dst = join(preCfg, rel, sname);
+        try {
+          if (isExistingDir(src)) {
+            copyDirSafe(src, dst);
+          } else if (existsSync(src)) {
+            mkdirSync(dirname(dst), { recursive: true });
+            copyFileSync(src, dst);
+          }
+          synced[key].push(sname);
+        } catch (err) {
+          errors.push(`${key}:${sname}: ${err?.message || err}`);
+        }
+      }
+    }
+
+    // 4. Copy rules, workflows, root rules
+    for (const rname of plan.pending.rules) {
+      try {
+        const dst = join(preCfg, "rules", rname);
+        mkdirSync(dirname(dst), { recursive: true });
+        copyFileSync(join(offCfg, "rules", rname), dst);
+        synced.rules.push(rname);
+      } catch (err) {
+        errors.push(`rule:${rname}: ${err?.message || err}`);
+      }
+    }
+    for (const wname of plan.pending.workflows) {
+      try {
+        const dst = join(preCfg, "global_workflows", wname);
+        mkdirSync(dirname(dst), { recursive: true });
+        copyFileSync(join(offCfg, "global_workflows", wname), dst);
+        synced.workflows.push(wname);
+      } catch (err) {
+        errors.push(`workflow:${wname}: ${err?.message || err}`);
+      }
+    }
+    for (const rootMd of plan.pending.rootRules) {
+      try {
+        const dst = join(preGemini, rootMd);
+        mkdirSync(dirname(dst), { recursive: true });
+        copyFileSync(join(offGemini, rootMd), dst);
+        synced.rootRules.push(rootMd);
+      } catch (err) {
+        errors.push(`rootRule:${rootMd}: ${err?.message || err}`);
+      }
+    }
+
+    // 5. Merge mcp_config.json
+    if (plan.pending.mcpServers.length > 0) {
+      try {
+        const offMcpDoc = existsSync(join(offCfg, "mcp_config.json")) ? readJsonSafe(join(offCfg, "mcp_config.json"), {}) : {};
+        const preMcpPath = join(preCfg, "mcp_config.json");
+        const preMcpDoc = existsSync(preMcpPath) ? readJsonSafe(preMcpPath, { mcpServers: {} }) : { mcpServers: {} };
+        const nextDoc = preMcpDoc && typeof preMcpDoc === "object" && !Array.isArray(preMcpDoc) ? preMcpDoc : { mcpServers: {} };
+        const offMcpMap =
+          (offMcpDoc && typeof offMcpDoc.mcpServers === "object" && !Array.isArray(offMcpDoc.mcpServers) && offMcpDoc.mcpServers) ||
+          (offMcpDoc && typeof offMcpDoc.servers === "object" && !Array.isArray(offMcpDoc.servers) && offMcpDoc.servers) ||
+          {};
+        const mapKey = !nextDoc.mcpServers && nextDoc.servers && typeof nextDoc.servers === "object" ? "servers" : "mcpServers";
+        if (!nextDoc[mapKey] || typeof nextDoc[mapKey] !== "object" || Array.isArray(nextDoc[mapKey])) {
+          nextDoc[mapKey] = {};
+        }
+        for (const sname of plan.pending.mcpServers) {
+          if (!(sname in nextDoc[mapKey]) && sname in offMcpMap) {
+            nextDoc[mapKey][sname] = JSON.parse(JSON.stringify(offMcpMap[sname]));
+            synced.mcpServers.push(sname);
+          }
+        }
+        if (synced.mcpServers.length > 0) {
+          const bak = writeJsonAtomicWithBackup(preMcpPath, nextDoc);
+          if (bak) backups.push(sanitizePath(bak));
+        }
+      } catch (err) {
+        errors.push(`mcp_config.json: ${err?.message || err}`);
+      }
+    }
+
+    // 6. Merge hooks.json
+    if (plan.pending.hooksAdded > 0) {
+      try {
+        const offHooks = existsSync(join(offCfg, "hooks.json")) ? readJsonSafe(join(offCfg, "hooks.json"), {}) : {};
+        const preHooksPath = join(preCfg, "hooks.json");
+        const preHooks = existsSync(preHooksPath) ? readJsonSafe(preHooksPath, {}) : {};
+        const { merged, added } = this._mergeHooksObject(offHooks, preHooks);
+        if (added > 0) {
+          const bak = writeJsonAtomicWithBackup(preHooksPath, merged);
+          if (bak) backups.push(sanitizePath(bak));
+          synced.hooksAdded = added;
+        }
+      } catch (err) {
+        errors.push(`hooks.json: ${err?.message || err}`);
+      }
+    }
+
+    // 7. Copy non-sidecar project definitions
+    for (const pname of plan.pending.projects) {
+      try {
+        const dst = join(preCfg, "projects", pname);
+        mkdirSync(dirname(dst), { recursive: true });
+        copyFileSync(join(offCfg, "projects", pname), dst);
+        synced.projects.push(pname);
+      } catch (err) {
+        errors.push(`project:${pname}: ${err?.message || err}`);
+      }
+    }
+
+    const totalSynced =
+      synced.plugins.length +
+      synced.skills.length +
+      synced.globalSkills.length +
+      synced.rules.length +
+      synced.workflows.length +
+      synced.rootRules.length +
+      synced.mcpServers.length +
+      synced.hooksAdded +
+      synced.projects.length;
+
+    return {
+      ok: errors.length === 0,
+      supported: true,
+      dryRun: false,
+      totalPending: plan.totalPending,
+      totalSynced,
+      synced,
+      skipped: plan.skipped,
+      backups,
+      errors,
+      needsReload: totalSynced > 0
+    };
+  }
+
   scanAllControls(workspaceDir = this.workspaceDir, dataDir = this.dataDir) {
     const rawParseErrors = [];
     const mcpServers = this.scanMcpServers(workspaceDir, { parseErrors: rawParseErrors });
@@ -3448,6 +3950,13 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
     const scannedPaths = this._collectScannedPaths(roots);
     const sanitizedScannedPaths = scannedPaths.map((p) => sanitizePath(p, { realHome }));
 
+    let officialSync = null;
+    try {
+      officialSync = this.getOfficialSyncPlan();
+    } catch {
+      officialSync = null;
+    }
+
     return {
       platform: this.detect(),
       platforms: detectInstalledPlatforms({
@@ -3455,6 +3964,7 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
         workspaceDir,
         isolatedHome: this.isolatedHome
       }),
+      officialSync,
       scannedRoots,
       diagnostics: {
         scannedDirCount: scannedPaths.length,

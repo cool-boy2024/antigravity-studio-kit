@@ -94,15 +94,17 @@ pgrep -fl "Antigravity Community Preview.app" || echo "PREVIEW_NOT_RUNNING"
    python3 install.py --dry-run
 
    # 执行部署：自动安装主题/词典/插件，构建并本机 ad-hoc 签名隔离预览副本
-   python3 install.py
+   # 如用户原版 Antigravity（~/.gemini/config）已有插件/Skills/Rules/MCP，加上 --sync-official 一并无损同步：
+   python3 install.py --sync-official
    ```
    - `install.py` 会自动部署静态资产与插件到 `~/Library/Application Support/Antigravity Community Preview/Home/`，并在 `~/Applications/Antigravity Community Preview.app` 生成带双层钥匙串隔离的独立签名副本，全程校验 `/Applications/Antigravity.app` 前后 SHA-256 完全一致。
+   - **重要向用户说明（macOS 专属架构差异）**：macOS 为保护官方签名采用独立隔离副本（不像 Windows 原地补丁）。传入 `--sync-official` 会严格以**增量合并**方式把原版 `~/.gemini/config/` 下的 `plugins/`、`skills/`、`rules/`、`mcp_config.json`、`hooks.json` 与插件启用项同步到预览版（保留 `gemini-pulse` 与 `theme-canvas`，**绝不复制系统钥匙串、OAuth 登录凭据或历史对话库**）；用户硬盘上的代码项目文件夹本身 100% 互通，在预览版中直接打开文件夹即可。
 
-2. **场景 B：预览版正在运行，且仅需热更新主题 / 汉化 / 追问 / 插件**
+2. **场景 B：预览版正在运行，且仅需热更新主题 / 汉化 / 追问 / 插件（或补同步原版配置）**
    ```bash
-   python3 install.py --skip-asar
+   python3 install.py --skip-asar --sync-official
    ```
-   - 直接覆盖隔离目录内的前端资产与插件，**无需重启应用**。完成后告知用户在预览版窗口中按 **`Cmd + R`** 即时热刷新。
+   - 直接覆盖隔离目录内的前端资产与插件，并增量补齐原版新增插件/配置（如需跳过原版同步，去掉 `--sync-official` 即可）。完成后告知用户在预览版窗口中按 **`Cmd + R`** 即时热刷新（若新同步了插件，建议 `Cmd + Q` 重启一次使插件生效）。
    - 提示：不加 `--skip-asar` 直接运行 `python3 install.py` 时，安装器也会自动比对宿主 `app.asar` 与主进程注入器指纹；若未变化，自动以热更新模式秒级完成。
 
 3. **场景 C：预览版正在运行，且官方客户端或主进程钩子已升级（需要重建 `.app`）**

@@ -21,11 +21,17 @@
 
 ## 常用指令
 
-- **首次一键安装（构建 + 签名 + 部署插件与资产）**：
+- **首次一键安装（构建 + 签名 + 部署插件与资产；加 `--sync-official` 可同时无损合并原版插件/Skills/Rules/MCP）**：
   ```bash
-  python3 install.py
+  python3 install.py --sync-official
   # 如 Antigravity 不在默认 /Applications，可指定源路径：
-  python3 install.py --install-dir "$HOME/Applications/Antigravity.app"
+  python3 install.py --sync-official --install-dir "$HOME/Applications/Antigravity.app"
+  ```
+- **随时从原版 `~/.gemini/config/` 无损增量同步插件、Skills、Rules 与 MCP（绝不复制钥匙串/账号凭据）**：
+  ```bash
+  python3 scripts/sync_official_config.py --dry-run
+  python3 scripts/sync_official_config.py
+  # 或在预览版内打开【Token 体检与控制中心】点击「一键无损同步原版配置」
   ```
 - **首次打开说明（macOS Gatekeeper）**：预览副本使用本机 ad-hoc 签名而非 Apple 开发者证书签名。若首次双击提示「无法验证开发者」，可在访达中**右键 → 打开**，或在「系统设置 → 隐私与安全性」底部点击「仍要打开」（本套件绝不关闭系统 SIP 或 Gatekeeper）。
 - **仅更新主题/汉化/插件（预览版运行中可直接执行，随后按 `Cmd + R` 热刷新）**：

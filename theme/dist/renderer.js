@@ -5170,6 +5170,70 @@ html[data-agy-dark="1"] .agy-cc-notice-card {
   border-color: rgba(251, 191, 36, 0.32);
   color: #fcd34d;
 }
+.agy-cc-sync-card {
+  border-color: rgba(37, 99, 235, 0.28);
+  background: rgba(37, 99, 235, 0.05);
+}
+html[data-agy-dark="1"] .agy-cc-sync-card {
+  border-color: rgba(96, 165, 250, 0.30);
+  background: rgba(59, 130, 246, 0.10);
+}
+.agy-cc-sync-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  background: rgba(37, 99, 235, 0.06);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+html[data-agy-dark="1"] .agy-cc-sync-banner {
+  border-color: rgba(96, 165, 250, 0.30);
+  background: rgba(59, 130, 246, 0.12);
+}
+.agy-cc-sync-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.agy-cc-sync-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.agy-cc-sync-result {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  background: rgba(16, 185, 129, 0.10);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #065f46;
+}
+html[data-agy-dark="1"] .agy-cc-sync-result {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.30);
+  color: #6ee7b7;
+}
+.agy-cc-sync-result.warn {
+  background: rgba(245, 158, 11, 0.10);
+  border-color: rgba(245, 158, 11, 0.30);
+  color: #92400e;
+}
+html[data-agy-dark="1"] .agy-cc-sync-result.warn {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.32);
+  color: #fcd34d;
+}
 .agy-cc-card-head {
   display: flex;
   align-items: center;
@@ -13959,6 +14023,17 @@ const ccState = {
   handoffPreview: { visible: false, text: '', copied: false, loading: false },
   cacheBustPromptPreview: { visible: false, text: '', copied: false },
   loopHandoffPreview: { visible: false, text: '', copied: false, loading: false },
+  officialSync: {
+    running: false,
+    summary: '',
+    tone: 'good',
+    error: '',
+    fallbackPrompt: '',
+    cliCmd: '',
+    remainingPlugins: [],
+    promptCopied: false,
+    dismissed: false
+  },
   truncatorInput: '',
   truncatorOutput: '',
   autoEco: {
@@ -14630,6 +14705,7 @@ function getControlCenterViewModel() {
     ? (ccState.ignorePreview.workspacePath || autoWorkspace)
     : (autoWorkspace || ccState.ignorePreview.workspacePath || '');
   const domTitle = detectActiveConversationTitleFromDom();
+  const officialSync = computeOfficialSyncModel(srv, mcpServers, rules, plugins, skills, diagnostics);
 
   return {
     viewState,
@@ -14662,6 +14738,7 @@ function getControlCenterViewModel() {
     rules,
     plugins,
     skills,
+    officialSync,
     presets,
     activePresetId: srv.activePresetId || '',
     platforms,
@@ -15138,6 +15215,399 @@ function syncDietBannerOnly() {
   }
 }
 
+const OFFICIAL_SYNC_DISMISS_KEY = 'agy-official-sync-dismissed:v1';
+
+function isMacHostPlatform() {
+  const updPlat = window.__agyUpdateState && window.__agyUpdateState.platform;
+  if (updPlat) return updPlat === 'darwin';
+  const navPlat = (typeof navigator !== 'undefined' && (navigator.platform || navigator.userAgent)) || '';
+  return /Mac/i.test(String(navPlat));
+}
+
+function readOfficialSyncDismissSig() {
+  try { return localStorage.getItem(OFFICIAL_SYNC_DISMISS_KEY) || ''; } catch (_) { return ''; }
+}
+
+function writeOfficialSyncDismissSig(sig) {
+  try { localStorage.setItem(OFFICIAL_SYNC_DISMISS_KEY, String(sig || '')); } catch (_) {}
+}
+
+function computeOfficialSyncModel(srv, mcpServers, rules, plugins, skills, diagnostics) {
+  const isMac = isMacHostPlatform();
+  const protectedPlugins = new Set(['gemini-pulse', 'theme-canvas']);
+  const backend = srv && srv.officialSync && typeof srv.officialSync === 'object' ? srv.officialSync : null;
+
+  // Build item lists from scanned controls (also needed for v1.4.1 fallback migration)
+  const hasSandboxItem = Boolean(
+    (plugins || []).some((p) => p && p.scope === 'sandbox') ||
+    (mcpServers || []).some((m) => m && m.scope === 'sandbox') ||
+    (rules || []).some((r) => r && r.scope === 'sandbox') ||
+    (skills || []).some((s) => s && s.scope === 'sandbox') ||
+    (diagnostics && Array.isArray(diagnostics.scannedPaths) && diagnostics.scannedPaths.some((p) => String(p || '').includes('Antigravity Community Preview')))
+  );
+  const isMacSandbox = Boolean((backend && backend.isMacSandbox) || (isMac && hasSandboxItem));
+
+  const sandboxMcpNames = new Set((mcpServers || []).filter((m) => m && m.scope === 'sandbox').map((m) => String(m.name || '')));
+  const normRuleBase = (name) => {
+    const s = String(name || '');
+    return s.endsWith('.disabled') ? s.slice(0, -'.disabled'.length) : s;
+  };
+  const sandboxRuleNames = new Set((rules || []).filter((r) => r && r.scope === 'sandbox').map((r) => normRuleBase(r.filename || r.name || '')));
+  const sandboxPluginIds = new Set((plugins || []).filter((p) => p && p.scope === 'sandbox').map((p) => String(p.dirName || p.id || p.name || '')));
+  const sandboxSkillIds = new Set((skills || []).filter((s) => s && s.scope === 'sandbox').map((s) => String(s.dirName || s.name || s.id || '')));
+
+  const isGeminiConfigPath = (rawPath) => {
+    const p = String(rawPath || '').replace(/\\/g, '/');
+    return !p || p.includes('/.gemini/config/') || p.includes('/.gemini/antigravity/');
+  };
+
+  const pendingMcpItems = (mcpServers || []).filter((m) =>
+    m && m.scope === 'global' && m.name && !sandboxMcpNames.has(String(m.name)) && isGeminiConfigPath(m.configPath || m.path)
+  );
+  const pendingRuleItems = (rules || []).filter((r) => {
+    if (!r || r.scope !== 'global') return false;
+    const rawPath = String(r.path || r.filePath || r.configPath || '').replace(/\\/g, '/');
+    if (rawPath && !rawPath.includes('/.gemini/config/rules/')) return false;
+    const base = normRuleBase(r.filename || r.name || '');
+    return Boolean(base) && !sandboxRuleNames.has(base);
+  });
+  const pendingPluginItems = (plugins || []).filter((p) => {
+    if (!p || p.scope !== 'global') return false;
+    const pid = String(p.dirName || p.id || p.name || '');
+    if (!pid || protectedPlugins.has(pid)) return false;
+    return !sandboxPluginIds.has(pid);
+  });
+  const pendingSkillItems = (skills || []).filter((s) => {
+    if (!s || s.scope !== 'global') return false;
+    const rawPath = String(s.path || s.configPath || '').replace(/\\/g, '/');
+    if (rawPath && !rawPath.includes('/.gemini/config/skills/')) return false;
+    const sid = String(s.dirName || s.name || '');
+    return Boolean(sid) && !sandboxSkillIds.has(sid);
+  });
+
+  if (backend && typeof backend.supported === 'boolean') {
+    const bp = backend.pending || {};
+    const pending = {
+      plugins: Array.isArray(bp.plugins) ? bp.plugins : [],
+      skills: Array.isArray(bp.skills) ? bp.skills : [],
+      globalSkills: Array.isArray(bp.globalSkills) ? bp.globalSkills : [],
+      rules: Array.isArray(bp.rules) ? bp.rules : [],
+      workflows: Array.isArray(bp.workflows) ? bp.workflows : [],
+      rootRules: Array.isArray(bp.rootRules) ? bp.rootRules : [],
+      mcpServers: Array.isArray(bp.mcpServers) ? bp.mcpServers : [],
+      hooksAdded: Number(bp.hooksAdded || 0),
+      projects: Array.isArray(bp.projects) ? bp.projects : []
+    };
+    const totalPending = Number(backend.totalPending || 0);
+    return {
+      supported: Boolean(backend.supported),
+      isMacSandbox: Boolean(backend.isMacSandbox || isMacSandbox),
+      nativeApi: true,
+      pending,
+      pendingItems: {
+        mcpServers: pendingMcpItems,
+        rules: pendingRuleItems,
+        plugins: pendingPluginItems,
+        skills: pendingSkillItems
+      },
+      totalPending,
+      signature: String(totalPending) + ':' + pending.plugins.join(',') + ':' + pending.mcpServers.join(',')
+    };
+  }
+
+  const pending = {
+    plugins: pendingPluginItems.map((p) => String(p.dirName || p.id || p.name)),
+    skills: pendingSkillItems.map((s) => String(s.dirName || s.name)),
+    globalSkills: [],
+    rules: pendingRuleItems.map((r) => String(r.filename || r.name)),
+    workflows: [],
+    rootRules: [],
+    mcpServers: pendingMcpItems.map((m) => String(m.name)),
+    hooksAdded: 0,
+    projects: []
+  };
+  const totalPending =
+    pending.plugins.length +
+    pending.skills.length +
+    pending.rules.length +
+    pending.mcpServers.length;
+
+  return {
+    supported: isMacSandbox,
+    isMacSandbox,
+    nativeApi: false,
+    pending,
+    pendingItems: {
+      mcpServers: pendingMcpItems,
+      rules: pendingRuleItems,
+      plugins: pendingPluginItems,
+      skills: pendingSkillItems
+    },
+    totalPending,
+    signature: String(totalPending) + ':' + pending.plugins.join(',') + ':' + pending.mcpServers.join(',')
+  };
+}
+
+function buildOfficialSyncAiPrompt(remainingPlugins) {
+  const list = Array.isArray(remainingPlugins) ? remainingPlugins.filter(Boolean) : [];
+  const focusLine = list.length > 0
+    ? ('（重点同步尚未迁移的插件目录：' + list.join('、') + '，以及其它新增的 Skills / Rules / MCP / Hooks）')
+    : '（增量同步原版全部插件、Skills、Rules、MCP 与 Hooks）';
+  return (
+    '请帮我把 macOS 原版 Antigravity 的配置无损同步到 Antigravity Community Preview 预览版' + focusLine + '，严格按以下步骤执行：\n' +
+    '1. 先用 `python3 -c "import os, pwd; print(pwd.getpwuid(os.getuid()).pw_dir)"` 获取真实用户主目录 `REAL_HOME`（不要直接用 `$HOME`，因为预览版内置终端的 `$HOME` 指向沙盒目录）。\n' +
+    '2. 如果 `$REAL_HOME/Projects/antigravity-studio-kit`（或本机已克隆的 `antigravity-studio-kit` 仓库）存在，先 `git pull --ff-only`，然后执行 `python3 install.py --skip-asar --sync-official`（会同步新版后台并自动无损迁移）。\n' +
+    '3. 若本地没有该仓库，直接将 `$REAL_HOME/.gemini/config/` 下缺失的 `plugins/`（跳过并保留预览版自带的 `gemini-pulse` 与 `theme-canvas`）、`skills/`、`rules/`、`mcp_config.json`、`hooks.json` 增量合并到 `"$REAL_HOME/Library/Application Support/Antigravity Community Preview/Home/.gemini/config/"`，并备份后将原版 `config.json` 的 `plugins` 启用项合并进去。\n' +
+    '4. 严禁修改官方 `/Applications/Antigravity.app`，严禁复制任何钥匙串、OAuth 登录凭据或历史对话数据库；完成后向我汇报同步清单。'
+  );
+}
+
+function buildOfficialSyncCliCmd() {
+  return 'REAL_HOME=$(python3 -c "import os,pwd;print(pwd.getpwuid(os.getuid()).pw_dir)") && cd "$REAL_HOME/Projects/antigravity-studio-kit" && git pull --ff-only && python3 install.py --skip-asar --sync-official';
+}
+
+function renderOfficialSyncOverviewNoticeHtml(vm) {
+  const sync = vm && vm.officialSync;
+  const st = (ccState && ccState.officialSync) || {};
+  if (!sync || !sync.supported || !sync.isMacSandbox || sync.totalPending <= 0) return '';
+  if (st.dismissed || readOfficialSyncDismissSig() === sync.signature) return '';
+  const p = sync.pending || {};
+  const parts = [];
+  if (p.plugins && p.plugins.length) parts.push(p.plugins.length + ' 个插件');
+  if (p.skills && p.skills.length) parts.push(p.skills.length + ' 个 Skills');
+  if (p.rules && p.rules.length) parts.push(p.rules.length + ' 条 Rules');
+  if (p.mcpServers && p.mcpServers.length) parts.push(p.mcpServers.length + ' 个 MCP');
+  if (p.hooksAdded > 0) parts.push(p.hooksAdded + ' 条 Hooks');
+  const detailText = parts.length ? parts.join(' · ') : (sync.totalPending + ' 项配置');
+  return (
+    '<div class="agy-cc-sync-banner" id="agy-cc-official-sync-banner">' +
+      '<span>macOS 预览版已检测到原版 Antigravity 有 <strong>' + escHtml(detailText) + '</strong> 尚未同步（本地代码项目直接打开目录即可互通）。</span>' +
+      '<div style="display:flex;align-items:center;gap:6px;">' +
+        '<button type="button" class="agy-cc-btn primary" data-cc-act="jump-official-sync">一键无损同步</button>' +
+        '<button type="button" class="agy-cc-btn" data-cc-act="dismiss-official-sync" title="暂不提醒">忽略</button>' +
+      '</div>' +
+    '</div>'
+  );
+}
+
+function renderOfficialSyncCardHtml(vm, placement) {
+  const sync = vm && vm.officialSync;
+  const st = (ccState && ccState.officialSync) || {};
+  if (!sync || !sync.isMacSandbox) return '';
+  const hasPending = sync.supported && sync.totalPending > 0;
+  const hasFeedback = Boolean(st.summary || st.error || st.fallbackPrompt);
+  if (placement === 'controls' && !hasPending && !hasFeedback) return '';
+
+  const p = sync.pending || {};
+  const chips = [];
+  if (p.plugins && p.plugins.length) chips.push('<span class="agy-cc-badge fair">插件 ×' + p.plugins.length + '</span>');
+  const skillCnt = (p.skills ? p.skills.length : 0) + (p.globalSkills ? p.globalSkills.length : 0);
+  if (skillCnt > 0) chips.push('<span class="agy-cc-badge fair">Skills ×' + skillCnt + '</span>');
+  const ruleCnt = (p.rules ? p.rules.length : 0) + (p.rootRules ? p.rootRules.length : 0) + (p.workflows ? p.workflows.length : 0);
+  if (ruleCnt > 0) chips.push('<span class="agy-cc-badge fair">Rules ×' + ruleCnt + '</span>');
+  if (p.mcpServers && p.mcpServers.length) chips.push('<span class="agy-cc-badge fair">MCP ×' + p.mcpServers.length + '</span>');
+  if (p.hooksAdded > 0) chips.push('<span class="agy-cc-badge fair">Hooks ×' + p.hooksAdded + '</span>');
+  if (p.projects && p.projects.length) chips.push('<span class="agy-cc-badge fair">项目配置 ×' + p.projects.length + '</span>');
+
+  const statusBadge = hasPending
+    ? '<span class="agy-cc-badge fair">待同步 ' + sync.totalPending + ' 项</span>'
+    : '<span class="agy-cc-badge good">已与原版同步</span>';
+
+  const titlePrefix = placement === 'toolbox' ? '6. ' : '';
+  const summaryHtml = st.summary
+    ? '<div class="agy-cc-sync-result' + (st.tone === 'warn' ? ' warn' : '') + '">' + escHtml(st.summary) + '</div>'
+    : '';
+  const errorHtml = st.error
+    ? '<div class="agy-cc-sync-result warn">' + escHtml(st.error) + '</div>'
+    : '';
+  const fallbackBoxHtml = st.fallbackPrompt
+    ? '<div id="agy-cc-official-sync-fallback" style="margin-top:8px;">' +
+        '<pre class="agy-cc-diff-box">' + escHtml(st.fallbackPrompt) + '</pre>' +
+        '<div class="agy-cc-sync-actions">' +
+          '<button type="button" class="agy-cc-btn primary" data-cc-act="sync-official-copy-ai">' + (st.promptCopied ? '✓ 已复制 AI 同步指令（发给 AI 即可）' : '复制 AI 一键同步指令') + '</button>' +
+          '<button type="button" class="agy-cc-btn" data-cc-act="sync-official-copy-cli">复制终端命令</button>' +
+        '</div>' +
+      '</div>'
+    : '';
+
+  return (
+    '<div class="agy-cc-card agy-cc-sync-card" id="agy-cc-official-sync-card-' + escHtml(placement || 'controls') + '">' +
+      '<div class="agy-cc-card-head">' +
+        '<span class="agy-cc-card-title">' + titlePrefix + 'macOS 预览版 · 一键同步原版 Antigravity 配置</span>' +
+        statusBadge +
+      '</div>' +
+      '<div class="agy-cc-kpi-meta">' +
+        'macOS 预览版为保护官方签名采用独立沙盒目录；硬盘上的代码项目本身完全互通（直接打开文件夹即可）。此处仅增量合并原版 <code>~/.gemini/config/</code> 下的插件、Skills、Rules 与 MCP，<strong>绝不复制钥匙串、账号凭据或覆盖已有配置</strong>。' +
+      '</div>' +
+      (chips.length ? '<div class="agy-cc-sync-chips">' + chips.join('') + '</div>' : '') +
+      '<div class="agy-cc-sync-actions">' +
+        '<button type="button" class="agy-cc-btn primary" data-cc-act="sync-official-apply" ' + (st.running || (!hasPending && !st.error) ? 'disabled' : '') + '>' +
+          (st.running ? '正在无损同步…' : (hasPending ? ('一键无损同步（' + sync.totalPending + ' 项）') : '已是最新，无需同步')) +
+        '</button>' +
+        '<button type="button" class="agy-cc-btn" data-cc-act="sync-official-copy-ai">复制 AI 同步指令</button>' +
+        '<button type="button" class="agy-cc-btn" data-cc-act="sync-official-recheck">重新检测</button>' +
+      '</div>' +
+      summaryHtml +
+      errorHtml +
+      fallbackBoxHtml +
+    '</div>'
+  );
+}
+
+async function executeOfficialSyncToPreview(vm) {
+  if (!ccState.officialSync) {
+    ccState.officialSync = { running: false, summary: '', tone: 'good', error: '', fallbackPrompt: '', cliCmd: '', remainingPlugins: [], promptCopied: false, dismissed: false };
+  }
+  const st = ccState.officialSync;
+  if (st.running) return;
+  st.running = true;
+  st.error = '';
+  st.summary = '';
+  st.tone = 'good';
+  st.fallbackPrompt = '';
+  st.remainingPlugins = [];
+  st.promptCopied = false;
+  renderControlCenter();
+
+  try {
+    // Path A: Try native v1.4.2 lossless full-directory backend endpoint first
+    const nativeRes = await ccFetchJson('/api/control-center/sync-official/apply', {
+      method: 'POST',
+      body: { dryRun: false }
+    });
+    if (nativeRes.ok && nativeRes.data && nativeRes.data.supported) {
+      const s = nativeRes.data.synced || {};
+      const parts = [];
+      if (s.plugins && s.plugins.length) parts.push(s.plugins.length + ' 个插件');
+      const skCnt = (s.skills ? s.skills.length : 0) + (s.globalSkills ? s.globalSkills.length : 0);
+      if (skCnt > 0) parts.push(skCnt + ' 个 Skills');
+      const rlCnt = (s.rules ? s.rules.length : 0) + (s.rootRules ? s.rootRules.length : 0) + (s.workflows ? s.workflows.length : 0);
+      if (rlCnt > 0) parts.push(rlCnt + ' 条 Rules');
+      if (s.mcpServers && s.mcpServers.length) parts.push(s.mcpServers.length + ' 个 MCP');
+      if (s.hooksAdded > 0) parts.push(s.hooksAdded + ' 条 Hooks');
+      if (s.projects && s.projects.length) parts.push(s.projects.length + ' 项项目配置');
+      const total = Number(nativeRes.data.totalSynced || 0);
+      st.summary = total > 0
+        ? ('✓ 已无损同步原版配置（' + (parts.join('、') || (total + ' 项')) + '）！建议按 Cmd+Q 彻底退出并重开预览版，使新同步的插件立即生效。')
+        : '✓ 预览版配置已与原版同步，无需重复迁移。';
+      st.tone = 'good';
+      if (Array.isArray(nativeRes.data.errors) && nativeRes.data.errors.length > 0) {
+        st.error = '部分条目同步出现提示：' + nativeRes.data.errors.slice(0, 3).join('；');
+      }
+      st.running = false;
+      await refreshControlCenterState({ silent: true });
+      renderControlCenter();
+      showControlCenterToast(total > 0 ? ('已无损同步 ' + total + ' 项原版配置') : '已是最新配置');
+      if (total > 0 && window.__AGY_HAKIMI__ && typeof window.__AGY_HAKIMI__.celebrate === 'function') {
+        window.__AGY_HAKIMI__.celebrate('spin', '原版配置已无损同步！');
+      }
+      return;
+    }
+
+    // Path B: Seamless fallback for pure in-app hot-update users running v1.4.1 sidecar
+    const sync = (vm && vm.officialSync) || { pending: {}, pendingItems: {} };
+    const items = sync.pendingItems || {};
+    const migrated = { mcp: 0, rules: 0, skills: 0 };
+    const errs = [];
+
+    if (ccState.sidecarV14Ready) {
+      // 1) Losslessly migrate MCP servers via existing v1.4.1 CRUD routes
+      for (const m of (items.mcpServers || [])) {
+        const det = await ccFetchJson('/api/control-center/mcp/detail', {
+          method: 'POST',
+          body: { scope: 'global', serverName: m.name, configPath: m.configPath || null, workspaceDir: vm.workspacePath }
+        });
+        if (det.ok && det.data && det.data.rawConfig) {
+          const up = await ccFetchJson('/api/control-center/mcp/upsert', {
+            method: 'POST',
+            body: { mode: 'create', scope: 'sandbox', serverName: m.name, config: det.data.rawConfig, replaceRaw: true, workspaceDir: vm.workspacePath }
+          });
+          if (up.ok) migrated.mcp += 1;
+          else errs.push('MCP ' + m.name + ': ' + (up.error || '写入失败'));
+        }
+      }
+      // 2) Losslessly migrate Rules via existing v1.4.1 CRUD routes
+      for (const r of (items.rules || [])) {
+        const det = await ccFetchJson('/api/control-center/rule/detail', {
+          method: 'POST',
+          body: { ruleId: r.ruleId || r.id || '', scope: 'global', configPath: r.configPath || null, path: r.path || r.filePath || null, workspaceDir: vm.workspacePath }
+        });
+        const fname = (det.data && (det.data.filename || det.data.name)) || r.filename || r.name || '';
+        if (det.ok && det.data && fname) {
+          const up = await ccFetchJson('/api/control-center/rule/upsert', {
+            method: 'POST',
+            body: { mode: 'create', scope: 'sandbox', filename: fname, content: det.data.content ?? '', workspaceDir: vm.workspacePath }
+          });
+          if (up.ok) migrated.rules += 1;
+          else errs.push('Rule ' + fname + ': ' + (up.error || '写入失败'));
+        }
+      }
+      // 3) Migrate standalone SKILL.md via existing v1.4.1 CRUD routes
+      for (const sk of (items.skills || [])) {
+        const det = await ccFetchJson('/api/control-center/skill/detail', {
+          method: 'POST',
+          body: { id: sk.id || sk.dirName || '', scope: 'global', configPath: sk.configPath || null, path: sk.path || null, workspaceDir: vm.workspacePath }
+        });
+        const dname = (det.data && det.data.dirName) || sk.dirName || sk.name || '';
+        if (det.ok && det.data && dname) {
+          const up = await ccFetchJson('/api/control-center/skill/upsert', {
+            method: 'POST',
+            body: {
+              mode: 'create',
+              scope: 'sandbox',
+              dirName: dname,
+              name: det.data.name || dname,
+              description: det.data.description || '',
+              content: det.data.content ?? '',
+              workspaceDir: vm.workspacePath
+            }
+          });
+          if (up.ok) migrated.skills += 1;
+          else errs.push('Skill ' + dname + ': ' + (up.error || '写入失败'));
+        }
+      }
+    }
+
+    const remPlugins = Array.isArray(sync.pending && sync.pending.plugins) ? sync.pending.plugins : [];
+    const directParts = [];
+    if (migrated.mcp > 0) directParts.push(migrated.mcp + ' 个 MCP');
+    if (migrated.rules > 0) directParts.push(migrated.rules + ' 条 Rules');
+    if (migrated.skills > 0) directParts.push(migrated.skills + ' 个 Skills');
+    const directTotal = migrated.mcp + migrated.rules + migrated.skills;
+
+    if (remPlugins.length > 0 || (!ccState.sidecarV14Ready && sync.totalPending > 0)) {
+      st.remainingPlugins = remPlugins;
+      st.fallbackPrompt = buildOfficialSyncAiPrompt(remPlugins);
+      st.cliCmd = buildOfficialSyncCliCmd();
+      st.tone = directTotal > 0 ? 'good' : 'warn';
+      st.summary =
+        (directTotal > 0 ? ('✓ 已直接无损同步 ' + directParts.join('、') + '！') : '') +
+        (remPlugins.length > 0
+          ? ('另有 ' + remPlugins.length + ' 个完整插件目录（' + remPlugins.join('、') + '）包含多文件脚本，点下方「复制 AI 一键同步指令」直接发给 AI 即可 10 秒无损补齐并升级后台。')
+          : '当前后台为旧版热更新状态，点下方「复制 AI 一键同步指令」发给 AI 即可一键补齐全部插件与配置。');
+    } else if (directTotal > 0) {
+      st.tone = 'good';
+      st.summary = '✓ 已在界面内直接无损同步原版配置（' + directParts.join('、') + '）！按 Cmd+R 刷新即可生效。';
+    } else {
+      st.tone = 'good';
+      st.summary = '✓ 预览版配置已与原版同步。如需同步 Hooks 或自定义多文件插件，可点上方「复制 AI 同步指令」。';
+    }
+    if (errs.length > 0) {
+      st.error = '部分条目未能直接写入：' + errs.slice(0, 3).join('；');
+    }
+    st.running = false;
+    await refreshControlCenterState({ silent: true });
+    renderControlCenter();
+    showControlCenterToast(directTotal > 0 ? ('已同步 ' + directParts.join('、')) : (remPlugins.length ? '已生成插件无损同步指令' : '检测完成'));
+  } catch (err) {
+    st.running = false;
+    st.error = '同步异常：' + String((err && err.message) || err);
+    st.fallbackPrompt = buildOfficialSyncAiPrompt([]);
+    st.cliCmd = buildOfficialSyncCliCmd();
+    renderControlCenter();
+  }
+}
+
 function renderOverviewHtml(vm) {
   const vs = vm.viewState || resolvePanelViewState({ sidecarV14Ready: ccState.sidecarV14Ready, auditData: {}, billingLockData: {} });
   const isLive = vs.mode === 'live';
@@ -15272,6 +15742,7 @@ function renderOverviewHtml(vm) {
 
   return (
     (ccState.offlineNotice ? '<div class="agy-cc-card agy-cc-notice-card">' + escHtml(ccState.offlineNotice) + '</div>' : '') +
+    (typeof renderOfficialSyncOverviewNoticeHtml === 'function' ? renderOfficialSyncOverviewNoticeHtml(vm) : '') +
     '<div class="agy-cc-card agy-cc-health-card">' +
       '<div class="agy-cc-ring-wrap">' +
         '<svg class="agy-cc-ring-svg" viewBox="0 0 88 88">' +
@@ -15718,6 +16189,7 @@ function renderControlsHtml(vm) {
 
   return (
     v14WarnHtml +
+    (typeof renderOfficialSyncCardHtml === 'function' ? renderOfficialSyncCardHtml(vm, 'controls') : '') +
     '<div class="agy-cc-card">' +
       '<div class="agy-cc-card-head"><span class="agy-cc-card-title">一键场景 Presets</span><span class="agy-cc-kpi-meta">切换即刻重算开销</span></div>' +
       presetsHtml +
@@ -15884,7 +16356,7 @@ function renderToolboxHtml(vm) {
     '</div>' +
 
     // 5. Paid credits protection lock
-    '<div class="agy-cc-card" style="margin-bottom:0">' +
+    '<div class="agy-cc-card"' + ((vm && vm.officialSync && vm.officialSync.isMacSandbox) ? '' : ' style="margin-bottom:0"') + '>' +
       '<div class="agy-cc-row-main">' +
         '<div class="agy-cc-row-left">' +
           '<div class="agy-cc-row-title-line">' +
@@ -15897,7 +16369,8 @@ function renderToolboxHtml(vm) {
           escHtml(lockState.buttonLabel) +
         '</button>' +
       '</div>' +
-    '</div>'
+    '</div>' +
+    (typeof renderOfficialSyncCardHtml === 'function' ? renderOfficialSyncCardHtml(vm, 'toolbox') : '')
   );
 }
 
@@ -17228,6 +17701,61 @@ async function handleControlCenterAction(actEl, event) {
     } else {
       showControlCenterToast('恢复全历史失败：' + ((res.data && res.data.message) || res.error || '服务未就绪'));
     }
+    return;
+  }
+  if (act === 'jump-official-sync') {
+    setControlCenterTab('controls');
+    renderControlCenter();
+    const card = document.getElementById('agy-cc-official-sync-card-controls');
+    if (card && typeof card.scrollIntoView === 'function') {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    return;
+  }
+  if (act === 'dismiss-official-sync') {
+    if (!ccState.officialSync) ccState.officialSync = { dismissed: true };
+    ccState.officialSync.dismissed = true;
+    if (vm && vm.officialSync && vm.officialSync.signature && typeof writeOfficialSyncDismissSig === 'function') {
+      writeOfficialSyncDismissSig(vm.officialSync.signature);
+    }
+    renderControlCenter();
+    showControlCenterToast('已隐藏提醒，后续随时可在「省流工具箱」底部同步原版配置');
+    return;
+  }
+  if (act === 'sync-official-apply') {
+    if (typeof executeOfficialSyncToPreview === 'function') {
+      await executeOfficialSyncToPreview(vm);
+    }
+    return;
+  }
+  if (act === 'sync-official-copy-ai') {
+    if (!ccState.officialSync) ccState.officialSync = {};
+    const rem = (ccState.officialSync.remainingPlugins && ccState.officialSync.remainingPlugins.length)
+      ? ccState.officialSync.remainingPlugins
+      : ((vm && vm.officialSync && vm.officialSync.pending && vm.officialSync.pending.plugins) || []);
+    const promptText = ccState.officialSync.fallbackPrompt || (typeof buildOfficialSyncAiPrompt === 'function' ? buildOfficialSyncAiPrompt(rem) : '');
+    ccState.officialSync.fallbackPrompt = promptText;
+    const ok = await ccCopyText(promptText);
+    ccState.officialSync.promptCopied = ok;
+    renderControlCenter();
+    showControlCenterToast(ok ? '已复制 AI 无损同步指令，直接发送给你的 AI 即可 10 秒完成！' : '已生成指令，请手动全选复制');
+    return;
+  }
+  if (act === 'sync-official-copy-cli') {
+    const cmd = (ccState.officialSync && ccState.officialSync.cliCmd) || (typeof buildOfficialSyncCliCmd === 'function' ? buildOfficialSyncCliCmd() : '');
+    const ok = await ccCopyText(cmd);
+    showControlCenterToast(ok ? '已复制终端一键同步命令' : '请手动复制终端命令');
+    return;
+  }
+  if (act === 'sync-official-recheck') {
+    if (ccState.officialSync) {
+      ccState.officialSync.error = '';
+      ccState.officialSync.summary = '';
+      ccState.officialSync.fallbackPrompt = '';
+      ccState.officialSync.dismissed = false;
+    }
+    await refreshControlCenterState({ silent: false });
+    showControlCenterToast('已重新扫描原版与预览版配置差异');
     return;
   }
   if (act === 'crud-clear-search') {

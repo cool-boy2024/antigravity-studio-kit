@@ -1473,6 +1473,42 @@ async function handleControlCenterRoute(req, res, url) {
     return true;
   }
 
+  if (path === "/api/control-center/sync-official/status" && req.method === "GET") {
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.getOfficialSyncPlan !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const plan = adapter.getOfficialSyncPlan();
+      sendJson(res, 200, plan);
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
+  if (path === "/api/control-center/sync-official/apply" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.syncOfficialToPreview !== "function") {
+      sendJson(res, 503, { ok: false, error: "platform_adapter_unavailable" });
+      return true;
+    }
+    try {
+      const result = adapter.syncOfficialToPreview({
+        dryRun: Boolean(body.dryRun)
+      });
+      if (!body.dryRun) invalidateControlCenterCache();
+      sendJson(res, result?.ok === false ? 400 : 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: String(err?.message || err) });
+    }
+    return true;
+  }
+
   if (path === "/api/control-center/toolbox/truncate-preview" && req.method === "POST") {
     const body = await readJsonBody(req, 2097152);
     const settings = loadControlCenterSettings(DATA_DIR);

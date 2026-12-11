@@ -1,7 +1,7 @@
 # Antigravity Studio Kit（Antigravity 增强工作台套件）
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.4.0-2563eb.svg)](https://github.com/cool-boy2024/antigravity-studio-kit/releases)
+[![Release](https://img.shields.io/badge/Release-v1.4.2-2563eb.svg)](https://github.com/cool-boy2024/antigravity-studio-kit/releases)
 [![Platform: macOS & Windows](https://img.shields.io/badge/Platform-macOS%20%26%20Windows-0f766e.svg)](#手动命令行快速部署)
 [![Runtime Dependencies: Zero](https://img.shields.io/badge/Runtime%20Deps-Zero-16a34a.svg)](#仓库布局)
 [![AI Zero-Touch Install](https://img.shields.io/badge/AI%20Auto--Install-AGENTS.md%20%2B%20AI__INSTALL.md-7c3aed.svg)](AI_INSTALL.md)
@@ -87,9 +87,14 @@
 
 ---
 
-### 6. macOS 零污染隔离预览（双层钥匙串防弹窗）& 静默 SHA-256 热更新
+### 6. macOS 零污染隔离预览（一键无损同步原版配置）& 静默 SHA-256 热更新
 
-- **官方应用 100% 只读**：macOS 绝不原地改动 Google 签名的 `/Applications/Antigravity.app`；安装器自动构建并本机 ad-hoc 签名独立副本 `~/Applications/Antigravity Community Preview.app`，所有数据与插件隔离存放于独立目录。
+- **Windows 原地增强 vs macOS 独立隔离副本**：
+  - **Windows** 直接原地无损补丁官方客户端，与原有插件、项目列表、对话 100% 互通共用；
+  - **macOS** 绝不原地改动 Google 签名的 `/Applications/Antigravity.app`；安装器自动构建并本机 ad-hoc 签名独立副本 `~/Applications/Antigravity Community Preview.app`，所有运行数据与隔离钥匙串独立存放，确保官方原版 100% 完好、随时可无损退回。
+- **macOS 原版插件 / Skills / Rules / MCP 一键无损同步（v1.4.2 新增）**：
+  - 硬盘上的本地代码项目文件夹本身 100% 互通（在新 App 里直接打开目录即可）；
+  - 原版 `~/.gemini/config/` 下已安装的插件、Skills、Rules、MCP 与 Hooks，可在安装时加 `--sync-official`，或在客户端内打开 **【Token 体检与控制中心】** 点击 **「一键无损同步原版配置」** 增量合并过来（严格增量、自动备份、保留 `gemini-pulse` / `theme-canvas`，**绝不复制系统钥匙串或 OAuth 账号凭据**）。
 - **双层钥匙串防弹窗守护**：结合 Electron 层 `--use-mock-keychain` 与独立 `language_server` 隔离目录自动解锁登录钥匙串（含升级 `CDHash` 变更防 ACL 弹窗机制），彻底避免独立环境反复弹出「找不到钥匙串 / 还原为默认」或反复输入系统密码。
 - **静默 SHA-256 热更新**：后台按 30 分钟间隔通过 `ETag 304`（不消耗 GitHub API 额度）检测 [`cool-boy2024/antigravity-studio-kit`](https://github.com/cool-boy2024/antigravity-studio-kit/releases) 新版 Release；发现更新时在设置入口旁轻提示，一键点击后对 `kit-hot-update.json` 清单中的全部文件做 SHA-256 校验并原子替换热重载。
 
@@ -107,10 +112,15 @@
 python3 scripts/verify_kit.py
 
 # 1. 首次部署：构建并本机 ad-hoc 签名 ~/Applications/Antigravity Community Preview.app
-python3 install.py
+#    （如已用过原版 Antigravity，建议附带 --sync-official 一并无损同步原有插件/Skills/Rules/MCP）
+python3 install.py --sync-official
 
-# 仅热更新主题、并行追问、汉化词典与插件（预览版运行中按 Cmd + R 立即生效）
-python3 install.py --skip-asar
+# 仅热更新主题、并行追问、汉化词典与插件（可附带 --sync-official 随时增量同步原版配置，按 Cmd + R 立即生效）
+python3 install.py --skip-asar --sync-official
+
+# 单独预览 / 执行原版 ~/.gemini/config -> 预览版无损同步（绝不复制钥匙串或账号凭据）
+python3 scripts/sync_official_config.py --dry-run
+python3 scripts/sync_official_config.py
 
 # 预览版运行中后台预构建并签名新版本，退出后原子切换并重启
 python3 install.py --stage
@@ -140,6 +150,19 @@ python install.py
 - 后续仅更新主题、追问浮层、词典或插件时，运行 `python install.py --skip-asar` 后在窗口内按 `Ctrl + R` 即刻热生效。
 - 推荐将桌面快捷方式指向 `pythonw.exe "%USERPROFILE%\.gemini\antigravity\custom_theme\injector\launch_antigravity.pyw"`，官方升级覆盖后下次启动自动重注。
 - 字节级还原官方原包与完整卸载：`python uninstall.py`。
+
+---
+
+## 常见登录问题与账号使用注意事项（Windows & macOS）
+
+如果在使用 Antigravity 时遇到登录卡死、地区受限或因历史反代导致封禁，请直接查阅完整双平台手册 👉 **[docs/TROUBLESHOOTING_AND_ACCOUNT_GUIDE.md](docs/TROUBLESHOOTING_AND_ACCOUNT_GUIDE.md)**：
+
+| 常见现象 | 核心原因 | 快速处理 |
+| --- | --- | --- |
+| **`loadCodeAssist: EOF`** | Antigravity 开机抢跑早于代理启动，进程未继承 `HTTP_PROXY / HTTPS_PROXY`（或设置了不兼容的 `ALL_PROXY=socks5`） | 先确保代理已就绪，再**彻底退出**（macOS `Cmd+Q` / Windows 托盘退出）重开，并关闭 Antigravity 开机自启 |
+| **`not currently available in your location`（`ineligible`）** | **Google 账号归属国家不支持（如中国）**，或 `googleapis.com` 分流走了香港等不支持节点 | 更换/修改为支持地区账号（**首推新加坡**，备选日本/美国/中国台湾），并确认 `googleapis.com` 走对应支持节点 |
+| **`403 VALIDATION_REQUIRED`** | 频繁切节点或新环境触发 Google 安全校验 | 固定单一干净节点（推荐新加坡），在浏览器完成一次验证后重试 |
+| **反代 / 套壳被封号**（`violation of Terms of Service`） | 将 Antigravity 登录态接入第三方反代违反服务条款 | 先**停反代 + 撤授权**（[myaccount.google.com/permissions](https://myaccount.google.com/permissions)），再通过官方表单 [forms.gle/hGzM9MEUv2azZsrb9](https://forms.gle/hGzM9MEUv2azZsrb9) 提交申诉（**仅唯一一次机会，务必珍惜**），静候 48～72 小时 |
 
 ---
 
@@ -177,8 +200,9 @@ antigravity-studio-kit/
 ├── install.py                           # macOS / Windows 统一安装与智能热更新入口
 ├── uninstall.py                         # macOS / Windows 无损卸载与官方基线恢复
 ├── docs/
-│   ├── ARCHITECTURE_AND_PITFALLS.md     # 架构设计与工程实践手册
-│   └── assets/                          # 2x Retina 视觉展示与 ✦ 哈基米姿态图集
+│   ├── ARCHITECTURE_AND_PITFALLS.md          # 架构设计与工程实践手册
+│   ├── TROUBLESHOOTING_AND_ACCOUNT_GUIDE.md  # 登录报错排查、推荐地区与反代解封指南（Windows & macOS）
+│   └── assets/                               # 2x Retina 视觉展示与 ✦ 哈基米姿态图集
 ├── injector/
 │   ├── custom-theme-main.js             # Electron 主进程 dom-ready 注入与 SHA-256 热更新器
 │   ├── patch_asar_stable.py             # 无损 app.asar 精准补丁与官方基线守护
@@ -203,6 +227,7 @@ antigravity-studio-kit/
 │   └── theme-canvas/                    # 主题切换与升级维护 Skill 插件
 ├── scripts/
 │   ├── verify_kit.py                    # 跨平台自动化验证、回环鉴权测试与隐私扫描
+│   ├── sync_official_config.py          # macOS 原版 ~/.gemini/config -> 预览版无损增量同步脚本
 │   └── build_release_assets.py          # GitHub Release 热更新清单、全量 ZIP 与 SHA256SUMS 生成器
 └── .github/workflows/
     ├── verify.yml                       # 三平台（Ubuntu / macOS / Windows）持续验证

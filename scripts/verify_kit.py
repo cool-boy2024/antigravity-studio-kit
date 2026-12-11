@@ -38,6 +38,7 @@ PY_FILES = [
     "mac-preview/swap_and_launch.py",
     "scripts/verify_kit.py",
     "scripts/build_release_assets.py",
+    "scripts/sync_official_config.py",
 ]
 
 JS_FILES = [

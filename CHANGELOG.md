@@ -2,6 +2,24 @@
 
 本项目遵循 [语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/) 规范。
 
+## [v1.4.2] - 2026-12-11
+
+针对 **macOS 隔离预览副本（`Antigravity Community Preview.app`）** 用户反馈的原版插件与配置同步痛点，新增**全链路一键无损同步原版配置**能力（支持客户端内一键热更新直接迁移 + 命令行 `--sync-official` 全量目录迁移），同时优化大上下文缓存驱逐误报与双平台登录排障文档。
+
+### ✨ 新增与优化（Added & Improved）
+- **macOS 客户端内「一键无损同步原版 Antigravity 配置」（热更新即用）**：
+  - 在 **Token 体检与控制中心**（Tab 1 顶部提醒条 / Tab 2 开关控制 / Tab 3 省流工具箱）新增 macOS 隔离副本专属同步卡片，自动检测原版 `~/.gemini/config/` 中尚未同步至预览版的插件、Skills、Rules、MCP 与 Hooks。
+  - **双模式无缝兼容**：新版 Sidecar 通过新增 `/api/control-center/sync-official/status` 与 `/apply` 接口一键全量递归复制完整插件目录、多文件 Skills、Rules、MCP、Hooks 与非 Sidecar 项目配置，并自动备份合并 `config.json`；若仅通过客户端内一键热更新升级（尚未重启更新 Sidecar），前端会自动降级利用既有 CRUD 接口**立即在界面内直接同步 MCP / Rules / Skills**，并为剩余多文件插件目录生成已避开 `$HOME` 沙盒陷阱（使用 `pwd.getpwuid()`）的一键 AI / 终端补齐指令。
+  - **严格安全边界**：全程增量合并、绝不覆盖 `gemini-pulse` / `theme-canvas` 或已有自定义配置、跳过已在预览版停用的规则与技能，**严禁触碰官方 `/Applications/Antigravity.app` 或复制系统钥匙串、OAuth 登录凭据与历史对话数据库**。
+- **跨脚本 CLI 与 AI 部署手册同步升级**：
+  - 新增零依赖独立脚本 `scripts/sync_official_config.py`（支持 `--dry-run` 与 `--json`），并与 `install.py --sync-official` 集成；未传入该参数且检测到原版有待同步配置时自动打印清晰指引。
+  - 更新 `README.md`、`AI_INSTALL.md` 与 `mac-preview/README.md`，明确说明 **Windows 原地补丁 vs macOS 零污染隔离副本** 架构差异及本地代码项目目录直接互通说明。
+- **大上下文瞬时云端缓存驱逐精准归因**：修复 `wasteDetector.mjs` 将单轮大上下文云端瞬时缓存驱逐误判为永久前缀击穿的问题，并在控制中心准确分类提示。
+- **双平台登录与账号使用排障手册**：新增 [docs/TROUBLESHOOTING_AND_ACCOUNT_GUIDE.md](docs/TROUBLESHOOTING_AND_ACCOUNT_GUIDE.md)，汇总 `loadCodeAssist: EOF`、`ineligible`、`403 VALIDATION_REQUIRED` 与历史反代申诉排查流程。
+
+### 🛡️ 测试保障（Tests）
+- 新增 `officialSync.test.mjs` 覆盖 Node 适配器、Python 脚本双端一致性、幂等性、钥匙串/运行态隔离及 `v1.4.1` 热更新降级路径（**34/34** 单元与 E2E 测试全绿，`verify_kit.py` 全项通过）。
+
 ## [v1.4.1] - 2026-12-02
 
 为控制中心 **Tab 2 开关控制** 全面补齐 **MCP / Rules / Plugins / 独立 Skills 全量增删改查（CRUD）** 能力，并重构卡片为清爽不拥挤的两行结构与抽屉内 120Hz 全宽侧滑编辑层。
