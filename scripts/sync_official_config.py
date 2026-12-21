@@ -14,6 +14,7 @@ Copies only user workbench extensions & settings from the real macOS user HOME
   - hooks.json            (additive merge with .bak backup)
   - config.json           (additive merge of plugins enablement map; keeps Studio Kit plugins enabled)
   - projects/*.json       (non-sidecar custom project definitions only)
+  - sidecars/<id>/        (global automations + helper scripts; defaults to enabled=false without projectId)
   - AGENTS.md / GEMINI.md (copied only if missing in Preview)
 
 Strict safety boundaries:
@@ -200,6 +201,38 @@ def _relocate_mcp_entry(entry: dict, official_home: pathlib.Path, preview_home: 
     return cloned
 
 
+def _relocate_sidecar_config(src_path: pathlib.Path, dst_path: pathlib.Path, official_home: pathlib.Path, preview_home: pathlib.Path):
+    """Relocate ~/... paths in sidecar.json args/command/env so Preview's overridden $HOME won't break scripts."""
+    doc = read_json_loose(src_path)
+    if not isinstance(doc, dict):
+        return
+    cloned = json.loads(json.dumps(doc))
+    changed = False
+    if "command" in cloned and isinstance(cloned["command"], str):
+        next_cmd = _relocate_tilde_value(cloned["command"], official_home, preview_home)
+        if next_cmd != cloned["command"]:
+            cloned["command"] = next_cmd
+            changed = True
+    if isinstance(cloned.get("args"), list):
+        next_args = []
+        for item in cloned["args"]:
+            next_item = _relocate_tilde_value(item, official_home, preview_home) if isinstance(item, str) else item
+            if next_item != item:
+                changed = True
+            next_args.append(next_item)
+        cloned["args"] = next_args
+    if isinstance(cloned.get("env"), dict):
+        next_env = {}
+        for k, v in cloned["env"].items():
+            nv = _relocate_tilde_value(v, official_home, preview_home) if isinstance(v, str) else v
+            if nv != v:
+                changed = True
+            next_env[k] = nv
+        cloned["env"] = next_env
+    if changed:
+        dst_path.write_text(json.dumps(cloned, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def _norm_rule_base(filename: str) -> str:
     if filename.endswith(".disabled"):
         return filename[: -len(".disabled")]
@@ -276,11 +309,13 @@ def compute_sync_plan(official_home: pathlib.Path, preview_home: pathlib.Path) -
         "mcp_servers": [],
         "hooks_added": 0,
         "projects": [],
+        "sidecars": [],
         "skipped": {
             "plugins": [],
             "skills": [],
             "rules": [],
             "mcp_servers": [],
+            "sidecars": [],
         },
     }
     if not plan["supported"]:
@@ -419,6 +454,21 @@ def compute_sync_plan(official_home: pathlib.Path, preview_home: pathlib.Path) -
             if _is_non_sidecar_project_file(entry) and not (pre_proj / entry.name).exists():
                 plan["projects"].append(entry.name)
 
+    # 8. Global automations / sidecars (config/sidecars/<id>/sidecar.json)
+    off_sidecars = off_cfg / "sidecars"
+    pre_sidecars = pre_cfg / "sidecars"
+    if off_sidecars.is_dir():
+        for entry in sorted(off_sidecars.iterdir(), key=lambda p: p.name):
+            name = entry.name
+            if name.startswith(".") or not entry.is_dir():
+                continue
+            if not (entry / "sidecar.json").is_file():
+                continue
+            if (pre_sidecars / name).exists():
+                plan["skipped"]["sidecars"].append(name)
+            else:
+                plan["sidecars"].append(name)
+
     plan["total_pending"] = (
         len(plan["plugins"])
         + len(plan["builtin_plugin_enables"])
@@ -431,6 +481,7 @@ def compute_sync_plan(official_home: pathlib.Path, preview_home: pathlib.Path) -
         + len(plan["mcp_servers"])
         + int(plan["hooks_added"])
         + len(plan["projects"])
+        + len(plan["sidecars"])
     )
     return plan
 
@@ -463,6 +514,7 @@ def sync_official_to_preview(
             "mcp_servers": [],
             "hooks_added": 0,
             "projects": [],
+            "sidecars": [],
         },
         "skipped": plan["skipped"],
         "backups": [],
@@ -487,6 +539,7 @@ def sync_official_to_preview(
                     "mcp_servers",
                     "hooks_added",
                     "projects",
+                    "sidecars",
                 )
             }
         return result
@@ -632,6 +685,11 @@ def sync_official_to_preview(
                     result["synced"]["mcp_servers"].append(sname)
             if result["synced"]["mcp_servers"]:
                 bak = write_json_atomic(pre_mcp_path, pre_mcp_doc)
+                if os.name == "posix":
+                    try:
+                        os.chmod(pre_mcp_path, 0o600)
+                    except OSError:
+                        pass
                 if bak:
                     result["backups"].append(bak)
         except Exception as exc:
@@ -662,6 +720,40 @@ def sync_official_to_preview(
         except Exception as exc:
             result["errors"].append(f"project:{pname}: {exc}")
 
+    # 8. Copy global automations / sidecars (always keep disabled in config.json without projectId)
+    for sid in plan["sidecars"]:
+        src_sc = off_cfg / "sidecars" / sid
+        dst_sc = pre_cfg / "sidecars" / sid
+        try:
+            _copy_tree_safe(src_sc, dst_sc)
+            _relocate_sidecar_config(src_sc / "sidecar.json", dst_sc / "sidecar.json", off_home, pre_home)
+            result["synced"]["sidecars"].append(sid)
+        except Exception as exc:
+            result["errors"].append(f"sidecar:{sid}: {exc}")
+
+    if result["synced"]["sidecars"]:
+        try:
+            pre_config_path = pre_cfg / "config.json"
+            pre_config_doc = read_json_loose(pre_config_path) or {}
+            if not isinstance(pre_config_doc, dict):
+                pre_config_doc = {}
+            pre_sc_map = pre_config_doc.setdefault("sidecars", {})
+            if not isinstance(pre_sc_map, dict):
+                pre_sc_map = {}
+                pre_config_doc["sidecars"] = pre_sc_map
+            changed_sc_cfg = False
+            for sid in result["synced"]["sidecars"]:
+                if sid not in pre_sc_map:
+                    # Strictly keep migrated automations disabled and drop machine-local projectId
+                    pre_sc_map[sid] = {"enabled": False}
+                    changed_sc_cfg = True
+            if changed_sc_cfg:
+                bak = write_json_atomic(pre_config_path, pre_config_doc)
+                if bak:
+                    result["backups"].append(bak)
+        except Exception as exc:
+            result["errors"].append(f"config.json(sidecars): {exc}")
+
     result["total_synced"] = (
         len(result["synced"]["plugins"])
         + len(result["synced"]["builtin_plugin_enables"])
@@ -674,6 +766,7 @@ def sync_official_to_preview(
         + len(result["synced"]["mcp_servers"])
         + int(result["synced"]["hooks_added"])
         + len(result["synced"]["projects"])
+        + len(result["synced"]["sidecars"])
     )
     if result["errors"]:
         result["ok"] = False
@@ -713,7 +806,9 @@ def format_human_report(res: dict) -> str:
             lines.append(f"  - hooks entries: {p['hooks_added']}")
         if p.get("projects"):
             lines.append(f"  - custom projects ({len(p['projects'])}): {', '.join(p['projects'])}")
-        lines.append("  (Keychains, OAuth tokens, Cookies, plugin_data, and conversation DBs are NEVER copied.)")
+        if p.get("sidecars"):
+            lines.append(f"  - automations/sidecars ({len(p['sidecars'])}): {', '.join(p['sidecars'])} (copied DISABLED by default for permission review)")
+        lines.append("  (Keychains, OAuth tokens, Cookies, plugin_data, projectId, and conversation DBs are NEVER copied.)")
         return "\n".join(lines)
 
     s = res.get("synced", {})
@@ -746,6 +841,8 @@ def format_human_report(res: dict) -> str:
         lines.append(f"  - hooks entries: {s['hooks_added']}")
     if s.get("projects"):
         lines.append(f"  - custom projects ({len(s['projects'])}): {', '.join(s['projects'])}")
+    if s.get("sidecars"):
+        lines.append(f"  - automations/sidecars ({len(s['sidecars'])}): {', '.join(s['sidecars'])} (kept DISABLED by default — review & enable in Automations)")
     if res.get("errors"):
         lines.append(f"[warn] {len(res['errors'])} item(s) had errors:")
         for err in res["errors"]:

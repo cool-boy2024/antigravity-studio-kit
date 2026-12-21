@@ -264,7 +264,8 @@ def install_macos(args):
                 print(
                     f"[tip] Detected {pending} item(s) in official ~/.gemini/config not yet in Preview "
                     f"(plugins={len(plan.get('plugins', []))}, skills={len(plan.get('skills', []))}, "
-                    f"rules={len(plan.get('rules', []))}, mcp={len(plan.get('mcp_servers', []))})."
+                    f"rules={len(plan.get('rules', []))}, mcp={len(plan.get('mcp_servers', []))}, "
+                    f"sidecars={len(plan.get('sidecars', []))})."
                 )
                 print(
                     '      Run `python3 install.py --skip-asar --sync-official` (or click "同步原版配置" inside '

@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   copyFileSync,
   cpSync,
   existsSync,
@@ -3525,6 +3526,41 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
     return cloned;
   }
 
+  _relocateSidecarConfig(srcPath, dstPath, officialHome, previewHome) {
+    const doc = readJsonSafe(srcPath, null);
+    if (!doc || typeof doc !== "object" || Array.isArray(doc)) return;
+    const cloned = JSON.parse(JSON.stringify(doc));
+    let changed = false;
+    if (typeof cloned.command === "string") {
+      const nextCmd = this._relocateTildeValue(cloned.command, officialHome, previewHome);
+      if (nextCmd !== cloned.command) {
+        cloned.command = nextCmd;
+        changed = true;
+      }
+    }
+    if (Array.isArray(cloned.args)) {
+      const nextArgs = cloned.args.map((item) => {
+        if (typeof item !== "string") return item;
+        const nextItem = this._relocateTildeValue(item, officialHome, previewHome);
+        if (nextItem !== item) changed = true;
+        return nextItem;
+      });
+      cloned.args = nextArgs;
+    }
+    if (cloned.env && typeof cloned.env === "object" && !Array.isArray(cloned.env)) {
+      const nextEnv = {};
+      for (const [k, v] of Object.entries(cloned.env)) {
+        const nv = typeof v === "string" ? this._relocateTildeValue(v, officialHome, previewHome) : v;
+        if (nv !== v) changed = true;
+        nextEnv[k] = nv;
+      }
+      cloned.env = nextEnv;
+    }
+    if (changed) {
+      writeFileSync(dstPath, JSON.stringify(cloned, null, 2) + "\n", "utf8");
+    }
+  }
+
   getOfficialSyncPlan(opts = {}) {
     const { officialHome, previewHome } = this._resolveOfficialSyncHomes(opts);
     const sameHome = Boolean(officialHome && previewHome && officialHome === previewHome);
@@ -3547,13 +3583,15 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
       rootRules: [],
       mcpServers: [],
       hooksAdded: 0,
-      projects: []
+      projects: [],
+      sidecars: []
     };
     const skipped = {
       plugins: [],
       skills: [],
       rules: [],
-      mcpServers: []
+      mcpServers: [],
+      sidecars: []
     };
 
     if (!supported) {
@@ -3732,6 +3770,23 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
       } catch {}
     }
 
+    // 8. Global automations / sidecars (config/sidecars/<id>/sidecar.json)
+    const offSidecarsDir = join(offCfg, "sidecars");
+    const preSidecarsDir = join(preCfg, "sidecars");
+    if (isExistingDir(offSidecarsDir)) {
+      try {
+        for (const ent of readdirSync(offSidecarsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+          if (ent.name.startsWith(".") || !isDirectoryEntry(offSidecarsDir, ent)) continue;
+          if (!existsSync(join(offSidecarsDir, ent.name, "sidecar.json"))) continue;
+          if (existsSync(join(preSidecarsDir, ent.name))) {
+            skipped.sidecars.push(ent.name);
+          } else {
+            pending.sidecars.push(ent.name);
+          }
+        }
+      } catch {}
+    }
+
     const totalPending =
       pending.plugins.length +
       pending.builtinPluginEnables.length +
@@ -3743,7 +3798,8 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
       pending.rootRules.length +
       pending.mcpServers.length +
       pending.hooksAdded +
-      pending.projects.length;
+      pending.projects.length +
+      pending.sidecars.length;
 
     return {
       ok: true,
@@ -3775,7 +3831,8 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
       rootRules: [],
       mcpServers: [],
       hooksAdded: 0,
-      projects: []
+      projects: [],
+      sidecars: []
     };
     const backups = [];
     const errors = [];
@@ -3962,6 +4019,9 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
         }
         if (synced.mcpServers.length > 0) {
           const bak = writeJsonAtomicWithBackup(preMcpPath, nextDoc);
+          if (process.platform !== "win32") {
+            try { chmodSync(preMcpPath, 0o600); } catch {}
+          }
           if (bak) backups.push(sanitizePath(bak));
         }
       } catch (err) {
@@ -3998,6 +4058,44 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
       }
     }
 
+    // 8. Copy global automations / sidecars (always keep disabled in config.json without projectId)
+    for (const sid of plan.pending.sidecars) {
+      const srcSc = join(offCfg, "sidecars", sid);
+      const dstSc = join(preCfg, "sidecars", sid);
+      try {
+        copyDirSafe(srcSc, dstSc);
+        this._relocateSidecarConfig(join(srcSc, "sidecar.json"), join(dstSc, "sidecar.json"), officialHome, previewHome);
+        synced.sidecars.push(sid);
+      } catch (err) {
+        errors.push(`sidecar:${sid}: ${err?.message || err}`);
+      }
+    }
+
+    if (synced.sidecars.length > 0) {
+      try {
+        const preConfigPath = join(preCfg, "config.json");
+        const preConfigDoc = existsSync(preConfigPath) ? readJsonSafe(preConfigPath, {}) : {};
+        const nextDoc = preConfigDoc && typeof preConfigDoc === "object" && !Array.isArray(preConfigDoc) ? preConfigDoc : {};
+        if (!nextDoc.sidecars || typeof nextDoc.sidecars !== "object" || Array.isArray(nextDoc.sidecars)) {
+          nextDoc.sidecars = {};
+        }
+        let changed = false;
+        for (const sid of synced.sidecars) {
+          if (!(sid in nextDoc.sidecars)) {
+            // Strictly keep migrated automations disabled and drop machine-local projectId
+            nextDoc.sidecars[sid] = { enabled: false };
+            changed = true;
+          }
+        }
+        if (changed) {
+          const bak = writeJsonAtomicWithBackup(preConfigPath, nextDoc);
+          if (bak) backups.push(sanitizePath(bak));
+        }
+      } catch (err) {
+        errors.push(`config.json(sidecars): ${err?.message || err}`);
+      }
+    }
+
     const totalSynced =
       synced.plugins.length +
       synced.builtinPluginEnables.length +
@@ -4009,7 +4107,8 @@ export class AntigravityAdapter extends IPlatformConfigAdapter {
       synced.rootRules.length +
       synced.mcpServers.length +
       synced.hooksAdded +
-      synced.projects.length;
+      synced.projects.length +
+      synced.sidecars.length;
 
     return {
       ok: errors.length === 0,

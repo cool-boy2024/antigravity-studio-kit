@@ -13,6 +13,22 @@ const SELF_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(SELF_DIR, "../../../../..");
 const PY_SYNC_SCRIPT = resolve(REPO_ROOT, "scripts/sync_official_config.py");
 const RENDERER_TEMPLATE_PATH = resolve(REPO_ROOT, "theme/renderer.template.js");
+const RENDERER_DIST_PATH = resolve(REPO_ROOT, "theme/dist/renderer.js");
+const THEME_DIST_CSS_PATH = resolve(REPO_ROOT, "theme/dist/theme.css");
+
+function resolvePythonBin() {
+  const candidates = process.platform === "win32"
+    ? ["python", "py", "python3"]
+    : ["python3", "python"];
+  for (const bin of candidates) {
+    try {
+      const args = bin === "py" ? ["-3", "--version"] : ["--version"];
+      const out = execFileSync(bin, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      if (/Python\s+3\./i.test(out)) return bin;
+    } catch {}
+  }
+  return process.platform === "win32" ? "python" : "python3";
+}
 
 function seedMockHomes(root) {
   const officialHome = join(root, "official");
@@ -28,6 +44,7 @@ function seedMockHomes(root) {
   mkdirSync(join(officialHome, ".gemini/config/skills/disabled-in-preview"), { recursive: true });
   mkdirSync(join(officialHome, ".gemini/config/rules"), { recursive: true });
   mkdirSync(join(officialHome, ".gemini/config/projects"), { recursive: true });
+  mkdirSync(join(officialHome, ".gemini/config/sidecars/daily-brief"), { recursive: true });
   mkdirSync(join(officialHome, ".local/bin"), { recursive: true });
   // Sensitive items that MUST NEVER be copied
   mkdirSync(join(officialHome, "Library/Keychains"), { recursive: true });
@@ -83,9 +100,24 @@ function seedMockHomes(root) {
         "builtin-swarm": { enabled: true },
         "disabled-builtin": { enabled: false },
         "gemini-pulse": { enabled: false }
+      },
+      sidecars: {
+        "daily-brief": { enabled: true, projectId: "official-machine-proj-id" }
       }
     }, null, 2)
   );
+  writeFileSync(
+    join(officialHome, ".gemini/config/sidecars/daily-brief/sidecar.json"),
+    JSON.stringify({
+      builtin: "schedule",
+      restart_policy: "always",
+      display_name: "Daily Brief",
+      args: ["CRON_TZ=Asia/Shanghai 0 9 * * *", "~/.local/bin/demo-mcp-bin", "--flag"],
+      env: { HELPER_BIN: "~/.local/bin/demo-mcp-bin", UNCHANGED: "~/nonexistent-stays-tilde.json" }
+    }, null, 2)
+  );
+  writeFileSync(join(officialHome, ".gemini/config/sidecars/daily-brief/helper.py"), "print('brief')\n");
+  writeFileSync(join(officialHome, ".gemini/config/sidecars/daily-brief/runtime.json"), '{"token":"secret"}');
   writeFileSync(
     join(officialHome, ".gemini/config/projects/custom-proj.json"),
     JSON.stringify({ id: "custom-proj", name: "My Workspace" })
@@ -152,11 +184,12 @@ describe("macOS official-to-preview lossless config sync", () => {
       assert.deepEqual(plan.pending.mcpServers, ["official-mcp"]);
       assert.equal(plan.pending.hooksAdded, 1);
       assert.deepEqual(plan.pending.projects, ["custom-proj.json"]);
-      assert.equal(plan.totalPending, 9);
+      assert.deepEqual(plan.pending.sidecars, ["daily-brief"]);
+      assert.equal(plan.totalPending, 10);
 
       const res = adapter.syncOfficialToPreview({ officialHome, previewHome, dryRun: false });
       assert.equal(res.ok, true);
-      assert.equal(res.totalSynced, 9);
+      assert.equal(res.totalSynced, 10);
       assert.equal(res.needsReload, true);
 
       // Verify full directory copies, plugin_bin copy, backfill preservation, and strict exclusions
@@ -164,7 +197,9 @@ describe("macOS official-to-preview lossless config sync", () => {
       assert.equal(existsSync(join(previewHome, ".gemini/config/plugins/my-ext/runtime.json")), false);
       const copiedBin = join(previewHome, ".gemini/antigravitycommunitypreview/plugin_bin/my-ext/my-ext-cli");
       assert.ok(existsSync(copiedBin));
-      assert.ok((statSync(copiedBin).mode & 0o111) !== 0, "plugin_bin executable bit must be preserved");
+      if (process.platform !== "win32") {
+        assert.ok((statSync(copiedBin).mode & 0o111) !== 0, "plugin_bin executable bit must be preserved");
+      }
       assert.equal(existsSync(join(previewHome, ".gemini/antigravitycommunitypreview/plugin_data/my-ext/secret.db")), false);
 
       assert.ok(existsSync(join(previewHome, ".gemini/config/skills/data-skill/references/guide.md")));
@@ -190,7 +225,19 @@ describe("macOS official-to-preview lossless config sync", () => {
       assert.equal(preCfg.plugins["theme-canvas"].enabled, true);
       assert.equal(preCfg.plugins["my-ext"].enabled, true);
       assert.equal(preCfg.plugins["builtin-swarm"].enabled, true);
-      const preMcp = JSON.parse(readFileSync(join(previewHome, ".gemini/config/mcp_config.json"), "utf8"));
+      // Automations (sidecars) must sync with helper scripts & ~/ relocation, forced DISABLED and without projectId
+      assert.ok(existsSync(join(previewHome, ".gemini/config/sidecars/daily-brief/helper.py")));
+      assert.equal(existsSync(join(previewHome, ".gemini/config/sidecars/daily-brief/runtime.json")), false);
+      const copiedSidecar = JSON.parse(readFileSync(join(previewHome, ".gemini/config/sidecars/daily-brief/sidecar.json"), "utf8"));
+      assert.equal(copiedSidecar.args[1], join(officialHome, ".local/bin/demo-mcp-bin"));
+      assert.equal(copiedSidecar.env.HELPER_BIN, join(officialHome, ".local/bin/demo-mcp-bin"));
+      assert.equal(copiedSidecar.env.UNCHANGED, "~/nonexistent-stays-tilde.json");
+      assert.deepEqual(preCfg.sidecars["daily-brief"], { enabled: false });
+      const preMcpPath = join(previewHome, ".gemini/config/mcp_config.json");
+      const preMcp = JSON.parse(readFileSync(preMcpPath, "utf8"));
+      if (process.platform !== "win32") {
+        assert.equal(statSync(preMcpPath).mode & 0o777, 0o600, "mcp_config.json must be 0600 on POSIX");
+      }
       assert.equal(preMcp.mcpServers["shared-mcp"].command, "preview-cmd");
       assert.equal(preMcp.mcpServers["official-mcp"].command, join(officialHome, ".local/bin/demo-mcp-bin"));
       assert.equal(preMcp.mcpServers["official-mcp"].args[1], "~/nonexistent-stays-tilde.json");
@@ -205,35 +252,44 @@ describe("macOS official-to-preview lossless config sync", () => {
     }
   });
 
-  it("Python sync_official_config.py achieves 100% parity (plugin_bin, backfill, ~/ relocation, zero keychain/plugin_data)", () => {
+  it("Python sync_official_config.py achieves 100% parity (plugin_bin, sidecars disabled, backfill, ~/ relocation, zero keychain/plugin_data)", () => {
     const tmp = mkdtempSync(join(tmpdir(), "agy-sync-py-"));
     try {
       const { officialHome, previewHome } = seedMockHomes(tmp);
+      const pyBin = resolvePythonBin();
       const dryOut = execFileSync(
-        "python3",
+        pyBin,
         [PY_SYNC_SCRIPT, "--official-home", officialHome, "--preview-home", previewHome, "--dry-run", "--json"],
         { encoding: "utf8" }
       );
       const dryJson = JSON.parse(dryOut);
       assert.equal(dryJson.supported, true);
-      assert.equal(dryJson.total_pending, 9);
+      assert.equal(dryJson.total_pending, 10);
       assert.deepEqual(dryJson.planned.plugins, ["my-ext"]);
       assert.deepEqual(dryJson.planned.plugin_bins, ["my-ext"]);
       assert.deepEqual(dryJson.planned.builtin_plugin_enables, ["builtin-swarm"]);
       assert.deepEqual(dryJson.planned.skill_backfills, ["partial-skill"]);
       assert.deepEqual(dryJson.planned.mcp_servers, ["official-mcp"]);
+      assert.deepEqual(dryJson.planned.sidecars, ["daily-brief"]);
 
       const runOut = execFileSync(
-        "python3",
+        pyBin,
         [PY_SYNC_SCRIPT, "--official-home", officialHome, "--preview-home", previewHome, "--json"],
         { encoding: "utf8" }
       );
       const runJson = JSON.parse(runOut);
       assert.equal(runJson.ok, true);
-      assert.equal(runJson.total_synced, 9);
+      assert.equal(runJson.total_synced, 10);
       assert.ok(existsSync(join(previewHome, ".gemini/config/plugins/my-ext/scripts/run.sh")));
       assert.ok(existsSync(join(previewHome, ".gemini/antigravitycommunitypreview/plugin_bin/my-ext/my-ext-cli")));
       assert.ok(existsSync(join(previewHome, ".gemini/config/skills/partial-skill/scripts/helper.py")));
+      assert.ok(existsSync(join(previewHome, ".gemini/config/sidecars/daily-brief/helper.py")));
+      assert.equal(existsSync(join(previewHome, ".gemini/config/sidecars/daily-brief/runtime.json")), false);
+      const copiedSc = JSON.parse(readFileSync(join(previewHome, ".gemini/config/sidecars/daily-brief/sidecar.json"), "utf8"));
+      assert.equal(copiedSc.args[1], join(officialHome, ".local/bin/demo-mcp-bin"));
+      assert.equal(copiedSc.env.HELPER_BIN, join(officialHome, ".local/bin/demo-mcp-bin"));
+      const preCfg = JSON.parse(readFileSync(join(previewHome, ".gemini/config/config.json"), "utf8"));
+      assert.deepEqual(preCfg.sidecars["daily-brief"], { enabled: false });
       assert.equal(
         readFileSync(join(previewHome, ".gemini/config/skills/partial-skill/SKILL.md"), "utf8"),
         "# Customized Preview SKILL.md\n"
@@ -331,9 +387,21 @@ describe("macOS official-to-preview lossless config sync", () => {
     assert.deepEqual(officialSync.pending.plugins, ["custom-plugin"]);
     assert.deepEqual(officialSync.pending.skills, ["demo-skill"]); // excludes ~/.claude/skills
 
+    assert.equal(officialSync.pending.sidecars.length, 0);
     const bannerHtml = ctx.renderOfficialSyncOverviewNoticeHtml({ officialSync });
     assert.match(bannerHtml, /1 个插件/);
     assert.match(bannerHtml, /一键无损同步/);
+
+    // Also verify native backend payload reporting sidecars renders automation badge + disabled safety note
+    const nativeWithSidecars = ctx.computeOfficialSyncModel(
+      { officialSync: { supported: true, isMacSandbox: true, totalPending: 2, pending: { plugins: ["p1"], sidecars: ["daily-brief"] } } },
+      [], [], [], [], {}
+    );
+    const scBanner = ctx.renderOfficialSyncOverviewNoticeHtml({ officialSync: nativeWithSidecars });
+    const scCard = ctx.renderOfficialSyncCardHtml({ officialSync: nativeWithSidecars }, "controls");
+    assert.match(scBanner, /1 个自动化/);
+    assert.match(scCard, /自动化任务 ×1/);
+    assert.match(scCard, /默认保持禁用/);
 
     await ctx.executeOfficialSyncToPreview({ officialSync, workspacePath: "" });
     assert.ok(fetchCalls.some((c) => c.url === "/api/control-center/mcp/upsert" && c.opts.body.scope === "sandbox"));
@@ -453,7 +521,7 @@ describe("macOS official-to-preview lossless config sync", () => {
 
     const ctx = vm.createContext({
       window: { __agyUpdateState: null },
-      AGY_KIT_META: { version: "1.4.3" },
+      AGY_KIT_META: { version: "1.5.0" },
       UPDATE_DISMISS_STORE: "agy-kit-update-dismissed:v1",
       localStorage: { removeItem: (k) => removedKeys.push(k) },
       ccState: { isOpen: true },
@@ -463,7 +531,7 @@ describe("macOS official-to-preview lossless config sync", () => {
       openUpdatePopover: (el) => { popoverAnchor = el; },
       callUpdaterApi: async (ep, method) => {
         apiCalls.push({ ep, method });
-        return { available: true, currentVersion: "1.4.2", latestVersion: "1.4.3", canHotApply: true };
+        return { available: true, currentVersion: "1.4.3", latestVersion: "1.5.0", canHotApply: true };
       }
     });
     vm.runInContext(actionSrc, ctx);
@@ -475,6 +543,17 @@ describe("macOS official-to-preview lossless config sync", () => {
     assert.equal(pillSynced, true);
     assert.equal(popoverAnchor, fakeBtn);
     assert.deepEqual(removedKeys, ["agy-kit-update-dismissed:v1"]);
-    assert.ok(toasts.some((t) => t.includes("1.4.3")));
+    assert.ok(toasts.some((t) => t.includes("1.5.0")));
+  });
+
+  it("v1.5.0 bundles Gemini Helium tones, glowing liquid-trail Control Center UI, and sidecar sync markers", () => {
+    const distJs = readFileSync(RENDERER_DIST_PATH, "utf8");
+    const distCss = readFileSync(THEME_DIST_CSS_PATH, "utf8");
+    for (const marker of ["agy-cc-ring-grad", "agy-cc-bar-skeleton", "agy-cc-comet-sweep", "helium", "自动化任务 ×"]) {
+      assert.ok(distJs.includes(marker), `dist/renderer.js missing v1.5.0 marker: ${marker}`);
+    }
+    assert.ok(distCss.includes('[data-agy-model-tone="helium"]'), "dist/theme.css missing helium model tone");
+    const strippedCss = distCss.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.equal(strippedCss.includes(":has("), false, "120Hz CSS must never introduce :has(");
   });
 });

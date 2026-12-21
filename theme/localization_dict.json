@@ -3054,5 +3054,73 @@
   [
     "Token Control Center",
     "Token 体检与控制中心"
+  ],
+  [
+    "Needs review",
+    "待审阅"
+  ],
+  [
+    "Reveal",
+    "在文件管理器中显示"
+  ],
+  [
+    "Mute Tab",
+    "静音标签页"
+  ],
+  [
+    "Unmute Tab",
+    "取消静音"
+  ],
+  [
+    "Save Image",
+    "保存图片"
+  ],
+  [
+    "Scroll to top",
+    "回到顶部"
+  ],
+  [
+    "Fork Conversation",
+    "分叉对话"
+  ],
+  [
+    "Fork in Current Folder",
+    "在当前目录分叉"
+  ],
+  [
+    "Fork in New Git Worktree",
+    "在新 Git 工作树中分叉"
+  ],
+  [
+    "Hide name and email",
+    "隐藏姓名与邮箱"
+  ],
+  [
+    "Runs in",
+    "运行位置"
+  ],
+  [
+    "Same conversation each run",
+    "每次续跑同一对话"
+  ],
+  [
+    "New conversation each run",
+    "每次新建对话"
+  ],
+  [
+    "Show tool arguments",
+    "查看工具参数"
+  ],
+  [
+    "Models & Usage",
+    "模型与用量"
+  ],
+  [
+    "Extra High",
+    "极高"
+  ],
+  [
+    "Extra",
+    "极高"
   ]
 ]

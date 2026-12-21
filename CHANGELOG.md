@@ -2,6 +2,26 @@
 
 本项目遵循 [语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/) 规范。
 
+## [v1.5.0] - 2026-12-22
+
+修复 B 站用户反馈的 **macOS 原版「自动化任务（`sidecars`）」未随配置同步** 问题，全面适配官方 **Antigravity App `v2.42.0` / CLI `1.5.30` / 新模型 `Gemini Helium`**，并将 **Token 体检与控制中心** 升级为与思考深度滑块同源的 **「绯红液态 × 幽蓝紫藤拖尾」** 120Hz 流光质感界面。
+
+### ✨ 新增与修复（Added & Fixed）
+- **自动化任务（`sidecars/`）无损安全同步（修复用户反馈）**：
+  - 双端同步引擎（`scripts/sync_official_config.py` 与 `platformAdapter.mjs`）新增扫描并完整复制 `~/.gemini/config/sidecars/<id>/`（包含 `sidecar.json` 与同目录辅助脚本），自动跳过 `runtime.json` / `port.txt` / `__pycache__`，并对 `command` / `args` / `env` 中仅在真实主目录存在的 `~/` 路径执行重定位。
+  - **严格遵循官方权限安全边界**：迁移后的全局自动化任务在预览版 `config.json` 中**一律默认写入 `"enabled": false` 且绝不复制原机 `projectId`**，提示用户在「自动化任务」面板审阅权限后再开启，杜绝静默绕过权限弹窗。
+  - 控制中心顶部同步提醒条、同步卡片徽章、AI 一键补齐指令与 `install.py` 提示行全面补齐「自动化任务 ×N」统计展示。
+- **官方最新版 `v2.42.0` / `CLI 1.5.30` / `Gemini Helium` 适配**：
+  - `codex.css`、`renderer.template.js` 与 `telemetry.mjs` 新增 **`Gemini Helium`（`helium`）** 模型专属色标与配额池归类，同时完善 `hydrogen` 配额池回退。
+  - 词典 `theme/localization_dict.json` 新增 `Needs review`、`Reveal`、`Mute Tab`、`Unmute Tab`、`Save Image`、`Scroll to top`、`Fork Conversation`、`Hide name and email`、`Runs in`、`Same conversation each run`、`New conversation each run`、`Show tool arguments`、`Models & Usage`、`Extra High` / `Extra` 等 18 条 v2.38–v2.42 官方界面词条。
+  - 同步 `mcp_config.json` 后在 POSIX 平台自动加固为 `0600` 仅所有者可读写（对齐官方 CLI 安全策略）。
+- **Token 体检与控制中心「绯红液态 × 幽蓝紫藤拖尾」UI 重设计（120Hz 零重排）**：
+  - 复用思考深度滑块同源色系（`#4c0b1a → #881337 → #e11d48 → #9333ea → #38bdf8 → #e0f2fe`），全面升级抽屉顶部流光拖尾线、环境光晕、渐层图标徽章、省流胶囊彗星扫光、Tab 指示器底光轨、SVG 渐层发光健康度圆环、液态高光配额进度条（`--%` 加载态改为流光骨架屏）、发光四色 Token 分段条、开关与主按钮质感；严格保持零 `:has(`、零 `background-attachment: fixed`、零 `mask-composite`。
+
+### 🛡️ 测试与跨平台修复（Tests）
+- 修复 `officialSync.test.mjs` 在 Windows 环境下的两项误报（NTFS 无 POSIX `0o111` 可执行位校验、跳过 WindowsApps `python3` 占位符并自动定位真实 Python 解释器）。
+- 新增自动化任务（`sidecars/`）Node/Python 双端一致性、权限隔离（强制 `enabled: false` 且无 `projectId`）、幂等性、`~/` 路径重定位、控制中心渲染徽章、`gemini-helium` 色标与配额归类及编译产物检查。
+
 ## [v1.4.3] - 2026-12-11
 
 针对 macOS 原版配置同步与客户端热更新的真实使用边界完成深度体检与加固，进一步提升实际体验与可靠性。

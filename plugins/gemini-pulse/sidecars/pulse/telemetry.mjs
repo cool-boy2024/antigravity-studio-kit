@@ -246,6 +246,8 @@ function normalizeQuotaBucket(bucket, now) {
 
 function quotaFamily(label) {
   if (/claude|gpt|anthropic|third[-_ ]?party|non[-_ ]?gemini|sonnet|opus/i.test(label)) return "claude_gpt";
+  if (/helium/i.test(label)) return "helium";
+  if (/hydrogen/i.test(label)) return "hydrogen";
   if (/carbon/i.test(label)) return "carbon";
   if (/argon/i.test(label)) return "argon";
   if (/gemini|google|orchestrat/i.test(label)) return "gemini";
@@ -280,7 +282,7 @@ function readQuotaGroups(summary, now) {
 function activeQuotaPool(pools, model) {
   const family = quotaFamily(model || "");
   return pools.find(pool => family && pool.family === family) ||
-    (["carbon", "argon"].includes(family) ? pools.find(pool => pool.family === "gemini") : null) ||
+    (["carbon", "argon", "hydrogen", "helium"].includes(family) ? pools.find(pool => pool.family === "gemini") : null) ||
     (pools.length === 1 ? pools[0] : null);
 }
 
