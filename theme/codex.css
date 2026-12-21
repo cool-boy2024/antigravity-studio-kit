@@ -1055,8 +1055,8 @@ html[data-agy-dark="1"] .agy-re-tick.active {
   z-index: -1 !important;
   pointer-events: none !important;
   opacity: 0;
-  background: rgba(248, 250, 255, var(--agy-wp-veil-alpha, 0.40)) !important;
-  transition: opacity 0.28s ease, background-color 0.12s ease !important;
+  background: rgba(255, 255, 255, var(--agy-wp-veil-alpha, 0.20)) !important;
+  transition: opacity 0.28s ease, background-color 0.2s ease !important;
 }
 #agy-wallpaper-veil[data-wp-active="1"] {
   opacity: 1 !important;
@@ -1077,14 +1077,27 @@ html[data-agy-dark="1"] .agy-re-tick.active {
 #agy-ambient-canvas[data-ambient-active="1"] {
   opacity: 1 !important;
 }
+/* 极性感知光学蒙层：同极性清透还原玻璃光影，跨极性自动柔和托底，杜绝浅色压深图发灰 */
+html[data-wp-tone="dark"]:not([data-agy-dark="1"]) #agy-wallpaper-veil {
+  background: rgba(247, 249, 252, var(--agy-wp-cross-alpha, 0.72)) !important;
+}
 html[data-agy-theme="claude"]:not([data-agy-dark="1"]) #agy-wallpaper-veil {
-  background: rgba(250, 247, 240, var(--agy-wp-veil-alpha, 0.42)) !important;
+  background: rgba(252, 249, 244, var(--agy-wp-veil-alpha, 0.22)) !important;
+}
+html[data-agy-theme="claude"][data-wp-tone="dark"]:not([data-agy-dark="1"]) #agy-wallpaper-veil {
+  background: rgba(250, 246, 239, var(--agy-wp-cross-alpha, 0.74)) !important;
 }
 html[data-agy-dark="1"] #agy-wallpaper-veil {
-  background: rgba(8, 11, 20, var(--agy-wp-veil-alpha, 0.38)) !important;
+  background: rgba(6, 9, 16, var(--agy-wp-veil-alpha, 0.20)) !important;
+}
+html[data-agy-dark="1"][data-wp-tone="light"] #agy-wallpaper-veil {
+  background: rgba(10, 14, 22, var(--agy-wp-cross-alpha, 0.74)) !important;
 }
 html[data-agy-theme="claude"][data-agy-dark="1"] #agy-wallpaper-veil {
-  background: rgba(20, 17, 15, var(--agy-wp-veil-alpha, 0.40)) !important;
+  background: rgba(16, 13, 11, var(--agy-wp-veil-alpha, 0.22)) !important;
+}
+html[data-agy-theme="claude"][data-agy-dark="1"][data-wp-tone="light"] #agy-wallpaper-veil {
+  background: rgba(20, 16, 14, var(--agy-wp-cross-alpha, 0.76)) !important;
 }
 
 html[data-agy-wallpaper="on"],
@@ -1140,8 +1153,9 @@ html[data-agy-wallpaper="on"][data-agy-theme]:not([data-agy-dark="1"]) div[role=
 html[data-agy-wallpaper="on"][data-agy-theme]:not([data-agy-dark="1"]) div[role="navigation"][aria-label="Sidebar"],
 html[data-agy-wallpaper="on"]:not([data-agy-dark="1"]) div[role="navigation"].bg-sidebar,
 html[data-agy-wallpaper="on"]:not([data-agy-dark="1"]) div[role="navigation"][aria-label="Sidebar"] {
-  background: rgba(246, 249, 254, var(--agy-wp-side-alpha, 0.50)) !important;
-  background-color: rgba(246, 249, 254, var(--agy-wp-side-alpha, 0.50)) !important;
+  background: rgba(255, 255, 255, var(--agy-wp-side-alpha, 0.56)) !important;
+  background-color: rgba(255, 255, 255, var(--agy-wp-side-alpha, 0.56)) !important;
+  border-right: 1px solid rgba(15, 23, 42, 0.06) !important;
 }
 html[data-agy-wallpaper="on"][data-agy-theme][data-agy-dark="1"] [data-agy-wp-side="1"],
 html[data-agy-wallpaper="on"][data-agy-dark="1"] [data-agy-wp-side="1"],
@@ -1149,8 +1163,9 @@ html[data-agy-wallpaper="on"][data-agy-theme][data-agy-dark="1"] div[role="navig
 html[data-agy-wallpaper="on"][data-agy-theme][data-agy-dark="1"] div[role="navigation"][aria-label="Sidebar"],
 html[data-agy-wallpaper="on"][data-agy-dark="1"] div[role="navigation"].bg-sidebar,
 html[data-agy-wallpaper="on"][data-agy-dark="1"] div[role="navigation"][aria-label="Sidebar"] {
-  background: rgba(10, 14, 24, var(--agy-wp-side-alpha, 0.44)) !important;
-  background-color: rgba(10, 14, 24, var(--agy-wp-side-alpha, 0.44)) !important;
+  background: rgba(11, 14, 22, var(--agy-wp-side-alpha, 0.52)) !important;
+  background-color: rgba(11, 14, 22, var(--agy-wp-side-alpha, 0.52)) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
 }
 html[data-agy-wallpaper="on"][data-agy-theme] div[role="navigation"] .bg-sidebar,
 html[data-agy-wallpaper="on"][data-agy-theme] div[role="navigation"] [class*="group/section-header"],
@@ -1160,20 +1175,22 @@ html[data-agy-wallpaper="on"] div[role="navigation"] [class*="group/section-head
   background-color: transparent !important;
 }
 
-/* 输入框在壁纸模式下升级为磨砂玻璃悬浮质感 */
+/* 输入框在壁纸模式下升级为 Quiet-Luxury 光学玻璃悬浮质感 */
 html[data-agy-wallpaper="on"]:not([data-agy-dark="1"]) .surface-composer {
-  backdrop-filter: blur(18px) saturate(165%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+  backdrop-filter: blur(24px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(155%) !important;
   background:
-    linear-gradient(rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0.78)) padding-box,
-    var(--gs-quad-soft, linear-gradient(115deg, rgba(66, 133, 244, 0.55), rgba(168, 85, 247, 0.55))) border-box !important;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.80)) padding-box,
+    linear-gradient(135deg, rgba(15, 23, 42, 0.09), rgba(15, 23, 42, 0.05) 55%, rgba(56, 189, 248, 0.16)) border-box !important;
+  box-shadow: 0 18px 44px -22px rgba(15, 23, 42, 0.18), 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
 }
 html[data-agy-wallpaper="on"][data-agy-dark="1"] .surface-composer {
-  backdrop-filter: blur(20px) saturate(170%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(170%) !important;
+  backdrop-filter: blur(24px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(155%) !important;
   background:
-    linear-gradient(rgba(20, 25, 36, 0.82), rgba(16, 20, 30, 0.78)) padding-box,
-    var(--gs-quad-soft, linear-gradient(115deg, rgba(56, 189, 248, 0.52), rgba(168, 85, 247, 0.52))) border-box !important;
+    linear-gradient(180deg, rgba(18, 22, 32, 0.80), rgba(13, 16, 25, 0.74)) padding-box,
+    linear-gradient(135deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05) 55%, rgba(125, 211, 252, 0.16)) border-box !important;
+  box-shadow: 0 22px 52px -24px rgba(0, 0, 0, 0.62), 0 1px 0 rgba(255, 255, 255, 0.06) inset !important;
 }
 
 /* 弹窗 / 设置框 / 对话框 / 下拉菜单在壁纸模式下始终保持清晰纯实色不透明（含深色模式与内部面板），绝不透底穿帮 */

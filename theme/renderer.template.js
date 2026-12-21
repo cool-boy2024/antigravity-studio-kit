@@ -1026,10 +1026,12 @@ function scheduleWallpaperShellSync(delayMs = 120) {
 
 function applyWallpaperAlpha(pct) {
   const clamped = Math.max(20, Math.min(92, Math.round(Number(pct) || 68)));
-  // Higher 通透度 (e.g. 68% -> 92%) = vivid crystal-clear wallpaper; lower = calmer frosted veil
-  const veilAlpha = Math.max(0.10, Math.min(0.80, (96 - clamped * 0.85) / 100)).toFixed(2);
-  const sideAlpha = Math.max(0.20, Math.min(0.82, (96 - clamped * 0.68) / 100)).toFixed(2);
+  // Higher 通透度 (e.g. 68% -> 92%) = crisp flagship optical glass; lower = calmer frosted veil
+  const veilAlpha = Math.max(0.06, Math.min(0.62, (74 - clamped * 0.78) / 100)).toFixed(2);
+  const crossAlpha = Math.max(0.56, Math.min(0.86, (98 - clamped * 0.36) / 100)).toFixed(2);
+  const sideAlpha = Math.max(0.30, Math.min(0.84, (92 - clamped * 0.60) / 100)).toFixed(2);
   document.documentElement.style.setProperty('--agy-wp-veil-alpha', veilAlpha);
+  document.documentElement.style.setProperty('--agy-wp-cross-alpha', crossAlpha);
   document.documentElement.style.setProperty('--agy-wp-side-alpha', sideAlpha);
   try { localStorage.setItem(WP_ALPHA_STORE, String(clamped)); } catch (_) {}
   const valEl = document.getElementById('agy-wp-alpha-val');
@@ -1064,6 +1066,7 @@ function applyWallpaperMode(mode) {
   if (normalized === 'none' || !imgUrl) {
     wpSwapToken += 1;
     document.documentElement.setAttribute('data-agy-wallpaper', 'off');
+    document.documentElement.removeAttribute('data-wp-tone');
     bg.setAttribute('data-wp-active', '0');
     veil.setAttribute('data-wp-active', '0');
     bg.style.opacity = '0';
@@ -1076,6 +1079,11 @@ function applyWallpaperMode(mode) {
     clearWallpaperShellMarks();
   } else {
     document.documentElement.setAttribute('data-agy-wallpaper', 'on');
+    if (normalized === 'custom') {
+      document.documentElement.setAttribute('data-wp-tone', 'auto');
+    } else {
+      document.documentElement.setAttribute('data-wp-tone', (WALLPAPER_META[normalized] && WALLPAPER_META[normalized].light) ? 'light' : 'dark');
+    }
     bg.style.backgroundImage = 'none';
     bg.setAttribute('data-wp-active', '1');
     veil.setAttribute('data-wp-active', '1');
@@ -1377,13 +1385,34 @@ const REGEX_RULES = [
   [/^Repeat every (\d+) hours?$/, '每 $1 小时重复'],
   [/^Agents created by (.+)$/, '由 $1 创建的智能体'],
   [/^Couldn't connect to (.+)$/, '无法连接到 $1'],
+  [/^Good to see you,\s*(.+?)\.\s*What's next\?$/i, '很高兴见到你，$1。接下来想做什么？'],
+  [/^Good to see you,\s*(.+?)\.?$/i, '很高兴见到你，$1。'],
+  [/^(?:(Orchestrator|调度模型)\s+)?((?:Gemini|Claude|DeepSeek|GPT-OSS|GPT)[^\n]{1,36}?)\s+(Extra\s+High|X[\s-]*High|Minimal|Medium|High|Low|Max|Off)(\s+(?:New|新))?$/i, (_, orch, model, eff, badge) => {
+    const key = eff.toLowerCase().replace(/[\s-]+/g, ' ').trim();
+    const zhMap = { 'extra high': '极高', 'xhigh': '极高', 'x high': '极高', 'minimal': '极低', 'medium': '中', 'high': '高', 'low': '低', 'max': '最大', 'off': '关闭' };
+    return (orch ? '调度模型 ' : '') + model + ' ' + (zhMap[key] || eff) + (badge ? ' 新' : '');
+  }],
+  [/^Orchestrator\s+(.+)$/i, '调度模型 $1'],
+  [/^You have hit your 5-hour limit,\s*it refreshes in (.+?)\.?$/i, '5 小时额度已用完，将在 $1 后恢复。'],
+  [/^Worked for (.+)$/, '已工作 $1'],
+  [/^Ran for (.+)$/, '已运行 $1'],
+  [/^Searching (.+?)\.{0,3}$/, '正在搜索 $1…'],
+  [/^Reading (.+?)\.{0,3}$/, '正在读取 $1…'],
+  [/^Editing (.+?)\.{0,3}$/, '正在编辑 $1…'],
+  [/^Running (.+?)\.{0,3}$/, '正在运行 $1…'],
+  [/^Writing (.+?)\.{0,3}$/, '正在写入 $1…'],
+  [/^Forked from (.+)$/i, '分叉自 $1'],
+  [/^Next run:\s*(.+)$/i, '下次运行：$1'],
+  [/^Last run:\s*(.+)$/i, '上次运行：$1'],
+  [/^(\d+)\s*d\s+(\d+)\s*h$/i, '$1 天 $2 小时'],
+  [/^(\d+)\s*h\s+(\d+)\s*m$/i, '$1 小时 $2 分钟'],
   [/^(\d+)\s*s ago$/, '$1 秒前'],
   [/^(\d+)\s*m ago$/, '$1 分钟前'],
   [/^(\d+)\s*h ago$/, '$1 小时前'],
   [/^(\d+)\s*d ago$/, '$1 天前'],
 ];
 
-const REGEX_QUICK_GUARD = /^(?:Allow |Yes,|Always allow |No\s*\(|Remove shortcut |Add shortcut |Shortcut |Show |Toggle |Rules: |Skills: |Resets in |You have |Select Sidebar Item |Your |Modified in |Thought for |Repeat every |Agents created by |Couldn't connect to |\d+% left$|\d+ active conversation|\d+ files? changed$|\d+ items? running$|\d+\s*[smhd] ago$)| Weekly Limit$/;
+const REGEX_QUICK_GUARD = /^(?:Allow |Yes,|Always allow |No\s*\(|Remove shortcut |Add shortcut |Shortcut |Show |Toggle |Rules: |Skills: |Resets in |You have |Select Sidebar Item |Your |Modified in |Thought for |Worked for |Ran for |Searching |Reading |Editing |Running |Writing |Forked from |Next run:|Last run:|Good to see you|Orchestrator |调度模型 |Gemini |Claude |DeepSeek |GPT-OSS |GPT |Repeat every |Agents created by |Couldn't connect to |\d+% left$|\d+ active conversation|\d+ files? changed$|\d+ items? running$|\d+\s*[smhd] ago$|\d+\s*[dh]\s+\d+\s*[hm]$)| Weekly Limit$/i;
 const HAS_ASCII_LETTER = /[A-Za-z]/;
 const SKIP_PURE_URL_OR_PATH = /^(?:https?:\/\/|file:\/\/|\/Users\/|\/Applications\/|[A-Za-z]:\\)/;
 
@@ -1897,17 +1926,29 @@ html.agy-page-hidden .hakimi-glyph { animation-play-state: paused !important; }
   z-index: -1;
   pointer-events: none;
   opacity: 0;
-  background: rgba(248, 250, 255, var(--agy-wp-veil-alpha, 0.40));
-  transition: opacity 0.28s ease, background-color 0.12s ease;
+  background: rgba(255, 255, 255, var(--agy-wp-veil-alpha, 0.20));
+  transition: opacity 0.28s ease, background-color 0.2s ease;
+}
+html[data-wp-tone="dark"]:not([data-agy-dark="1"]) #agy-wallpaper-veil {
+  background: rgba(247, 249, 252, var(--agy-wp-cross-alpha, 0.72));
 }
 html[data-agy-theme="claude"]:not([data-agy-dark="1"]) #agy-wallpaper-veil {
-  background: rgba(250, 247, 240, var(--agy-wp-veil-alpha, 0.42));
+  background: rgba(252, 249, 244, var(--agy-wp-veil-alpha, 0.22));
+}
+html[data-agy-theme="claude"][data-wp-tone="dark"]:not([data-agy-dark="1"]) #agy-wallpaper-veil {
+  background: rgba(250, 246, 239, var(--agy-wp-cross-alpha, 0.74));
 }
 html[data-agy-dark="1"] #agy-wallpaper-veil {
-  background: rgba(8, 11, 20, var(--agy-wp-veil-alpha, 0.38));
+  background: rgba(6, 9, 16, var(--agy-wp-veil-alpha, 0.20));
+}
+html[data-agy-dark="1"][data-wp-tone="light"] #agy-wallpaper-veil {
+  background: rgba(10, 14, 22, var(--agy-wp-cross-alpha, 0.74));
 }
 html[data-agy-theme="claude"][data-agy-dark="1"] #agy-wallpaper-veil {
-  background: rgba(20, 17, 15, var(--agy-wp-veil-alpha, 0.40));
+  background: rgba(16, 13, 11, var(--agy-wp-veil-alpha, 0.22));
+}
+html[data-agy-theme="claude"][data-agy-dark="1"][data-wp-tone="light"] #agy-wallpaper-veil {
+  background: rgba(20, 16, 14, var(--agy-wp-cross-alpha, 0.76));
 }
 
 /* Composer Top-Border Racing Energy Track (Synced 1:1 with Hakimi Sprint at 120Hz) */
@@ -9203,7 +9244,7 @@ function classifyFallbackDomModel(rawLabel) {
   else if (tone === 'gpt') family = 'openai';
   else if (tone === 'neon' || tone === 'carbon' || tone === 'argon' || tone === 'hydrogen' || tone === 'helium' || tone === 'flash') family = 'google';
   const eff = extractInlineEffortSpec(s);
-  const shortName = s.replace(/\s*\((?:Extra\s+High|X[\s-]*High|High|Medium|Low|Minimal|Max)\)\s*/gi, '').replace(/^Claude\s+/i, '').trim() || s;
+  const shortName = s.replace(/\s*[（(]?(?:Extra\s+High|X[\s-]*High|High|Medium|Low|Minimal|Max|Off|极高|超高|极低|最大|高|中|低|关闭)[)）]?\s*$/gi, '').replace(/^Claude\s+/i, '').trim() || s;
   return {
     model: s,
     modelLabel: s,
@@ -12582,7 +12623,8 @@ function openThemeMenu(anchorBtn) {
     const wpCardsHtml = presetKeys.map((k) => {
       const wm = WALLPAPER_META[k];
       const bg = (AGY_WALLPAPERS && AGY_WALLPAPERS[k]) ? ('background-image:url(\'' + AGY_WALLPAPERS[k] + '\')') : ('background:' + wm.accent);
-      return '<button type="button" class="agy-wp-card" data-wp="' + k + '" style="' + bg + '">' +
+      const toneHint = wm.light ? '浅色旗舰推荐' : '深色旗舰推荐';
+      return '<button type="button" class="agy-wp-card" data-wp="' + k + '" data-wp-tone="' + (wm.light ? 'light' : 'dark') + '" title="' + wm.label + ' · ' + toneHint + '" style="' + bg + '">' +
         '<span class="agy-wp-card-lbl">' + wm.label + '</span></button>';
     }).join('');
 
@@ -12594,7 +12636,7 @@ function openThemeMenu(anchorBtn) {
       '<div class="agy-tm-sec">工作台主题</div>' +
       themeHtml +
       '<div class="agy-tm-sep"></div>' +
-      '<div class="agy-tm-sec">炫酷壁纸 · 毛玻璃画布</div>' +
+      '<div class="agy-tm-sec">旗舰壁纸 · 光学画布</div>' +
       '<div class="agy-wp-grid">' + wpCardsHtml + '</div>' +
       '<button type="button" id="agy-wp-custom-card" data-wp="custom" title="切换至已保存的本地壁纸（也可直接把图片拖入此菜单）">' +
         '<span class="agy-wp-custom-thumb"></span>' +
@@ -12764,17 +12806,17 @@ const MODEL_TONE_RULES = [
 ];
 
 const EFFORT_SPECS = [
-  { rx: /^(?:off|none|关闭)$/i, rank: 0, label: 'Off', short: 'Off' },
-  { rx: /^(?:minimal|min|极低)$/i, rank: 1, label: 'Minimal', short: 'Min' },
-  { rx: /^(?:low|低)$/i, rank: 2, label: 'Low', short: 'Low' },
-  { rx: /^(?:medium|med|中)$/i, rank: 3, label: 'Medium', short: 'Med' },
-  { rx: /^(?:high|高)$/i, rank: 4, label: 'High', short: 'High' },
-  { rx: /^(?:extra\s*high|x[\s-]*high|ultra|极高|超高)$/i, rank: 5, label: 'Extra High', short: 'XHigh' },
-  { rx: /^(?:max|maximum|最大)$/i, rank: 6, label: 'Max', short: 'Max' }
+  { rx: /^(?:off|none|关闭|关)$/i, rank: 0, label: '关闭', short: '关' },
+  { rx: /^(?:minimal|min|极低)$/i, rank: 1, label: '极低', short: '极低' },
+  { rx: /^(?:low|低)$/i, rank: 2, label: '低', short: '低' },
+  { rx: /^(?:medium|med|中)$/i, rank: 3, label: '中', short: '中' },
+  { rx: /^(?:high|高)$/i, rank: 4, label: '高', short: '高' },
+  { rx: /^(?:extra\s*high|x[\s-]*high|ultra|极高|超高)$/i, rank: 5, label: '极高', short: '极高' },
+  { rx: /^(?:max|maximum|最大)$/i, rank: 6, label: '最大', short: '最大' }
 ];
 
-const EFFORT_WORD_RX = /^(?:Extra\s+High|X[\s-]*High|High|Medium|Low|Minimal|Max|Off|Thinking|极高|超高|高|中|低|极低)$/i;
-const EFFORT_INLINE_RX = /(?:\(\s*)?(Extra\s+High|X[\s-]*High|Minimal|Medium|High|Low|Max|Off)(?:\s*\))?/i;
+const EFFORT_WORD_RX = /^(?:Extra\s+High|X[\s-]*High|High|Medium|Low|Minimal|Max|Off|Thinking|极高|超高|高|中|低|极低|最大|关闭|关)$/i;
+const EFFORT_INLINE_RX = /(?:^|[\s(（])(Extra\s+High|X[\s-]*High|Minimal|Medium|High|Low|Max|Off|极高|超高|极低|最大|高|中|低|关闭)(?=$|[\s)）])/i;
 const MODEL_NAME_STRICT_RX = /\b(?:DeepSeek|Gemini|Claude|GPT-OSS|GPT|Opus|Sonnet|Haiku|Neon|Carbon|Argon|Hydrogen|Helium|Flash)\b/i;
 const THINKING_LABEL_RX = /思考强度|思考深度|Thinking\s*(?:effort|level|strength|budget)|Reasoning\s*effort/i;
 const ORCHESTRATOR_RX = /\bOrchestrator\b|编排器|调度器|调度模型/i;
@@ -12794,7 +12836,7 @@ function extractInlineEffortSpec(text) {
 
 function stripEffortAndBadges(text) {
   return String(text || '')
-    .replace(/\b(?:New|Leaving\s+Soon|Notice|Preview|Beta|Default|Current)\b/gi, ' ')
+    .replace(/\b(?:New|Leaving\s+Soon|Notice|Preview|Beta|Default|Current)\b|即将下线|预览版|测试版|新建|最新|提示|默认|当前|新/gi, ' ')
     .replace(EFFORT_INLINE_RX, ' ')
     .replace(/[✓✔•·()（）]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -12916,7 +12958,7 @@ let effortDriverBusyUntil = 0;
 
 function extractModelDisplayLabel(text) {
   return String(text || '')
-    .replace(/\b(?:New|Leaving\s+Soon|Notice|Preview|Beta|Default|Current)\b|新建|最新|提示|新/gi, ' ')
+    .replace(/\b(?:New|Leaving\s+Soon|Notice|Preview|Beta|Default|Current)\b|即将下线|预览版|测试版|新建|最新|提示|默认|当前|新/gi, ' ')
     .replace(EFFORT_INLINE_RX, ' ')
     .replace(/[✓✔•·()（）⚠ⓘ>›]/g, ' ')
     .replace(/\s+/g, ' ')

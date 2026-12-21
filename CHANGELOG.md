@@ -2,6 +2,29 @@
 
 本项目遵循 [语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/) 规范。
 
+## [v1.6.1] - 2026-12-22
+
+彻底补全模型选择菜单、思考强度子菜单、自定义「思考深度」滑块、欢迎页与高频系统界面汉化，并全面重绘 6 套大厂旗舰风范光学玻璃壁纸与极性感知毛玻璃蒙层，解决浅色模式背景发灰与中英文混杂问题。
+
+### ✨ 旗舰壁纸与光学画布升级（Wallpapers & Glass）
+- **6 套大厂旗舰风范壁纸重绘（1344×756 轻量高清，总计仅 307 KB）**：
+  - 浅色旗舰：`mist-jade`（岚雾青瓷 · 羊脂瓷白与宋瓷青雾光学玻璃）、`hakimi-sky`（哈基米晴空 · 晨光白瓷与棱镜折射流光）；
+  - 深色旗舰：`glacier-glass`（冰川浮光 · 深海蓝岩与烟熏冰川玻璃）、`obsidian-silk`（墨曜丝韵 · 液态阳极氧化钛金属丝波）、`amber-dune`（琥珀沙丘 · 雅致陶土与香槟古铜明暗雕塑）、`hakimi-dream`（哈基米梦境 · 午夜靛紫丝绒极光玻璃，告别旧版矢量弯月）。
+- **极性感知光学蒙层（Polarity-Aware Veil）**：
+  - 新增 `data-wp-tone="light|dark|auto"` 与 `--agy-wp-cross-alpha`：同极性壁纸通透度默认降至轻盈 `0.21` 还原真实玻璃光泽；浅色模式切深图 / 深色模式切浅图时自动柔和托底，彻底消除浅色压深图发灰发脏；
+  - 同步升级侧栏苹果风通透磨砂分界线与 `.surface-composer` 悬浮光学玻璃阴影，并保持 120Hz 零重排约束（零 `:has(`、`background-attachment: fixed`、`mask-composite`）。
+
+### ✨ 汉化彻底补全（Localization）
+- **思考强度全链路中文化**：
+  - `theme/localization_dict.json` 新增 `Low → 低`、`Medium → 中`、`High → 高`、`Minimal → 极低`、`Max → 最大`、`Off → 关闭`、`XHigh → 极高`、`Med → 中`、`Min → 极低`、`Ultra → 超高` 等全部档位词条，去重重复项 `Models & Usage` 并修正错别字 `copy link → 复制链接`（共 905 条）；
+  - `EFFORT_SPECS` 显示标签统一改为中文（`关闭 / 极低 / 低 / 中 / 高 / 极高 / 最大`），彻底消除自定义「思考深度」滑块上的 `Extra High` 与 `Low / Med / High / XHigh` 英文残留；
+  - 扩展 `REGEX_RULES` 完整支持 `Orchestrator` 前缀与 `New / 新` 后缀的模型+档位行（如 `Orchestrator Gemini Neon High → 调度模型 Gemini Neon 高`、`Gemini Neon Medium New → Gemini Neon 中 新`）；
+  - 扩展 `EFFORT_INLINE_RX`、`stripEffortAndBadges`、`extractModelDisplayLabel` 与 `classifyFallbackDomModel` 完整兼容中英文双语档位与角标，确保汉化后滑块切档与模型匹配零故障（React 原生 `label` 不受影响）。
+- **欢迎页 / 常用按钮 / 侧栏 / Git / 设置全量补词**：新增 **125+ 条** 高频词条（`Good to see you, <name>. What's next?`、`Build me a web app`、`Add a Gemini feature to my app`、`Bring over my setup from other Agentic Developer Tools`、`Local Checkout`、`Normal`、`Standard`、`Deep`、`Extended Thinking`、`Leaving Soon`、`Background Tasks`、`Artifacts`、`Terminals`、`Skills Used`、`Voice dictation`、`Forked from`、`Worked for`、`Ran for`、5 小时/每周额度提示、时长格式化等动态正则规则）。
+
+### 🛡️ 测试保障（Tests）
+- 新增词典零重复校验、中英文思考档位正则、`Orchestrator` 前缀/角标、`translateText` 实测用例与极性感知光学蒙层 CSS 校验。
+
 ## [v1.6.0] - 2026-12-22
 
 响应实测反馈，全面上线 **macOS 原版→预览版全自动无损同步（含自动化任务 `sidecars`）**，并将 **额度看板（Gemini Pulse `ui.html` + 抽屉壳）** 与 **Token 体检与控制中心** 统一重构为 **极简高定毛玻璃 × 纤细流光彗尾（Quiet Luxury）** 设计语言。

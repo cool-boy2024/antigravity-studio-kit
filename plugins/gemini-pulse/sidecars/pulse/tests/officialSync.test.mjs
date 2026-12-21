@@ -572,4 +572,61 @@ describe("macOS official-to-preview lossless config sync", () => {
     const strippedCss = distCss.replace(/\/\*[\s\S]*?\*\//g, "");
     assert.equal(strippedCss.includes(":has("), false, "120Hz CSS must never introduce :has(");
   });
+
+  it("v1.6.1 translates effort levels, model inline effort labels, and welcome hero cleanly with zero dict duplicates", () => {
+    const dict = JSON.parse(readFileSync(resolve(REPO_ROOT, "theme/localization_dict.json"), "utf8"));
+    const keys = dict.map((p) => p[0].trim());
+    assert.equal(new Set(keys).size, keys.length, "localization_dict.json must have zero duplicate keys");
+    const dictMap = new Map(dict);
+    for (const [en, zh] of [["Low", "低"], ["Medium", "中"], ["High", "高"], ["Extra High", "极高"], ["Minimal", "极低"], ["Max", "最大"], ["Off", "关闭"]]) {
+      assert.equal(dictMap.get(en), zh, `Expected ${en} -> ${zh}`);
+    }
+
+    const src = readFileSync(RENDERER_TEMPLATE_PATH, "utf8");
+    const regexBlockStart = src.indexOf("const REGEX_RULES = [");
+    const regexBlockEnd = src.indexOf("const RAW_PHRASES =", regexBlockStart);
+    const translateSrc = extractFunctionSource(src, "function escapeRegex(") + "\n" + extractFunctionSource(src, "function translateText(");
+    const effortSpecsStart = src.indexOf("const EFFORT_SPECS = [");
+    const effortSpecsEnd = src.indexOf("const MODEL_NAME_STRICT_RX =", effortSpecsStart);
+    const effortHelpers = [
+      src.slice(effortSpecsStart, effortSpecsEnd),
+      extractFunctionSource(src, "function parseEffortSpec("),
+      extractFunctionSource(src, "function extractInlineEffortSpec("),
+      extractFunctionSource(src, "function stripEffortAndBadges(")
+    ].join("\n\n");
+
+    const ctx = vm.createContext({ AGY_PHRASES: dict });
+    vm.runInContext(src.slice(regexBlockStart, regexBlockEnd) + "\nconst RAW_PHRASES = AGY_PHRASES;\n" +
+      src.slice(src.indexOf("const exactMap = new Map();"), src.indexOf("const translateCache = new Map();")) +
+      "\nconst translateCache = new Map();\n" +
+      translateSrc + "\n" + effortHelpers, ctx);
+
+    assert.equal(ctx.translateText("Low"), "低");
+    assert.equal(ctx.translateText("Medium"), "中");
+    assert.equal(ctx.translateText("High"), "高");
+    assert.equal(ctx.translateText("Extra High"), "极高");
+    assert.equal(ctx.translateText("Gemini Neon Medium"), "Gemini Neon 中");
+    assert.equal(ctx.translateText("Gemini Neon Medium New"), "Gemini Neon 中 新");
+    assert.equal(ctx.translateText("Orchestrator Gemini Neon High"), "调度模型 Gemini Neon 高");
+    assert.equal(ctx.translateText("Orchestrator (Neon)"), "调度模型 (Neon)");
+    assert.equal(ctx.translateText("Claude Opus 5.5 Medium"), "Claude Opus 5.5 中");
+    assert.equal(ctx.translateText("Gemini Helium Extra High"), "Gemini Helium 极高");
+    assert.equal(ctx.translateText("Good to see you, Alice. What's next?"), "很高兴见到你，Alice。接下来想做什么？");
+    assert.equal(ctx.translateText("Build me a web app"), "帮我做一个 Web 应用");
+    assert.equal(ctx.translateText("Local Checkout"), "本地检出");
+    assert.equal(ctx.translateText("Extended Thinking"), "扩展思考");
+    assert.equal(ctx.translateText("Copy link"), "复制链接");
+    assert.equal(ctx.translateText("copy link"), "复制链接");
+
+    assert.equal(ctx.parseEffortSpec("Extra High").label, "极高");
+    assert.equal(ctx.parseEffortSpec("Extra High").short, "极高");
+    assert.equal(ctx.parseEffortSpec("Low").label, "低");
+    assert.equal(ctx.parseEffortSpec("Medium").short, "中");
+    assert.equal(ctx.extractInlineEffortSpec("Gemini Helium 极高").rank, 5);
+    assert.equal(ctx.stripEffortAndBadges("Gemini Helium 极高 新"), "gemini helium");
+
+    const distCss = readFileSync(resolve(REPO_ROOT, "theme/dist/theme.css"), "utf8");
+    assert.ok(distCss.includes('data-wp-tone="dark"'), "dist/theme.css missing polarity-aware wallpaper veil");
+    assert.ok(distCss.includes("--agy-wp-cross-alpha"), "dist/theme.css missing cross-polarity veil alpha variable");
+  });
 });

@@ -2421,7 +2421,7 @@
   ],
   [
     "copy link",
-    "复制连接"
+    "复制链接"
   ],
   [
     "including",
@@ -3112,15 +3112,511 @@
     "查看工具参数"
   ],
   [
-    "Models & Usage",
-    "模型与用量"
-  ],
-  [
     "Extra High",
     "极高"
   ],
   [
     "Extra",
     "极高"
+  ],
+  [
+    "Low",
+    "低"
+  ],
+  [
+    "Medium",
+    "中"
+  ],
+  [
+    "High",
+    "高"
+  ],
+  [
+    "Minimal",
+    "极低"
+  ],
+  [
+    "Max",
+    "最大"
+  ],
+  [
+    "Off",
+    "关闭"
+  ],
+  [
+    "XHigh",
+    "极高"
+  ],
+  [
+    "X-High",
+    "极高"
+  ],
+  [
+    "Med",
+    "中"
+  ],
+  [
+    "Min",
+    "极低"
+  ],
+  [
+    "Ultra",
+    "超高"
+  ],
+  [
+    "Thinking",
+    "思考"
+  ],
+  [
+    "Reasoning",
+    "推理"
+  ],
+  [
+    "Thinking strength",
+    "思考强度"
+  ],
+  [
+    "Leaving Soon",
+    "即将下线"
+  ],
+  [
+    "Beta",
+    "测试版"
+  ],
+  [
+    "Current",
+    "当前"
+  ],
+  [
+    "View usage stats",
+    "查看用量统计"
+  ],
+  [
+    "Choose a model",
+    "选择模型"
+  ],
+  [
+    "Switch model",
+    "切换模型"
+  ],
+  [
+    "Fast",
+    "快速"
+  ],
+  [
+    "Balanced",
+    "均衡"
+  ],
+  [
+    "Best",
+    "最佳"
+  ],
+  [
+    "Good to see you",
+    "很高兴见到你"
+  ],
+  [
+    "What's next?",
+    "接下来想做什么？"
+  ],
+  [
+    "Build me a web app",
+    "帮我做一个 Web 应用"
+  ],
+  [
+    "Add a Gemini feature to my app",
+    "为我的应用接入 Gemini 功能"
+  ],
+  [
+    "Bring over my setup from other Agentic Developer Tools",
+    "从其他 AI 开发工具导入配置"
+  ],
+  [
+    "Local Checkout",
+    "本地检出"
+  ],
+  [
+    "Ask anything",
+    "随便问点什么"
+  ],
+  [
+    "@ to mention",
+    "输入 @ 引用"
+  ],
+  [
+    "/ for commands",
+    "输入 / 唤起命令"
+  ],
+  [
+    "Type a message",
+    "输入消息"
+  ],
+  [
+    "Send",
+    "发送"
+  ],
+  [
+    "Stop",
+    "停止"
+  ],
+  [
+    "Add comment",
+    "添加评论"
+  ],
+  [
+    "Leave a comment",
+    "添加评论"
+  ],
+  [
+    "Attach file",
+    "添加附件"
+  ],
+  [
+    "Upload file",
+    "上传文件"
+  ],
+  [
+    "Record",
+    "录音"
+  ],
+  [
+    "Voice dictation",
+    "语音听写"
+  ],
+  [
+    "Mute",
+    "静音"
+  ],
+  [
+    "Unmute",
+    "取消静音"
+  ],
+  [
+    "Background Tasks",
+    "后台任务"
+  ],
+  [
+    "Artifacts",
+    "产物"
+  ],
+  [
+    "Terminals",
+    "终端"
+  ],
+  [
+    "Skills Used",
+    "已用技能"
+  ],
+  [
+    "Scheduled",
+    "定时任务"
+  ],
+  [
+    "Manual Order",
+    "手动排序"
+  ],
+  [
+    "Pin",
+    "置顶"
+  ],
+  [
+    "Unpin",
+    "取消置顶"
+  ],
+  [
+    "Fork",
+    "分叉"
+  ],
+  [
+    "Share",
+    "分享"
+  ],
+  [
+    "Sort",
+    "排序"
+  ],
+  [
+    "Details",
+    "详情"
+  ],
+  [
+    "Logs",
+    "日志"
+  ],
+  [
+    "Run now",
+    "立即运行"
+  ],
+  [
+    "View transcript",
+    "查看对话记录"
+  ],
+  [
+    "Download",
+    "下载"
+  ],
+  [
+    "Open in Finder",
+    "在访达中显示"
+  ],
+  [
+    "Show in Folder",
+    "在文件夹中显示"
+  ],
+  [
+    "Copy Path",
+    "复制路径"
+  ],
+  [
+    "Copy link",
+    "复制链接"
+  ],
+  [
+    "Uninstall",
+    "卸载"
+  ],
+  [
+    "Reload",
+    "重新加载"
+  ],
+  [
+    "Open",
+    "打开"
+  ],
+  [
+    "Done",
+    "完成"
+  ],
+  [
+    "Next",
+    "下一步"
+  ],
+  [
+    "Loading",
+    "加载中"
+  ],
+  [
+    "Loading...",
+    "加载中…"
+  ],
+  [
+    "Disconnected",
+    "已断开"
+  ],
+  [
+    "Offline",
+    "离线"
+  ],
+  [
+    "Online",
+    "在线"
+  ],
+  [
+    "Today",
+    "今天"
+  ],
+  [
+    "Yesterday",
+    "昨天"
+  ],
+  [
+    "Last week",
+    "上周"
+  ],
+  [
+    "Got it",
+    "知道了"
+  ],
+  [
+    "Move to Project",
+    "移动到项目"
+  ],
+  [
+    "New Project",
+    "新建项目"
+  ],
+  [
+    "Create",
+    "新建"
+  ],
+  [
+    "Update",
+    "更新"
+  ],
+  [
+    "Install",
+    "安装"
+  ],
+  [
+    "Checking for updates",
+    "正在检查更新"
+  ],
+  [
+    "Up to date",
+    "已是最新"
+  ],
+  [
+    "Fullscreen",
+    "全屏"
+  ],
+  [
+    "Fit to screen",
+    "适应屏幕"
+  ],
+  [
+    "Line wrap",
+    "自动换行"
+  ],
+  [
+    "Word wrap",
+    "自动换行"
+  ],
+  [
+    "Show diff",
+    "显示差异"
+  ],
+  [
+    "Hide diff",
+    "隐藏差异"
+  ],
+  [
+    "Stage",
+    "暂存"
+  ],
+  [
+    "Unstage",
+    "取消暂存"
+  ],
+  [
+    "Commit",
+    "提交"
+  ],
+  [
+    "Push",
+    "推送"
+  ],
+  [
+    "Pull",
+    "拉取"
+  ],
+  [
+    "Branch",
+    "分支"
+  ],
+  [
+    "Worktree",
+    "工作树"
+  ],
+  [
+    "Sandbox",
+    "沙盒"
+  ],
+  [
+    "Privacy",
+    "隐私"
+  ],
+  [
+    "Manual",
+    "手动"
+  ],
+  [
+    "Model Quotas",
+    "模型配额"
+  ],
+  [
+    "Usage Indicators",
+    "用量指示器"
+  ],
+  [
+    "Context window",
+    "上下文窗口"
+  ],
+  [
+    "Model quota",
+    "模型配额"
+  ],
+  [
+    "Quota reset time",
+    "配额重置时间"
+  ],
+  [
+    "Run in background",
+    "后台运行"
+  ],
+  [
+    "API Keys",
+    "API 密钥"
+  ],
+  [
+    "Plan & Billing",
+    "方案与账单"
+  ],
+  [
+    "Manage",
+    "管理"
+  ],
+  [
+    "Sign in required",
+    "需要登录"
+  ],
+  [
+    "Configure",
+    "配置"
+  ],
+  [
+    "Review permissions",
+    "审阅权限"
+  ],
+  [
+    "Save & Continue",
+    "保存并继续"
+  ],
+  [
+    "Set up",
+    "配置"
+  ],
+  [
+    "Always proceed",
+    "始终继续"
+  ],
+  [
+    "Search settings",
+    "搜索设置"
+  ],
+  [
+    "No results found",
+    "未找到结果"
+  ],
+  [
+    "Help",
+    "帮助"
+  ],
+  [
+    "Documentation",
+    "文档"
+  ],
+  [
+    "Feedback",
+    "反馈"
+  ],
+  [
+    "Report issue",
+    "反馈问题"
+  ],
+  [
+    "Normal",
+    "标准"
+  ],
+  [
+    "Standard",
+    "标准"
+  ],
+  [
+    "Deep",
+    "深度"
+  ],
+  [
+    "Extended Thinking",
+    "扩展思考"
   ]
 ]
