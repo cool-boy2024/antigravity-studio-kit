@@ -658,4 +658,11 @@ describe("macOS official-to-preview lossless config sync", () => {
     assert.ok(tpl.includes(".agy-wuhun-switch:active::after"), "liquid press-stretch missing on .agy-wuhun-switch");
     assert.ok((tpl.match(/actEl\.dataset\.busy = '1'/g) || []).length >= 6, "all 6 Control Center toggles must use optimistic transition lock");
   });
+
+  it("v1.6.4 anchors sprint rail and Hakimi onto the outer composer dock top edge", () => {
+    const tpl = readFileSync(RENDERER_TEMPLATE_PATH, "utf8");
+    assert.ok(tpl.includes("function getComposerOuterAnchorEl("), "outer composer anchor helper missing");
+    assert.ok(tpl.includes("const outerAnchor = getComposerOuterAnchorEl(composer) || composer;"), "layoutMuseStageNow must anchor to outer composer wrapper");
+    assert.ok(tpl.includes("height: 1.5px;") && tpl.includes("width: 108px;"), "quiet-luxury comet rail refinement missing");
+  });
 });

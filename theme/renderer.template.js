@@ -2026,12 +2026,12 @@ html[data-agy-theme="claude"][data-agy-dark="1"][data-wp-tone="light"] #agy-wall
   background: rgba(20, 16, 14, var(--agy-wp-cross-alpha, 0.76));
 }
 
-/* Composer Top-Border Racing Energy Track (Synced 1:1 with Hakimi Sprint at 120Hz) */
+/* Composer Top-Border Quiet-Luxury Comet Rail (Synced 1:1 with Hakimi Sprint at 120Hz) */
 #agy-composer-sprint-bar {
   position: fixed;
   top: 0;
   left: 0;
-  height: 10px;
+  height: 8px;
   z-index: 44;
   pointer-events: none;
   overflow: visible;
@@ -2039,42 +2039,42 @@ html[data-agy-theme="claude"][data-agy-dark="1"][data-wp-tone="light"] #agy-wall
   contain: layout style;
   will-change: transform, opacity;
   transform: translate3d(-9999px, -9999px, 0);
-  transition: opacity 0.18s ease;
+  transition: opacity 0.22s ease;
 }
 #agy-composer-sprint-bar.active {
   opacity: 1;
 }
 #agy-sprint-rail {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  top: 3px;
-  height: 2.5px;
+  left: 16px;
+  right: 16px;
+  top: 3.5px;
+  height: 1.5px;
   border-radius: 99px;
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0.10), rgba(168, 85, 247, 0.52), rgba(250, 204, 21, 0.48), rgba(56, 189, 248, 0.10));
+  background: linear-gradient(90deg, rgba(225, 29, 72, 0) 0%, rgba(225, 29, 72, 0.28) 26%, rgba(139, 92, 246, 0.36) 56%, rgba(56, 189, 248, 0.32) 80%, rgba(56, 189, 248, 0) 100%);
 }
 #agy-sprint-comet {
   position: absolute;
   left: 0;
-  top: 0;
-  width: 148px;
-  height: 9px;
-  margin-left: -136px;
+  top: 2.5px;
+  width: 108px;
+  height: 3.5px;
+  margin-left: -102px;
   border-radius: 99px;
-  background: linear-gradient(90deg, transparent 0%, rgba(168, 85, 247, 0.28) 38%, rgba(56, 189, 248, 0.92) 82%, #fef08a 100%);
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.85), 0 0 26px rgba(168, 85, 247, 0.55);
-  transform-origin: 136px 50%;
+  background: linear-gradient(90deg, transparent 0%, rgba(225, 29, 72, 0.26) 32%, rgba(139, 92, 246, 0.68) 68%, rgba(56, 189, 248, 0.94) 92%, #ffffff 100%);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.56), 0 0 18px rgba(139, 92, 246, 0.32);
+  transform-origin: 102px 50%;
   will-change: transform;
 }
 #agy-sprint-ripple {
   position: absolute;
   left: 0;
   top: 4px;
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 -18px;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
   border-radius: 50%;
-  border: 2px solid rgba(56, 189, 248, 0.90);
+  border: 1.5px solid rgba(56, 189, 248, 0.58);
   opacity: 0;
   pointer-events: none;
   will-change: transform, opacity;
@@ -8126,6 +8126,27 @@ function scheduleLayoutMuseStage() {
   });
 }
 
+function getComposerOuterAnchorEl(composer) {
+  if (!composer) return null;
+  let best = composer;
+  const cr = composer.getBoundingClientRect();
+  let cur = composer.parentElement;
+  for (let depth = 0; depth < 4 && cur && cur !== document.body && cur.tagName !== 'MAIN'; depth++) {
+    const pr = cur.getBoundingClientRect();
+    const sameWidth = Math.abs(pr.width - cr.width) <= 32;
+    const topStrip = cr.top - pr.top;
+    const heightDelta = pr.height - cr.height;
+    if (sameWidth && topStrip >= 16 && topStrip <= 72 && heightDelta <= 96) {
+      const txt = cur.textContent || '';
+      const br = parseFloat((window.getComputedStyle(cur).borderTopLeftRadius) || '0');
+      const hasDockBar = /(?:本机|This Computer|本地检出|Local Checkout|Worktree|工作树)/i.test(txt) || br >= 10;
+      if (hasDockBar) best = cur;
+    }
+    cur = cur.parentElement;
+  }
+  return best;
+}
+
 function layoutMuseStageNow() {
   if (!stageEl) return;
   const composer = document.querySelector('.surface-composer');
@@ -8139,7 +8160,8 @@ function layoutMuseStageNow() {
     }
     return;
   }
-  const cr = composer.getBoundingClientRect();
+  const outerAnchor = getComposerOuterAnchorEl(composer) || composer;
+  const cr = outerAnchor.getBoundingClientRect();
   if (cr.width < 180 || cr.top < 80 || cr.height === 0) {
     if (museGeom.visible) {
       museGeom.visible = false;
