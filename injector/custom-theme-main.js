@@ -35,7 +35,7 @@ const TELEMETRY_PORT_FILE = path.join(TELEMETRY_DIR, 'port.txt');
 
 const CHANNEL = 'custom-theme:set-mode:v1';
 const INJECTOR_VERSION = 4;
-const UPDATE_CHECK_TTL_MS = 5 * 60 * 1000; // 5 minutes (ETag 304 costs 0 GitHub API quota)
+const UPDATE_CHECK_TTL_MS = 2 * 60 * 1000; // 2 minutes (ETag 304 costs 0 GitHub API quota)
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const ALLOWED_DOWNLOAD_HOSTS = new Set([
     'github.com',
@@ -244,15 +244,17 @@ function broadcastUpdateState(state) {
     }
 }
 
-async function checkForKitUpdates(force = false) {
+async function checkForKitUpdates(force = false, options = {}) {
     if (pendingUpdateCheck) return pendingUpdateCheck;
 
+    const soft = Boolean(options && options.soft);
     const meta = readLocalKitMeta();
     const cached = loadUpdateCache();
     const now = Date.now();
 
     if (
         !force &&
+        !soft &&
         cached &&
         cached.repo === meta.repo &&
         typeof cached.checkedAt === 'number' &&
@@ -273,7 +275,8 @@ async function checkForKitUpdates(force = false) {
     pendingUpdateCheck = (async () => {
         try {
             const apiUrl = `https://api.github.com/repos/${meta.repo}/releases/latest`;
-            const prevEtag = (!force && cached && cached.repo === meta.repo && cached.etag) ? cached.etag : '';
+            const useEtag = !force || soft;
+            const prevEtag = (useEtag && cached && cached.repo === meta.repo && cached.etag) ? cached.etag : '';
             const res = await httpsGet(apiUrl, { timeoutMs: 7000, maxBytes: 512 * 1024, etag: prevEtag });
             if (res.statusCode === 304 && cached) {
                 const refreshed = {
@@ -506,7 +509,8 @@ function ensureUpdaterServer() {
             return;
         }
         if (url.pathname === '/check' && req.method === 'POST') {
-            const st = await checkForKitUpdates(true);
+            const soft = url.searchParams.get('soft') === '1';
+            const st = await checkForKitUpdates(!soft, { soft });
             res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
             res.end(JSON.stringify(st));
             return;

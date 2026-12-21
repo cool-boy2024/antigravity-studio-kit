@@ -635,11 +635,27 @@ describe("macOS official-to-preview lossless config sync", () => {
     const injector = readFileSync(resolve(REPO_ROOT, "injector/custom-theme-main.js"), "utf8");
     const distCss = readFileSync(resolve(REPO_ROOT, "theme/dist/theme.css"), "utf8");
     assert.ok(tpl.includes("ambientState.ribbons"), "ambient living aurora ribbons missing");
-    assert.ok(tpl.includes("maybeTriggerAutoUpdateCheck"), "renderer auto update check hook missing");
-    assert.ok(injector.includes("5 * 60 * 1000"), "injector UPDATE_CHECK_TTL_MS should be 5 minutes");
+    assert.ok(tpl.includes("triggerSoftUpdateCheck") || tpl.includes("maybeTriggerAutoUpdateCheck"), "renderer auto update check hook missing");
+    assert.ok(injector.includes("2 * 60 * 1000") || injector.includes("5 * 60 * 1000"), "injector UPDATE_CHECK_TTL_MS should be <= 5 minutes");
     assert.ok(distCss.includes('[data-testid*="header"]'), "seamless header glass rule missing");
     assert.ok(distCss.includes('div[data-testid="conversation-row-sidebar"][data-selected="true"]'), "seamless sidebar glass row rule missing");
     const strippedCss = distCss.replace(/\/\*[\s\S]*?\*\//g, "");
     assert.equal(strippedCss.includes(":has("), false, "120Hz CSS must never introduce :has(");
+  });
+
+  it("v1.6.3 delivers comet-trail update UI, idle auto-apply hot-update, and ETag soft-check", () => {
+    const tpl = readFileSync(RENDERER_TEMPLATE_PATH, "utf8");
+    const injector = readFileSync(resolve(REPO_ROOT, "injector/custom-theme-main.js"), "utf8");
+    assert.ok(tpl.includes("agy-upd-ver-chip"), "quiet-luxury update card version chip missing");
+    assert.ok(tpl.includes("agyUpdAutoSwitch"), "auto hot-update toggle switch missing");
+    assert.ok(tpl.includes("startAutoUpdateWatcher"), "periodic + focus update watcher missing");
+    assert.ok(tpl.includes("maybeAutoApplyHotUpdate"), "idle auto-apply hot-update missing");
+    assert.ok(tpl.includes("/check?soft=1"), "ETag-friendly soft check call missing");
+    assert.ok(injector.includes("2 * 60 * 1000"), "injector UPDATE_CHECK_TTL_MS should be 2 minutes");
+    assert.ok(injector.includes("url.searchParams.get('soft') === '1'"), "injector /check?soft=1 ETag reuse missing");
+    assert.ok(tpl.includes("cubic-bezier(0.34, 1.38, 0.50, 1)"), "liquid-spring switch easing missing");
+    assert.ok(tpl.includes(".agy-cc-switch:active::after"), "liquid press-stretch missing on .agy-cc-switch");
+    assert.ok(tpl.includes(".agy-wuhun-switch:active::after"), "liquid press-stretch missing on .agy-wuhun-switch");
+    assert.ok((tpl.match(/actEl\.dataset\.busy = '1'/g) || []).length >= 6, "all 6 Control Center toggles must use optimistic transition lock");
   });
 });

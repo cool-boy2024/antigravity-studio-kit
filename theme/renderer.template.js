@@ -3516,33 +3516,48 @@ html[data-agy-dark="1"] #agy-wp-custom-card.active {
 }
 .agy-wuhun-switch {
   position: relative;
-  width: 34px;
-  height: 19px;
+  box-sizing: border-box;
+  width: 36px;
+  height: 20px;
   border-radius: 999px;
   border: none;
   padding: 0;
-  background: rgba(128, 138, 155, 0.34);
+  background: rgba(15, 23, 42, 0.14);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 0.16s ease;
+  transition: background-color 0.26s cubic-bezier(0.22, 1, 0.36, 1), background 0.26s ease, box-shadow 0.26s ease;
+}
+html[data-agy-dark="1"] .agy-wuhun-switch {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
 }
 .agy-wuhun-switch::after {
   content: "";
   position: absolute;
   left: 2px;
   top: 2px;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
   background: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
-  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.24), 0 0 0 0.5px rgba(15, 23, 42, 0.04);
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.34s cubic-bezier(0.34, 1.38, 0.50, 1), width 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, width;
+}
+.agy-wuhun-switch:active::after {
+  width: 20px;
 }
 .agy-wuhun-switch.on {
-  background: linear-gradient(135deg, #cf2647, #9333ea);
+  background: linear-gradient(135deg, #cf2647, #8b5cf6 60%, #38bdf8);
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.14);
 }
 .agy-wuhun-switch.on::after {
-  transform: translate3d(15px, 0, 0);
+  transform: translate3d(16px, 0, 0);
+}
+.agy-wuhun-switch.on:active::after {
+  transform: translate3d(12px, 0, 0);
 }
 .agy-wuhun-trigger {
   margin-top: 2px;
@@ -3607,73 +3622,164 @@ html[data-agy-dark="1"] .agy-wuhun-trigger {
   opacity: 1;
 }
 
-/* Codex-Style Bottom-Left Sidebar Update Pill (hidden unless a newer release is live) */
+/* Quiet-Luxury Comet-Trail Sidebar Update Card (hidden unless a newer release is live) */
 #agy-kit-update-wrap {
   display: none;
-  padding: 6px 8px 4px;
+  padding: 6px 8px 6px;
   flex-shrink: 0;
   contain: layout style;
 }
 #agy-kit-update-wrap.visible {
   display: block;
 }
+@keyframes agy-upd-dot-pulse {
+  0%, 100% { transform: scale3d(1, 1, 1); opacity: 0.92; }
+  50% { transform: scale3d(1.38, 1.38, 1); opacity: 0.48; }
+}
+@keyframes agy-upd-shimmer {
+  0% { transform: translate3d(-100%, 0, 0); }
+  100% { transform: translate3d(220%, 0, 0); }
+}
 #agy-kit-update-btn {
+  position: relative;
+  overflow: hidden;
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 6px 9px;
-  border-radius: 9px;
-  border: 1px solid var(--gs-line, #e3e8ef);
-  background: var(--gs-side-elev, #ffffff);
-  color: var(--gs-ink, #1f1f1f);
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1.25;
+  gap: 8px;
+  padding: 9px 10px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow: 0 8px 24px -14px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  text-align: left;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.11s ease, border-color 0.11s ease;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+html[data-agy-dark="1"] #agy-kit-update-btn {
+  border-color: rgba(255, 255, 255, 0.10);
+  background: rgba(18, 22, 34, 0.80);
+  box-shadow: 0 10px 28px -16px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+}
+#agy-kit-update-btn::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, rgba(225, 29, 72, 0.18) 0%, #e11d48 28%, #8b5cf6 64%, #38bdf8 92%, rgba(56, 189, 248, 0.18) 100%);
+  pointer-events: none;
 }
 #agy-kit-update-btn:hover {
-  border-color: var(--gs-accent, #1a73e8);
-  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.08));
+  transform: translate3d(0, -1px, 0);
+  border-color: rgba(139, 92, 246, 0.34);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 28px -14px rgba(139, 92, 246, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+html[data-agy-dark="1"] #agy-kit-update-btn:hover {
+  border-color: rgba(167, 139, 250, 0.42);
+  background: rgba(24, 29, 44, 0.92);
+  box-shadow: 0 14px 32px -16px rgba(56, 189, 248, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+#agy-kit-update-btn:active {
+  transform: scale3d(0.985, 0.985, 1);
 }
 .agy-upd-left {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  overflow: hidden;
+  flex: 1;
 }
 .agy-upd-icon {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--gs-accent, #1a73e8);
-  color: #ffffff;
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.12), rgba(139, 92, 246, 0.14) 55%, rgba(56, 189, 248, 0.16));
+  border: 1px solid rgba(139, 92, 246, 0.24);
+  color: #7c3aed;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
-  font-weight: 700;
   flex-shrink: 0;
 }
-html[data-agy-theme="codex"][data-agy-dark="1"] .agy-upd-icon {
-  color: #111113;
+html[data-agy-dark="1"] .agy-upd-icon {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.18), rgba(139, 92, 246, 0.22) 55%, rgba(56, 189, 248, 0.22));
+  border-color: rgba(167, 139, 250, 0.34);
+  color: #c4b5fd;
+}
+.agy-upd-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f43f5e, #38bdf8);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.65);
+  animation: agy-upd-dot-pulse 2.2s ease-in-out infinite;
+}
+.agy-upd-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.agy-upd-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
 }
 .agy-upd-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.agy-upd-ver-chip {
+  font-size: 9.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  color: #475569;
+  flex-shrink: 0;
+}
+html[data-agy-dark="1"] .agy-upd-ver-chip {
+  background: rgba(255, 255, 255, 0.10);
+  color: #cbd5e1;
+}
+.agy-upd-sub {
+  font-size: 10px;
+  color: #64748b;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-agy-dark="1"] .agy-upd-sub {
+  color: #94a3b8;
+}
 .agy-upd-dismiss {
   border: none;
   background: transparent;
-  color: var(--gs-ink-3, #80868b);
+  color: #94a3b8;
   width: 18px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3681,30 +3787,53 @@ html[data-agy-theme="codex"][data-agy-dark="1"] .agy-upd-icon {
   line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
+  opacity: 0.55;
+  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 .agy-upd-dismiss:hover {
-  background: var(--gs-side-hover, rgba(0, 0, 0, 0.06));
-  color: var(--gs-ink, #1f1f1f);
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+}
+html[data-agy-dark="1"] .agy-upd-dismiss:hover {
+  background: rgba(255, 255, 255, 0.10);
+  color: #f8fafc;
 }
 
 #agy-kit-update-pop {
   position: fixed;
   z-index: 999996;
-  width: 286px;
-  padding: 12px 13px;
-  border-radius: 12px;
-  background: var(--gs-side-elev, #ffffff);
-  border: 1px solid var(--gs-line, #e3e8ef);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
-  color: var(--gs-ink, #1f1f1f);
+  width: 318px;
+  padding: 15px 16px 14px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.90);
+  backdrop-filter: blur(32px) saturate(165%);
+  -webkit-backdrop-filter: blur(32px) saturate(165%);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow: 0 22px 54px -20px rgba(15, 23, 42, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  color: #0f172a;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.48;
   display: none;
   contain: layout style;
-  animation: codex-pop-in 0.13s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: codex-pop-in 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+#agy-kit-update-pop::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, rgba(225, 29, 72, 0.16) 0%, #e11d48 26%, #8b5cf6 62%, #38bdf8 92%, rgba(56, 189, 248, 0.16) 100%);
+  pointer-events: none;
 }
 html[data-agy-dark="1"] #agy-kit-update-pop {
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.50);
+  background: rgba(15, 18, 28, 0.90);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 26px 64px -22px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
 }
 #agy-kit-update-pop.open {
   display: block;
@@ -3714,71 +3843,158 @@ html[data-agy-dark="1"] #agy-kit-update-pop {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
+}
+.agy-upop-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.agy-upop-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f43f5e, #8b5cf6 52%, #38bdf8);
+  box-shadow: 0 0 8px rgba(139, 92, 246, 0.45);
 }
 .agy-upop-title {
-  font-weight: 600;
-  font-size: 12.5px;
+  font-weight: 650;
+  font-size: 13px;
+  letter-spacing: -0.01em;
 }
 .agy-upop-ver {
   font-size: 10.5px;
-  padding: 1px 7px;
-  border-radius: 99px;
-  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.10));
-  color: var(--gs-accent, #1a73e8);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.055);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  color: #334155;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+html[data-agy-dark="1"] .agy-upop-ver {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
 .agy-upop-notes {
-  max-height: 120px;
+  max-height: 132px;
   overflow-y: auto;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.032);
+  border: 1px solid rgba(15, 23, 42, 0.05);
   font-size: 11.5px;
-  color: var(--gs-ink-2, #5f6368);
+  color: #475569;
   white-space: pre-wrap;
   margin-bottom: 10px;
 }
+html[data-agy-dark="1"] .agy-upop-notes {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+}
+.agy-upop-auto-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 11px;
+  padding: 0 2px;
+  font-size: 11px;
+  color: #64748b;
+}
+html[data-agy-dark="1"] .agy-upop-auto-row {
+  color: #94a3b8;
+}
 .agy-upop-actions {
   display: flex;
-  gap: 6px;
+  gap: 7px;
 }
 .agy-upop-primary {
+  position: relative;
+  overflow: hidden;
   flex: 1;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: none;
-  background: var(--gs-accent, #1a73e8);
-  color: #ffffff;
+  height: 33px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.90);
+  background: #0f172a;
+  color: #f8fafc;
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.14s ease;
 }
-html[data-agy-theme="codex"][data-agy-dark="1"] .agy-upop-primary {
-  color: #111113;
+html[data-agy-dark="1"] .agy-upop-primary {
+  border-color: rgba(255, 255, 255, 0.90);
+  background: #f8fafc;
+  color: #0f172a;
+}
+.agy-upop-primary:hover:not(:disabled) {
+  transform: translate3d(0, -1px, 0);
+  border-color: #8b5cf6;
+  box-shadow: 0 6px 18px -6px rgba(139, 92, 246, 0.42);
 }
 .agy-upop-primary:disabled {
-  opacity: 0.6;
+  opacity: 0.65;
   cursor: wait;
 }
 .agy-upop-sec {
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--gs-line, #e3e8ef);
-  background: var(--gs-bg, #ffffff);
-  color: var(--gs-ink-2, #5f6368);
+  height: 33px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  background: transparent;
+  color: #475569;
   font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+html[data-agy-dark="1"] .agy-upop-sec {
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
 }
 .agy-upop-sec:hover {
-  border-color: var(--gs-accent, #1a73e8);
-  color: var(--gs-accent, #1a73e8);
+  border-color: rgba(139, 92, 246, 0.40);
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.03);
+}
+html[data-agy-dark="1"] .agy-upop-sec:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
 }
 .agy-upop-status {
-  margin-top: 7px;
+  margin-top: 9px;
   font-size: 11px;
-  color: var(--gs-ink-2, #5f6368);
+  color: #64748b;
+}
+html[data-agy-dark="1"] .agy-upop-status {
+  color: #94a3b8;
+}
+.agy-upop-bar {
+  position: relative;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background: rgba(139, 92, 246, 0.16);
+  overflow: hidden;
+  display: none;
+}
+.agy-upop-bar.active {
+  display: block;
+}
+.agy-upop-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #e11d48, #8b5cf6, #38bdf8);
+  animation: agy-upd-shimmer 1.15s ease-in-out infinite;
 }
 
 /* --- Inline Hover/Selection Contextual Side-Reply Dialog (120fps GPU-Composited) --- */
@@ -4966,16 +5182,26 @@ html[data-agy-dark="1"] .agy-cc-logo {
   font-size: 10px;
   font-weight: 700;
   line-height: 1.2;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 999px;
-  border: none;
+  border: 1px solid transparent;
   cursor: pointer;
   background: var(--gs-accent-soft, rgba(26, 115, 232, 0.12));
   color: var(--gs-accent, #1a73e8);
-  transition: opacity 140ms ease;
+  transition: opacity 140ms ease, border-color 140ms ease, box-shadow 160ms ease;
 }
 .agy-cc-ver-badge:hover {
-  opacity: 0.82;
+  opacity: 0.86;
+}
+.agy-cc-ver-badge.has-update {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.12), rgba(139, 92, 246, 0.14) 55%, rgba(56, 189, 248, 0.16));
+  border-color: rgba(139, 92, 246, 0.36);
+  color: #7c3aed;
+  box-shadow: 0 0 12px -2px rgba(139, 92, 246, 0.36);
+}
+html[data-agy-dark="1"] .agy-cc-ver-badge.has-update {
+  color: #ddd6fe;
+  border-color: rgba(167, 139, 250, 0.44);
 }
 .agy-cc-sub {
   font-size: 11px;
@@ -5861,42 +6087,67 @@ html[data-agy-dark="1"] .agy-cc-btn.danger-soft {
 
 .agy-cc-switch {
   position: relative;
-  width: 36px;
-  height: 20px;
+  box-sizing: border-box;
+  width: 38px;
+  height: 22px;
   border-radius: 999px;
-  border: 1px solid rgba(128, 138, 155, 0.30);
-  background: rgba(128, 138, 155, 0.24);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  background: rgba(15, 23, 42, 0.13);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
-  transition: background-color 0.16s ease, border-color 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.26s cubic-bezier(0.22, 1, 0.36, 1), background 0.26s ease, border-color 0.26s ease, box-shadow 0.26s ease;
+}
+html[data-agy-dark="1"] .agy-cc-switch {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.34);
 }
 .agy-cc-switch::after {
   content: "";
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
   background: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22), 0 0 0 0.5px rgba(15, 23, 42, 0.05);
   transform: translate3d(0, 0, 0);
-  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.34s cubic-bezier(0.34, 1.38, 0.50, 1), width 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, width;
+}
+.agy-cc-switch:active::after {
+  width: 20px;
+}
+.agy-cc-switch:hover:not([aria-checked="true"]) {
+  background: rgba(15, 23, 42, 0.19);
+}
+html[data-agy-dark="1"] .agy-cc-switch:hover:not([aria-checked="true"]) {
+  background: rgba(255, 255, 255, 0.21);
 }
 .agy-cc-switch[aria-checked="true"] {
   background: #18181b;
-  border-color: rgba(147, 51, 234, 0.42);
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.16);
+  border-color: rgba(139, 92, 246, 0.38);
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.08);
 }
 html[data-agy-dark="1"] .agy-cc-switch[aria-checked="true"],
 html[data-agy-theme="codex"][data-agy-dark="1"] .agy-cc-switch[aria-checked="true"],
 html[data-agy-theme="off"][data-agy-dark="1"] .agy-cc-switch[aria-checked="true"] {
-  background: linear-gradient(90deg, rgba(136, 19, 55, 0.78) 0%, rgba(147, 51, 234, 0.80) 54%, rgba(56, 189, 248, 0.85) 100%);
+  background: linear-gradient(95deg, rgba(190, 24, 93, 0.85) 0%, rgba(139, 92, 246, 0.88) 54%, rgba(56, 189, 248, 0.90) 100%);
   border-color: transparent;
+  box-shadow: 0 0 12px -2px rgba(139, 92, 246, 0.42);
 }
 .agy-cc-switch[aria-checked="true"]::after {
   transform: translate3d(16px, 0, 0);
+}
+.agy-cc-switch[aria-checked="true"]:active::after {
+  transform: translate3d(12px, 0, 0);
+}
+.agy-cc-switch[data-busy="1"] {
+  cursor: wait;
 }
 
 .agy-cc-preset-bar {
@@ -5918,7 +6169,15 @@ html[data-agy-theme="off"][data-agy-dark="1"] .agy-cc-switch[aria-checked="true"
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: background-color 0.14s ease, border-color 0.14s ease;
+  transition: background-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
+}
+.agy-cc-preset-pill:active,
+.agy-cc-scope-chip:active,
+.agy-cc-btn:active:not(:disabled),
+.agy-cc-btn-add:active,
+.agy-cc-link-pill:active,
+.agy-cc-icon-mini:active {
+  transform: scale3d(0.955, 0.955, 1);
 }
 html[data-agy-dark="1"] .agy-cc-preset-pill {
   background: rgba(255, 255, 255, 0.06);
@@ -6136,34 +6395,37 @@ html[data-agy-dark="1"] .agy-cc-link-pill.danger {
 }
 .agy-cc-btn-add {
   height: 24px;
-  padding: 0 9px;
+  padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid var(--gs-accent, #1a73e8);
-  background: var(--gs-accent-soft, rgba(26, 115, 232, 0.11));
-  color: var(--gs-accent, #1a73e8);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.78);
+  color: #0f172a;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 3px;
   white-space: nowrap;
-  transition: background-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 html[data-agy-dark="1"] .agy-cc-btn-add {
-  background: rgba(96, 165, 250, 0.14);
-  border-color: rgba(96, 165, 250, 0.42);
-  color: #93c5fd;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f1f5f9;
 }
 .agy-cc-btn-add:hover {
-  background: var(--gs-accent, #1a73e8);
+  background: #0f172a;
+  border-color: #0f172a;
   color: #ffffff;
 }
+html[data-agy-dark="1"] .agy-cc-btn-add:hover,
 html[data-agy-theme="codex"][data-agy-dark="1"] .agy-cc-btn-add:hover,
 html[data-agy-theme="off"][data-agy-dark="1"] .agy-cc-btn-add:hover {
-  background: #f3f3f6;
-  border-color: #f3f3f6;
-  color: #111113;
+  background: #f8fafc;
+  border-color: #f8fafc;
+  color: #0f172a;
 }
 .agy-cc-subhead {
   display: flex;
@@ -10945,6 +11207,28 @@ async function callUpdaterApi(endpoint, method = 'POST') {
   return res.json();
 }
 
+const UPDATE_AUTO_APPLY_STORE = 'agy-auto-apply-hot-update:v1';
+const UPDATE_AUTO_FAIL_STORE = 'agy-auto-apply-failed-ver:v1';
+
+function readAutoApplyHotUpdate() {
+  try { return localStorage.getItem(UPDATE_AUTO_APPLY_STORE) !== '0'; } catch (_) { return true; }
+}
+
+function setAutoApplyHotUpdate(enabled) {
+  try { localStorage.setItem(UPDATE_AUTO_APPLY_STORE, enabled ? '1' : '0'); } catch (_) {}
+}
+
+function syncControlCenterVersionBadge() {
+  const badge = document.querySelector('.agy-cc-ver-badge');
+  if (!badge) return;
+  const st = window.__agyUpdateState;
+  const curVer = (st && st.currentVersion) || (typeof AGY_KIT_META !== 'undefined' && AGY_KIT_META && AGY_KIT_META.version) || '1.6.3';
+  const hasUpd = Boolean(st && st.available && st.latestVersion);
+  badge.classList.toggle('has-update', hasUpd);
+  badge.textContent = hasUpd ? ('v' + curVer + ' · 新版 v' + st.latestVersion) : ('v' + curVer);
+  badge.title = hasUpd ? ('发现新版本 v' + st.latestVersion + '，点击立即查看或热更新') : '点击立即检查 Antigravity Studio Kit 更新';
+}
+
 function openUpdatePopover(anchorEl) {
   const st = window.__agyUpdateState;
   if (!st || !st.available) return;
@@ -10963,27 +11247,44 @@ function openUpdatePopover(anchorEl) {
   const isMac = st.platform === 'darwin' || /Mac/i.test(navigator.platform || '');
   const cliCmd = isMac ? 'git pull && python3 install.py' : 'git pull; python install.py';
   const notesText = st.notes || (st.canHotApply
-    ? '包含新版皮肤、汉化或性能优化，支持点击直接热更新生效。'
-    : '此版本包含底层更新，请前往 Release 页面查看或运行一键更新命令。');
+    ? '包含新版视觉、汉化或性能优化，支持 SHA-256 校验一键热更新生效。'
+    : '此版本包含底层升级，请前往 Release 页面查看或复制一键更新命令。');
 
-  const primaryLabel = st.canHotApply ? '立即热更新并刷新' : '查看新版 Release';
-  const secondaryLabel = st.canHotApply ? '查看更新日志' : '复制更新命令';
+  const primaryLabel = st.canHotApply ? '立即更新并刷新' : '查看新版 Release';
+  const secondaryLabel = st.canHotApply ? '更新日志' : '复制命令';
+  const autoOn = readAutoApplyHotUpdate();
 
   pop.innerHTML =
     '<div class="agy-upop-head">' +
-      '<span class="agy-upop-title">工作台套件有新版本</span>' +
+      '<div class="agy-upop-title-wrap"><span class="agy-upop-dot" aria-hidden="true"></span><span class="agy-upop-title">发现新版本</span></div>' +
       '<span class="agy-upop-ver">v' + escHtml(st.currentVersion) + ' → v' + escHtml(st.latestVersion) + '</span>' +
     '</div>' +
     '<div class="agy-upop-notes">' + escHtml(notesText) + '</div>' +
+    '<div class="agy-upop-auto-row">' +
+      '<span>新版本自动静默热更新</span>' +
+      '<button type="button" role="switch" class="agy-wuhun-switch' + (autoOn ? ' on' : '') + '" id="agyUpdAutoSwitch" aria-checked="' + (autoOn ? 'true' : 'false') + '" title="开启后将在空闲时自动校验 SHA-256 并热更新到最新版"></button>' +
+    '</div>' +
     '<div class="agy-upop-actions">' +
       '<button type="button" class="agy-upop-primary" id="agyUpdPrimary">' + primaryLabel + '</button>' +
       '<button type="button" class="agy-upop-sec" id="agyUpdSecondary">' + secondaryLabel + '</button>' +
     '</div>' +
+    '<div class="agy-upop-bar" id="agyUpdBar" aria-hidden="true"></div>' +
     '<div class="agy-upop-status" id="agyUpdStatus" style="display:none"></div>';
 
   const statusEl = pop.querySelector('#agyUpdStatus');
+  const barEl = pop.querySelector('#agyUpdBar');
   const primaryBtn = pop.querySelector('#agyUpdPrimary');
   const secBtn = pop.querySelector('#agyUpdSecondary');
+  const autoSw = pop.querySelector('#agyUpdAutoSwitch');
+
+  autoSw.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = !readAutoApplyHotUpdate();
+    setAutoApplyHotUpdate(next);
+    autoSw.classList.toggle('on', next);
+    autoSw.setAttribute('aria-checked', next ? 'true' : 'false');
+    if (next) maybeAutoApplyHotUpdate();
+  });
 
   primaryBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
@@ -10995,18 +11296,21 @@ function openUpdatePopover(anchorEl) {
     }
     primaryBtn.disabled = true;
     primaryBtn.textContent = '正在更新…';
+    barEl.classList.add('active');
     statusEl.style.display = 'block';
     statusEl.textContent = '正在下载并校验 SHA-256，请稍候…';
     try {
       const res = await callUpdaterApi('/apply', 'POST');
       if (res && res.ok) {
-        statusEl.textContent = '更新成功，正在刷新界面…';
+        statusEl.textContent = '更新成功，正在平滑刷新界面…';
       } else {
+        barEl.classList.remove('active');
         primaryBtn.disabled = false;
         primaryBtn.textContent = '重试热更新';
         statusEl.textContent = '热更新未完成：' + (res && res.error ? res.error : '请前往 Release 手动更新');
       }
     } catch (_) {
+      barEl.classList.remove('active');
       primaryBtn.disabled = false;
       primaryBtn.textContent = '重试热更新';
       statusEl.textContent = '连接本地更新服务失败，可点击右侧前往 Release 页更新。';
@@ -11033,8 +11337,8 @@ function openUpdatePopover(anchorEl) {
 
   pop.classList.add('open');
   const r = anchorEl.getBoundingClientRect();
-  const h = pop.offsetHeight || 168;
-  const left = Math.max(8, Math.min(window.innerWidth - 294, r.left));
+  const h = pop.offsetHeight || 210;
+  const left = Math.max(8, Math.min(window.innerWidth - 326, r.left));
   const preferBelow = r.top < h + 20;
   const top = preferBelow
     ? Math.min(window.innerHeight - h - 12, r.bottom + 8)
@@ -11044,6 +11348,7 @@ function openUpdatePopover(anchorEl) {
 }
 
 function syncSidebarUpdatePill() {
+  syncControlCenterVersionBadge();
   const st = window.__agyUpdateState;
   const shouldShow = Boolean(
     st &&
@@ -11075,10 +11380,21 @@ function syncSidebarUpdatePill() {
     wrap.id = 'agy-kit-update-wrap';
     wrap.className = 'notranslate';
     wrap.innerHTML =
-      '<button type="button" id="agy-kit-update-btn" title="点击查看并更新工作台套件">' +
+      '<button type="button" id="agy-kit-update-btn" title="点击查看并一键热更新工作台套件">' +
         '<span class="agy-upd-left">' +
-          '<span class="agy-upd-icon">↑</span>' +
-          '<span class="agy-upd-label">更新可用</span>' +
+          '<span class="agy-upd-icon" aria-hidden="true">' +
+            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">' +
+              '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>' +
+            '</svg>' +
+            '<span class="agy-upd-dot"></span>' +
+          '</span>' +
+          '<span class="agy-upd-copy">' +
+            '<span class="agy-upd-top">' +
+              '<span class="agy-upd-label">发现新版本</span>' +
+              '<span class="agy-upd-ver-chip"></span>' +
+            '</span>' +
+            '<span class="agy-upd-sub">点击立即热更新</span>' +
+          '</span>' +
         '</span>' +
         '<span class="agy-upd-dismiss" role="button" aria-label="忽略此版本" title="忽略此版本">×</span>' +
       '</button>';
@@ -11093,14 +11409,51 @@ function syncSidebarUpdatePill() {
     });
   }
 
-  const lbl = wrap.querySelector('.agy-upd-label');
-  const nextText = '更新可用 · v' + st.latestVersion;
-  if (lbl && lbl.textContent !== nextText) lbl.textContent = nextText;
+  const chip = wrap.querySelector('.agy-upd-ver-chip');
+  const sub = wrap.querySelector('.agy-upd-sub');
+  if (chip) chip.textContent = 'v' + st.latestVersion;
+  if (sub) {
+    sub.textContent = st.applying
+      ? '正在校验并自动更新…'
+      : (st.canHotApply ? (readAutoApplyHotUpdate() ? '空闲自动同步 · 点击查看' : '点击一键热更新') : '底层更新 · 点击查看');
+  }
 
   if (wrap.parentElement !== sidebar || wrap.nextElementSibling !== footerSection) {
     sidebar.insertBefore(wrap, footerSection);
   }
   wrap.classList.add('visible');
+}
+
+function maybeAutoApplyHotUpdate() {
+  const st = window.__agyUpdateState;
+  if (!st || !st.available || !st.canHotApply || !st.latestVersion) return;
+  if (!readAutoApplyHotUpdate()) return;
+  if (window.__agyAutoApplyingVer === st.latestVersion) return;
+  try {
+    if (localStorage.getItem(UPDATE_AUTO_FAIL_STORE) === String(st.latestVersion)) return;
+  } catch (_) {}
+  const active = document.activeElement;
+  const typing = Boolean(active && (active.closest('.surface-composer') || active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable));
+  const streaming = typeof isBusy === 'function' && isBusy();
+  if (typing || streaming) return;
+
+  window.__agyAutoApplyingVer = st.latestVersion;
+  if (typeof showControlCenterToast === 'function') {
+    showControlCenterToast('检测到新版本 v' + st.latestVersion + '，正在自动热更新…');
+  }
+  const sub = document.querySelector('#agy-kit-update-btn .agy-upd-sub');
+  if (sub) sub.textContent = '正在校验并自动更新…';
+  void callUpdaterApi('/apply', 'POST').then((res) => {
+    if (!res || !res.ok) {
+      window.__agyAutoApplyingVer = '';
+      try { localStorage.setItem(UPDATE_AUTO_FAIL_STORE, String(st.latestVersion)); } catch (_) {}
+      syncSidebarUpdatePill();
+    }
+  }).catch(() => {
+    window.__agyAutoApplyingVer = '';
+    try { localStorage.setItem(UPDATE_AUTO_FAIL_STORE, String(st.latestVersion)); } catch (_) {}
+    syncSidebarUpdatePill();
+  });
 }
 
 window.__agySetUpdater = function(nextPort, nextToken) {
@@ -11113,6 +11466,7 @@ window.__agySetUpdateState = function(nextState) {
   if (!nextState || typeof nextState !== 'object') return;
   window.__agyUpdateState = nextState;
   syncSidebarUpdatePill();
+  maybeAutoApplyHotUpdate();
 };
 
 // ==================== Part 4.6: Inline Hover/Selection Contextual Side-Reply Dialog ====================
@@ -17820,20 +18174,30 @@ async function handleControlCenterAction(actEl, event) {
     return;
   }
   if (act === 'toggle-mcp') {
+    if (actEl.dataset.busy === '1') return;
     const sKey = actEl.dataset.serverKey;
     const srv = findMcpServerByKey(sKey);
     if (!srv) return;
-    const nextEnabled = actEl.getAttribute('aria-checked') !== 'true';
-    const res = await ccFetchJson('/api/control-center/mcp/toggle', {
-      method: 'POST',
-      body: { scope: srv.scope, configPath: srv.configPath || null, pluginName: srv.pluginName || null, serverName: srv.name, disabled: !nextEnabled, workspaceDir: vm.workspacePath }
-    });
+    const prevChecked = actEl.getAttribute('aria-checked') === 'true';
+    const nextEnabled = !prevChecked;
+    actEl.dataset.busy = '1';
+    actEl.setAttribute('aria-checked', String(nextEnabled));
+    const minWait = new Promise((r) => window.setTimeout(r, 270));
+    const [res] = await Promise.all([
+      ccFetchJson('/api/control-center/mcp/toggle', {
+        method: 'POST',
+        body: { scope: srv.scope, configPath: srv.configPath || null, pluginName: srv.pluginName || null, serverName: srv.name, disabled: !nextEnabled, workspaceDir: vm.workspacePath }
+      }),
+      minWait
+    ]);
+    delete actEl.dataset.busy;
     if (res.ok) {
       const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
       if (saved > 0) animateRollingSavings(saved);
       await refreshControlCenterState({ silent: true });
       showControlCenterToast(nextEnabled ? '已启用 MCP 服务' : '已停用 MCP 服务');
     } else {
+      if (actEl.isConnected) actEl.setAttribute('aria-checked', String(prevChecked));
       showControlCenterToast('操作失败：' + (res.error || '服务未就绪'));
     }
     return;
@@ -17861,75 +18225,105 @@ async function handleControlCenterAction(actEl, event) {
     return;
   }
   if (act === 'toggle-rule') {
+    if (actEl.dataset.busy === '1') return;
     const rKey = actEl.dataset.ruleKey;
-    const nextEnabled = actEl.getAttribute('aria-checked') !== 'true';
-    const res = await ccFetchJson('/api/control-center/rule/toggle', {
-      method: 'POST',
-      body: {
-        ruleId: rKey,
-        scope: actEl.dataset.scope || null,
-        configPath: actEl.dataset.configPath || null,
-        path: actEl.dataset.configPath || null,
-        enabled: nextEnabled,
-        workspaceDir: vm.workspacePath
-      }
-    });
+    const prevChecked = actEl.getAttribute('aria-checked') === 'true';
+    const nextEnabled = !prevChecked;
+    actEl.dataset.busy = '1';
+    actEl.setAttribute('aria-checked', String(nextEnabled));
+    const minWait = new Promise((r) => window.setTimeout(r, 270));
+    const [res] = await Promise.all([
+      ccFetchJson('/api/control-center/rule/toggle', {
+        method: 'POST',
+        body: {
+          ruleId: rKey,
+          scope: actEl.dataset.scope || null,
+          configPath: actEl.dataset.configPath || null,
+          path: actEl.dataset.configPath || null,
+          enabled: nextEnabled,
+          workspaceDir: vm.workspacePath
+        }
+      }),
+      minWait
+    ]);
+    delete actEl.dataset.busy;
     if (res.ok) {
       const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
       if (saved > 0) animateRollingSavings(saved);
       await refreshControlCenterState({ silent: true });
       showControlCenterToast(nextEnabled ? '已启用规则' : '已停用规则');
     } else {
+      if (actEl.isConnected) actEl.setAttribute('aria-checked', String(prevChecked));
       showControlCenterToast('操作失败：' + (res.error || '服务未就绪'));
     }
     return;
   }
   if (act === 'toggle-plugin') {
+    if (actEl.dataset.busy === '1') return;
     const pKey = actEl.dataset.pluginKey;
-    const nextEnabled = actEl.getAttribute('aria-checked') !== 'true';
-    const res = await ccFetchJson('/api/control-center/plugin/toggle', {
-      method: 'POST',
-      body: {
-        kind: 'plugin',
-        id: pKey,
-        scope: actEl.dataset.scope || null,
-        configPath: actEl.dataset.configPath || null,
-        path: actEl.dataset.configPath || null,
-        enabled: nextEnabled,
-        workspaceDir: vm.workspacePath
-      }
-    });
+    const prevChecked = actEl.getAttribute('aria-checked') === 'true';
+    const nextEnabled = !prevChecked;
+    actEl.dataset.busy = '1';
+    actEl.setAttribute('aria-checked', String(nextEnabled));
+    const minWait = new Promise((r) => window.setTimeout(r, 270));
+    const [res] = await Promise.all([
+      ccFetchJson('/api/control-center/plugin/toggle', {
+        method: 'POST',
+        body: {
+          kind: 'plugin',
+          id: pKey,
+          scope: actEl.dataset.scope || null,
+          configPath: actEl.dataset.configPath || null,
+          path: actEl.dataset.configPath || null,
+          enabled: nextEnabled,
+          workspaceDir: vm.workspacePath
+        }
+      }),
+      minWait
+    ]);
+    delete actEl.dataset.busy;
     if (res.ok) {
       const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
       if (saved > 0) animateRollingSavings(saved);
       await refreshControlCenterState({ silent: true });
       showControlCenterToast(nextEnabled ? '已启用插件' : '已停用插件');
     } else {
+      if (actEl.isConnected) actEl.setAttribute('aria-checked', String(prevChecked));
       showControlCenterToast('操作失败：' + (res.error || '服务未就绪'));
     }
     return;
   }
   if (act === 'toggle-skill') {
+    if (actEl.dataset.busy === '1') return;
     const skKey = actEl.dataset.skillKey;
-    const nextEnabled = actEl.getAttribute('aria-checked') !== 'true';
-    const res = await ccFetchJson('/api/control-center/plugin/toggle', {
-      method: 'POST',
-      body: {
-        kind: 'skill',
-        id: skKey,
-        scope: actEl.dataset.scope || null,
-        configPath: actEl.dataset.configPath || null,
-        path: actEl.dataset.configPath || null,
-        enabled: nextEnabled,
-        workspaceDir: vm.workspacePath
-      }
-    });
+    const prevChecked = actEl.getAttribute('aria-checked') === 'true';
+    const nextEnabled = !prevChecked;
+    actEl.dataset.busy = '1';
+    actEl.setAttribute('aria-checked', String(nextEnabled));
+    const minWait = new Promise((r) => window.setTimeout(r, 270));
+    const [res] = await Promise.all([
+      ccFetchJson('/api/control-center/plugin/toggle', {
+        method: 'POST',
+        body: {
+          kind: 'skill',
+          id: skKey,
+          scope: actEl.dataset.scope || null,
+          configPath: actEl.dataset.configPath || null,
+          path: actEl.dataset.configPath || null,
+          enabled: nextEnabled,
+          workspaceDir: vm.workspacePath
+        }
+      }),
+      minWait
+    ]);
+    delete actEl.dataset.busy;
     if (res.ok) {
       const saved = Math.max(0, Number(res.data?.savedTokensDelta ?? 0));
       if (saved > 0) animateRollingSavings(saved);
       await refreshControlCenterState({ silent: true });
       showControlCenterToast(nextEnabled ? '已启用 Skill' : '已停用 Skill');
     } else {
+      if (actEl.isConnected) actEl.setAttribute('aria-checked', String(prevChecked));
       showControlCenterToast('操作失败：' + (res.error || '服务未就绪'));
     }
     return;
@@ -17973,8 +18367,15 @@ async function handleControlCenterAction(actEl, event) {
     return;
   }
   if (act === 'toggle-auto-eco') {
+    if (actEl.dataset.busy === '1') return;
     const next = actEl.getAttribute('aria-checked') !== 'true';
-    await setAutoEcoEnabled(next);
+    actEl.dataset.busy = '1';
+    actEl.setAttribute('aria-checked', String(next));
+    await Promise.all([
+      setAutoEcoEnabled(next),
+      new Promise((r) => window.setTimeout(r, 270))
+    ]);
+    delete actEl.dataset.busy;
     return;
   }
   if (act === 'set-long-threshold') {
@@ -18023,10 +18424,17 @@ async function handleControlCenterAction(actEl, event) {
     return;
   }
   if (act === 'toggle-truncator') {
+    if (actEl.dataset.busy === '1') return;
     const next = actEl.getAttribute('aria-checked') !== 'true';
+    actEl.dataset.busy = '1';
+    actEl.setAttribute('aria-checked', String(next));
     ccState.autoEco.terminalTruncator = next;
     writeLocalToolboxPrefs(ccState.autoEco);
-    await ccFetchJson('/api/control-center/toolbox/settings', { method: 'POST', body: { terminalTruncateEnabled: next, terminalTruncator: next } });
+    await Promise.all([
+      ccFetchJson('/api/control-center/toolbox/settings', { method: 'POST', body: { terminalTruncateEnabled: next, terminalTruncator: next } }),
+      new Promise((r) => window.setTimeout(r, 270))
+    ]);
+    delete actEl.dataset.busy;
     renderControlCenter();
     showControlCenterToast(next ? '已开启终端报错智能截断器' : '已关闭终端报错智能截断器');
     return;
@@ -18498,10 +18906,13 @@ async function setAutoEcoEnabled(nextEnabled) {
   if (composer) evaluateComposerEcoState(composer);
   const openPop = document.querySelector('.agy-model-popover');
   if (openPop) syncAutoEcoToModelPopover(openPop);
-  await ccFetchJson('/api/control-center/toolbox/settings', {
-    method: 'POST',
-    body: { autoEcoThinking: ccState.autoEco.enabled }
-  });
+  await Promise.all([
+    ccFetchJson('/api/control-center/toolbox/settings', {
+      method: 'POST',
+      body: { autoEcoThinking: ccState.autoEco.enabled }
+    }),
+    new Promise((r) => window.setTimeout(r, 270))
+  ]);
   if (ccState.isOpen) renderControlCenter();
   showControlCenterToast(ccState.autoEco.enabled ? '思考滑块自动省流联动已开启' : '思考滑块自动省流联动已关闭');
 }
@@ -19106,10 +19517,10 @@ try {
   }
 } catch (_) {}
 const AUTO_UPD_CHECK_KEY = 'agy-auto-upd-check-at:v1';
-const AUTO_UPD_CHECK_COOLDOWN_MS = 3 * 60 * 1000;
-function maybeTriggerAutoUpdateCheck() {
-  if (window.__agyAutoUpdCheckDone) return;
-  window.__agyAutoUpdCheckDone = true;
+const AUTO_UPD_CHECK_COOLDOWN_MS = 90 * 1000;
+const AUTO_UPD_POLL_MS = 2 * 60 * 1000;
+function triggerSoftUpdateCheck() {
+  if (document.hidden) return;
   if (!normalizeTelemetryPort(window.__agyUpdaterPort) || !window.__agyUpdaterToken) return;
   const now = Date.now();
   const stateAt = Number((window.__agyUpdateState && window.__agyUpdateState.checkedAt) || 0);
@@ -19117,9 +19528,24 @@ function maybeTriggerAutoUpdateCheck() {
   try { lastAuto = Number(localStorage.getItem(AUTO_UPD_CHECK_KEY) || 0); } catch (_) {}
   if (now - Math.max(stateAt, lastAuto) < AUTO_UPD_CHECK_COOLDOWN_MS) return;
   try { localStorage.setItem(AUTO_UPD_CHECK_KEY, String(now)); } catch (_) {}
-  void callUpdaterApi('/check', 'POST').then((st) => {
+  void callUpdaterApi('/check?soft=1', 'POST').then((st) => {
     if (st && typeof window.__agySetUpdateState === 'function') window.__agySetUpdateState(st);
   }).catch(() => {});
+}
+function startAutoUpdateWatcher() {
+  if (window.__agyAutoUpdWatcherStarted) return;
+  window.__agyAutoUpdWatcherStarted = true;
+  window.setTimeout(triggerSoftUpdateCheck, 3000);
+  window.setInterval(triggerSoftUpdateCheck, AUTO_UPD_POLL_MS);
+  window.setInterval(() => {
+    if (!document.hidden && window.__agyUpdateState && window.__agyUpdateState.available) {
+      maybeAutoApplyHotUpdate();
+    }
+  }, 20000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) triggerSoftUpdateCheck();
+  });
+  window.addEventListener('focus', triggerSoftUpdateCheck);
 }
 syncDarkAttribute();
 applyThemeMode(readThemeMode());
@@ -19131,6 +19557,6 @@ mountCodexRingAndTopTheme();
 mountMuseHakimi();
 mountInlineAskEngine();
 scheduleSyncModelBadges();
-window.setTimeout(maybeTriggerAutoUpdateCheck, 4000);
+startAutoUpdateWatcher();
 
 return 'AGY_MUSE_PULSE_V3_120FPS_OK';
