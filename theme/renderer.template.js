@@ -54,6 +54,9 @@ function readWallpaperMode() {
       if (VALID_WALLPAPERS.includes(mapped)) return mapped;
     }
   } catch (_) {}
+  const dark = Boolean(document.body && document.body.classList.contains('theme-dark'));
+  if (dark && AGY_WALLPAPERS && AGY_WALLPAPERS['obsidian-silk']) return 'obsidian-silk';
+  if (!dark && AGY_WALLPAPERS && AGY_WALLPAPERS['mist-jade']) return 'mist-jade';
   return AGY_WALLPAPERS && AGY_WALLPAPERS['hakimi-dream'] ? 'hakimi-dream' : 'none';
 }
 
@@ -305,13 +308,13 @@ function crossfadeWallpaperTo(imgUrl) {
 
 // ==================== Ambient Living Light & Hakimi-Reactive Layer ====================
 const AMBIENT_PALETTES = {
-  'hakimi-dream':  ['#c4b5fd', '#f0abfc', '#67e8f9', '#fde68a'],
-  'hakimi-sky':    ['#a78bfa', '#f472b6', '#38bdf8'],
-  'obsidian-silk': ['#818cf8', '#a78bfa', '#c4b5fd'],
-  'glacier-glass': ['#38bdf8', '#7dd3fc', '#a5b4fc'],
-  'amber-dune':    ['#f59e0b', '#fdba74', '#f0abfc'],
-  'mist-jade':     ['#5eead4', '#a5b4fc', '#f9a8d4'],
-  'custom':        ['#c4b5fd', '#f0abfc', '#67e8f9', '#fde68a'],
+  'hakimi-dream':  ['#a78bfa', '#c4b5fd', '#67e8f9', '#f0abfc'],
+  'hakimi-sky':    ['#7dd3fc', '#c4b5fd', '#f9a8d4', '#fde68a'],
+  'obsidian-silk': ['#a5b4fc', '#cbd5e1', '#818cf8', '#e2e8f0'],
+  'glacier-glass': ['#38bdf8', '#7dd3fc', '#93c5fd', '#e0f2fe'],
+  'amber-dune':    ['#d6a078', '#b07a57', '#f5d0a9', '#c2926e'],
+  'mist-jade':     ['#5fb3a8', '#8ec5c9', '#a5c4d4', '#d8f0ec'],
+  'custom':        ['#a5b4fc', '#7dd3fc', '#c4b5fd', '#e0f2fe'],
 };
 
 const ambientState = {
@@ -335,6 +338,7 @@ const ambientState = {
   isLight: false,
   sprites: null, // { orbs: [], paws: [], sparkles: [] }
   nebulae: [],
+  ribbons: [],
   orbs: [],
   motifs: [],
   nextMotifAt: 0,
@@ -444,12 +448,19 @@ function rebuildAmbientSprites(force) {
 function initAmbientEntities() {
   if (ambientState.nebulae.length === 0) {
     ambientState.nebulae = [
-      // 1. Top-right moon aura (gentle lavender / violet)
-      { x: 0.82, y: 0.15, r: 0.45, baseAlpha: 0.085, freq: 0.065, phase: 0.0, cIdx: 0 },
+      // 1. Upper-left / sidebar serene atmosphere
+      { x: 0.16, y: 0.18, r: 0.48, baseAlpha: 0.125, freq: 0.055, phase: 0.0, cIdx: 0 },
       // 2. Bottom-right companion warmth (near Hakimi avatar, reactive)
-      { x: 0.88, y: 0.88, r: 0.36, baseAlpha: 0.115, freq: 0.095, phase: 2.1, cIdx: 1 },
-      // 3. Bottom-left twilight horizon (soft cyan/sky blue)
-      { x: 0.14, y: 0.84, r: 0.40, baseAlpha: 0.070, freq: 0.060, phase: 4.2, cIdx: 2 },
+      { x: 0.86, y: 0.84, r: 0.42, baseAlpha: 0.145, freq: 0.085, phase: 2.1, cIdx: 1 },
+      // 3. Center-right diagonal caustic lift
+      { x: 0.62, y: 0.42, r: 0.46, baseAlpha: 0.105, freq: 0.050, phase: 4.2, cIdx: 2 },
+    ];
+  }
+  if (ambientState.ribbons.length === 0) {
+    ambientState.ribbons = [
+      { yBase: 0.72, amp: 0.10, freq: 1.15, speed: 0.34, phase: 0.4, thickness: 0.19, alpha: 0.20, cIdx: 0, rimIdx: 3 },
+      { yBase: 0.54, amp: 0.085, freq: 0.92, speed: -0.26, phase: 2.3, thickness: 0.15, alpha: 0.16, cIdx: 1, rimIdx: 2 },
+      { yBase: 0.28, amp: 0.065, freq: 1.32, speed: 0.21, phase: 4.1, thickness: 0.12, alpha: 0.13, cIdx: 2, rimIdx: 0 },
     ];
   }
   if (ambientState.orbs.length === 0) {
@@ -611,9 +622,9 @@ function drawAmbientFrame(nowMs, isStaticOnly) {
   ambientState.pointerY += (ambientState.targetPointerY - ambientState.pointerY) * Math.min(1, dt * 4.5);
 
   const energy = ambientState.energy;
-  const speedScale = 0.6 + 1.6 * energy;
-  const alphaBoost = 1 + 0.4 * Math.max(0, (energy - 0.35) / 0.65);
-  const lightMul = ambientState.isLight ? 0.7 : 1.0;
+  const speedScale = 0.65 + 1.55 * energy;
+  const alphaBoost = 1 + 0.38 * Math.max(0, (energy - 0.35) / 0.65);
+  const lightMul = ambientState.isLight ? 0.92 : 1.05;
   const nowSec = nowMs / 1000;
 
   ctx.clearRect(0, 0, W, H);
@@ -628,16 +639,79 @@ function drawAmbientFrame(nowMs, isStaticOnly) {
     }
   } catch (_) {}
 
+  // Layer 0: Living fluid optical silk ribbons spanning sidebar -> header -> canvas -> composer
+  const ribbonCount = ambientState.lowPerf ? 2 : ambientState.ribbons.length;
+  for (let i = 0; i < ribbonCount; i++) {
+    const rb = ambientState.ribbons[i];
+    if (!isStaticOnly) {
+      rb.phase += dt * rb.speed * (0.75 + 0.55 * energy);
+    }
+    const bendX = ambientState.pointerX * (0.045 + i * 0.015);
+    const bendY = ambientState.pointerY * (0.055 + i * 0.018);
+    const baseY = (rb.yBase + bendY * 0.6) * H;
+    const bandH = rb.thickness * H * (0.94 + 0.12 * Math.sin(rb.phase * 0.7));
+    const colMain = pal[rb.cIdx % pal.length];
+    const colRim = pal[rb.rimIdx % pal.length];
+    const aMain = Math.min(0.24, rb.alpha * alphaBoost * lightMul);
+
+    const steps = ambientState.lowPerf ? 8 : 12;
+    ctx.beginPath();
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const x = (-0.06 + t * 1.12) * W;
+      const w1 = Math.sin(t * Math.PI * 2 * rb.freq + rb.phase + bendX * 6);
+      const w2 = Math.cos(t * Math.PI * 1.5 - rb.phase * 0.62);
+      const y = baseY + (w1 * rb.amp + w2 * rb.amp * 0.35) * H - t * H * 0.06;
+      if (s === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    const crestPts = [];
+    for (let s = steps; s >= 0; s--) {
+      const t = s / steps;
+      const x = (-0.06 + t * 1.12) * W;
+      const w1 = Math.sin(t * Math.PI * 2 * rb.freq + rb.phase + bendX * 6);
+      const w2 = Math.cos(t * Math.PI * 1.5 - rb.phase * 0.62);
+      const swell = 0.62 + 0.56 * Math.sin(t * Math.PI + rb.phase * 0.45);
+      const y = baseY + (w1 * rb.amp + w2 * rb.amp * 0.35) * H - t * H * 0.06 + bandH * swell;
+      ctx.lineTo(x, y);
+      crestPts.push([x, baseY + (w1 * rb.amp + w2 * rb.amp * 0.35) * H - t * H * 0.06]);
+    }
+    ctx.closePath();
+
+    const rg = ctx.createLinearGradient(0, baseY - bandH * 0.6, W, baseY + bandH * 1.2);
+    rg.addColorStop(0, hexToRgba(colMain, aMain * 0.14));
+    rg.addColorStop(0.32, hexToRgba(colMain, aMain * 0.72));
+    rg.addColorStop(0.68, hexToRgba(colRim, aMain * 0.58));
+    rg.addColorStop(1, hexToRgba(colMain, aMain * 0.10));
+    ctx.fillStyle = rg;
+    ctx.fill();
+
+    // Subtle crisp optical caustic rim edge along top crest
+    ctx.save();
+    ctx.beginPath();
+    for (let k = crestPts.length - 1; k >= 0; k--) {
+      const pt = crestPts[k];
+      if (k === crestPts.length - 1) ctx.moveTo(pt[0], pt[1]);
+      else ctx.lineTo(pt[0], pt[1]);
+    }
+    ctx.strokeStyle = ambientState.isLight
+      ? hexToRgba('#ffffff', Math.min(0.42, aMain * 1.65))
+      : hexToRgba(colRim, Math.min(0.34, aMain * 1.45));
+    ctx.lineWidth = Math.max(0.8, 1.5 * ambientState.scale);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Layer 1: Soft atmospheric breathing blooms & corner aura (ZERO harsh stripes, ZERO spasms)
   for (let i = 0; i < ambientState.nebulae.length; i++) {
     const nb = ambientState.nebulae[i];
     if (!isStaticOnly) {
       nb.phase += dt * (nb.freq * Math.PI * 2) * speedScale;
     }
-    const pulse = 0.88 + 0.12 * Math.sin(nb.phase);
-    const breatheR = nb.r * Math.max(W, H) * (0.92 + 0.08 * Math.cos(nb.phase * 0.75));
-    const pxOff = ambientState.pointerX * (12 + i * 8) * ambientState.scale;
-    const pyOff = ambientState.pointerY * (12 + i * 8) * ambientState.scale;
+    const pulse = 0.86 + 0.14 * Math.sin(nb.phase);
+    const breatheR = nb.r * Math.max(W, H) * (0.90 + 0.10 * Math.cos(nb.phase * 0.75));
+    const pxOff = ambientState.pointerX * (16 + i * 10) * ambientState.scale;
+    const pyOff = ambientState.pointerY * (16 + i * 10) * ambientState.scale;
     const cx = nb.x * W + pxOff;
     const cy = nb.y * H + pyOff;
 
@@ -645,7 +719,7 @@ function drawAmbientFrame(nowMs, isStaticOnly) {
     if (i === 1 && modeTintHex) {
       colHex = modeTintHex; // Responsive companion glow near Hakimi!
     }
-    const a = Math.min(0.14, nb.baseAlpha * pulse * alphaBoost) * lightMul;
+    const a = Math.min(0.20, nb.baseAlpha * pulse * alphaBoost) * lightMul;
 
     const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(20, breatheR));
     grad.addColorStop(0, hexToRgba(colHex, a * 1.0));
@@ -982,9 +1056,10 @@ function syncWallpaperShellTransparency() {
       marked += 1;
     } else {
       const isLargePane = r.width >= 200 && r.height >= Math.min(220, vh * 0.30);
-      const isTopBar = r.width >= vw * 0.30 && r.height >= 24 && r.height <= 76 && r.top <= 56;
+      const isTopBar = r.width >= vw * 0.28 && r.height >= 24 && r.height <= 80 && r.top <= 64;
       const isBottomDock = r.width >= 260 && r.height >= 36 && r.bottom >= vh - 16;
-      if (isLargePane || isTopBar || isBottomDock) {
+      const isWelcomeStrip = r.width >= Math.min(460, vw * 0.42) && r.height >= 28 && r.height <= 210 && el.tagName !== 'BUTTON' && el.tagName !== 'A' && el.tagName !== 'PRE' && !el.closest('.surface-composer, [data-testid="conversation-row-sidebar"], pre, code, [data-quotable]') && !document.querySelector('[data-testid="planner-response-text"]');
+      if (isLargePane || isTopBar || isBottomDock || isWelcomeStrip) {
         if (!el.hasAttribute('data-agy-wp-shell') && !el.hasAttribute('data-agy-wp-side')) {
           const role = el.getAttribute('role') || '';
           if (role !== 'button' && role !== 'tab' && el.getAttribute('tabindex') !== '0') {
@@ -998,7 +1073,7 @@ function syncWallpaperShellTransparency() {
               );
               const br = parseFloat(cs.borderTopLeftRadius) || 0;
               const isRoundedCard = br >= 8 && !(r.height >= vh * 0.56 || (r.width >= vw * 0.65 && r.height >= vh * 0.42));
-              if (!isFloatingOverlay && !isRoundedCard) {
+              if (!isFloatingOverlay && (!isRoundedCard || isWelcomeStrip)) {
                 el.setAttribute('data-agy-wp-shell', '1');
                 marked += 1;
               }
@@ -18969,6 +19044,7 @@ window.__AGY_THEME__ = {
   debugAmbient: () => ({
     fpsEstimate: Math.round(ambientState.fpsEstimate * 10) / 10,
     scale: ambientState.scale,
+    ribbonCount: ambientState.ribbons.length,
     orbCount: ambientState.orbs.length,
     energy: Math.round(ambientState.energy * 100) / 100,
     running: ambientState.running,
@@ -19024,11 +19100,27 @@ try {
   if (!localStorage.getItem(WP_GEN_STORE)) {
     const prevWp = localStorage.getItem(WP_STORE);
     if (prevWp !== 'custom' && prevWp !== 'none') {
-      localStorage.setItem(WP_STORE, 'hakimi-dream');
+      localStorage.setItem(WP_STORE, isDarkMode() ? 'obsidian-silk' : 'mist-jade');
     }
     localStorage.setItem(WP_GEN_STORE, '1');
   }
 } catch (_) {}
+const AUTO_UPD_CHECK_KEY = 'agy-auto-upd-check-at:v1';
+const AUTO_UPD_CHECK_COOLDOWN_MS = 3 * 60 * 1000;
+function maybeTriggerAutoUpdateCheck() {
+  if (window.__agyAutoUpdCheckDone) return;
+  window.__agyAutoUpdCheckDone = true;
+  if (!normalizeTelemetryPort(window.__agyUpdaterPort) || !window.__agyUpdaterToken) return;
+  const now = Date.now();
+  const stateAt = Number((window.__agyUpdateState && window.__agyUpdateState.checkedAt) || 0);
+  let lastAuto = 0;
+  try { lastAuto = Number(localStorage.getItem(AUTO_UPD_CHECK_KEY) || 0); } catch (_) {}
+  if (now - Math.max(stateAt, lastAuto) < AUTO_UPD_CHECK_COOLDOWN_MS) return;
+  try { localStorage.setItem(AUTO_UPD_CHECK_KEY, String(now)); } catch (_) {}
+  void callUpdaterApi('/check', 'POST').then((st) => {
+    if (st && typeof window.__agySetUpdateState === 'function') window.__agySetUpdateState(st);
+  }).catch(() => {});
+}
 syncDarkAttribute();
 applyThemeMode(readThemeMode());
 applyWallpaperMode(readWallpaperMode());
@@ -19039,5 +19131,6 @@ mountCodexRingAndTopTheme();
 mountMuseHakimi();
 mountInlineAskEngine();
 scheduleSyncModelBadges();
+window.setTimeout(maybeTriggerAutoUpdateCheck, 4000);
 
 return 'AGY_MUSE_PULSE_V3_120FPS_OK';

@@ -35,7 +35,7 @@ const TELEMETRY_PORT_FILE = path.join(TELEMETRY_DIR, 'port.txt');
 
 const CHANNEL = 'custom-theme:set-mode:v1';
 const INJECTOR_VERSION = 4;
-const UPDATE_CHECK_TTL_MS = 30 * 60 * 1000; // 30 minutes (ETag 304 costs 0 GitHub API quota)
+const UPDATE_CHECK_TTL_MS = 5 * 60 * 1000; // 5 minutes (ETag 304 costs 0 GitHub API quota)
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const ALLOWED_DOWNLOAD_HOSTS = new Set([
     'github.com',

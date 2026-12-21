@@ -629,4 +629,17 @@ describe("macOS official-to-preview lossless config sync", () => {
     assert.ok(distCss.includes('data-wp-tone="dark"'), "dist/theme.css missing polarity-aware wallpaper veil");
     assert.ok(distCss.includes("--agy-wp-cross-alpha"), "dist/theme.css missing cross-polarity veil alpha variable");
   });
+
+  it("v1.6.2 enables living aurora ribbons, seamless full-app glass, and faster update checks", () => {
+    const tpl = readFileSync(RENDERER_TEMPLATE_PATH, "utf8");
+    const injector = readFileSync(resolve(REPO_ROOT, "injector/custom-theme-main.js"), "utf8");
+    const distCss = readFileSync(resolve(REPO_ROOT, "theme/dist/theme.css"), "utf8");
+    assert.ok(tpl.includes("ambientState.ribbons"), "ambient living aurora ribbons missing");
+    assert.ok(tpl.includes("maybeTriggerAutoUpdateCheck"), "renderer auto update check hook missing");
+    assert.ok(injector.includes("5 * 60 * 1000"), "injector UPDATE_CHECK_TTL_MS should be 5 minutes");
+    assert.ok(distCss.includes('[data-testid*="header"]'), "seamless header glass rule missing");
+    assert.ok(distCss.includes('div[data-testid="conversation-row-sidebar"][data-selected="true"]'), "seamless sidebar glass row rule missing");
+    const strippedCss = distCss.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.equal(strippedCss.includes(":has("), false, "120Hz CSS must never introduce :has(");
+  });
 });

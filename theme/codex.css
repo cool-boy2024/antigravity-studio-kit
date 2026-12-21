@@ -1146,16 +1146,28 @@ html[data-agy-wallpaper="on"] div[class*="bg-canvas"]:not([role="dialog"] *):not
   background-image: none !important;
 }
 
-/* 侧栏仅外层保持单层通透磨砂感，不建 transform/will-change 合成层，避免裁切弹出菜单 */
+/* 顶栏 / 侧栏 / 欢迎区全链路无缝融入同一块灵动光学画布（零 transform/will-change 合成层，绝不裁切弹出菜单） */
+html[data-agy-wallpaper="on"] header:not([role="dialog"] *):not([aria-modal="true"] *):not(.settings-modal-container *),
+html[data-agy-wallpaper="on"] [role="banner"]:not([role="dialog"] *):not([aria-modal="true"] *):not(.settings-modal-container *),
+html[data-agy-wallpaper="on"] [data-testid*="header"]:not([role="dialog"] *):not([aria-modal="true"] *):not(.settings-modal-container *) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-bottom-color: rgba(15, 23, 42, 0.055) !important;
+}
+html[data-agy-wallpaper="on"][data-agy-dark="1"] header:not([role="dialog"] *):not([aria-modal="true"] *):not(.settings-modal-container *),
+html[data-agy-wallpaper="on"][data-agy-dark="1"] [role="banner"]:not([role="dialog"] *):not([aria-modal="true"] *):not(.settings-modal-container *),
+html[data-agy-wallpaper="on"][data-agy-dark="1"] [data-testid*="header"]:not([role="dialog"] *):not([aria-modal="true"] *):not(.settings-modal-container *) {
+  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+}
 html[data-agy-wallpaper="on"][data-agy-theme]:not([data-agy-dark="1"]) [data-agy-wp-side="1"],
 html[data-agy-wallpaper="on"]:not([data-agy-dark="1"]) [data-agy-wp-side="1"],
 html[data-agy-wallpaper="on"][data-agy-theme]:not([data-agy-dark="1"]) div[role="navigation"].bg-sidebar,
 html[data-agy-wallpaper="on"][data-agy-theme]:not([data-agy-dark="1"]) div[role="navigation"][aria-label="Sidebar"],
 html[data-agy-wallpaper="on"]:not([data-agy-dark="1"]) div[role="navigation"].bg-sidebar,
 html[data-agy-wallpaper="on"]:not([data-agy-dark="1"]) div[role="navigation"][aria-label="Sidebar"] {
-  background: rgba(255, 255, 255, var(--agy-wp-side-alpha, 0.56)) !important;
-  background-color: rgba(255, 255, 255, var(--agy-wp-side-alpha, 0.56)) !important;
-  border-right: 1px solid rgba(15, 23, 42, 0.06) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, calc(var(--agy-wp-side-alpha, 0.50) * 0.92)), rgba(255, 255, 255, calc(var(--agy-wp-side-alpha, 0.50) * 0.58))) !important;
+  border-right: 1px solid rgba(15, 23, 42, 0.055) !important;
 }
 html[data-agy-wallpaper="on"][data-agy-theme][data-agy-dark="1"] [data-agy-wp-side="1"],
 html[data-agy-wallpaper="on"][data-agy-dark="1"] [data-agy-wp-side="1"],
@@ -1163,8 +1175,7 @@ html[data-agy-wallpaper="on"][data-agy-theme][data-agy-dark="1"] div[role="navig
 html[data-agy-wallpaper="on"][data-agy-theme][data-agy-dark="1"] div[role="navigation"][aria-label="Sidebar"],
 html[data-agy-wallpaper="on"][data-agy-dark="1"] div[role="navigation"].bg-sidebar,
 html[data-agy-wallpaper="on"][data-agy-dark="1"] div[role="navigation"][aria-label="Sidebar"] {
-  background: rgba(11, 14, 22, var(--agy-wp-side-alpha, 0.52)) !important;
-  background-color: rgba(11, 14, 22, var(--agy-wp-side-alpha, 0.52)) !important;
+  background: linear-gradient(180deg, rgba(10, 14, 24, calc(var(--agy-wp-side-alpha, 0.50) * 0.88)), rgba(8, 11, 20, calc(var(--agy-wp-side-alpha, 0.50) * 0.56))) !important;
   border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
 }
 html[data-agy-wallpaper="on"][data-agy-theme] div[role="navigation"] .bg-sidebar,
@@ -1173,6 +1184,23 @@ html[data-agy-wallpaper="on"] div[role="navigation"] .bg-sidebar,
 html[data-agy-wallpaper="on"] div[role="navigation"] [class*="group/section-header"] {
   background: transparent !important;
   background-color: transparent !important;
+}
+/* 侧栏行在壁纸画布上呈灵动通透胶囊质感 */
+html[data-agy-wallpaper="on"]:not([data-agy-dark="1"]) div[data-testid="conversation-row-sidebar"]:hover {
+  background: rgba(255, 255, 255, 0.52) !important;
+}
+html[data-agy-wallpaper="on"]:not([data-agy-dark="1"]) div[data-testid="conversation-row-sidebar"][data-selected="true"],
+html[data-agy-wallpaper="on"]:not([data-agy-dark="1"]) div[data-testid="conversation-row-sidebar"].bg-sidebar-secondary {
+  background: rgba(255, 255, 255, 0.72) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+html[data-agy-wallpaper="on"][data-agy-dark="1"] div[data-testid="conversation-row-sidebar"]:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+}
+html[data-agy-wallpaper="on"][data-agy-dark="1"] div[data-testid="conversation-row-sidebar"][data-selected="true"],
+html[data-agy-wallpaper="on"][data-agy-dark="1"] div[data-testid="conversation-row-sidebar"].bg-sidebar-secondary {
+  background: rgba(255, 255, 255, 0.11) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
 }
 
 /* 输入框在壁纸模式下升级为 Quiet-Luxury 光学玻璃悬浮质感 */
@@ -1315,9 +1343,9 @@ html[data-agy-wallpaper="on"][data-agy-dark="1"] div[class*="backdrop"] {
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1.015, 1.015, 1); }
 }
 @keyframes agy-wp-breathe {
-  0%   { transform: translate3d(0, 0, 0) scale3d(1.015, 1.015, 1); }
-  50%  { transform: translate3d(-0.55%, -0.35%, 0) scale3d(1.042, 1.042, 1); }
-  100% { transform: translate3d(0.35%, 0.25%, 0) scale3d(1.022, 1.022, 1); }
+  0%   { transform: translate3d(0, 0, 0) scale3d(1.018, 1.018, 1); }
+  50%  { transform: translate3d(-0.85%, -0.45%, 0) scale3d(1.055, 1.055, 1); }
+  100% { transform: translate3d(0.65%, 0.35%, 0) scale3d(1.032, 1.032, 1); }
 }
 @keyframes agy-glide-left {
   0%   { opacity: 0; transform: translate3d(-18px, 0, 0); }
@@ -1346,10 +1374,10 @@ html[data-agy-wallpaper="on"][data-agy-dark="1"] div[class*="backdrop"] {
 
 /* 壁纸开启后的极轻缓呼吸流光（低频率大曲面，零眩晕感；切后台或减动画自动暂停） */
 #agy-wallpaper-layer[data-wp-active="1"] {
-  animation: agy-wp-breathe 30s ease-in-out infinite alternate !important;
+  animation: agy-wp-breathe 22s ease-in-out infinite alternate !important;
 }
 html.agy-stage-entering #agy-wallpaper-layer[data-wp-active="1"] {
-  animation: agy-wp-unveil 0.72s cubic-bezier(0.16, 1, 0.3, 1) both, agy-wp-breathe 30s ease-in-out 0.72s infinite alternate !important;
+  animation: agy-wp-unveil 0.72s cubic-bezier(0.16, 1, 0.3, 1) both, agy-wp-breathe 22s ease-in-out 0.72s infinite alternate !important;
 }
 html.agy-page-hidden #agy-wallpaper-layer {
   animation-play-state: paused !important;
