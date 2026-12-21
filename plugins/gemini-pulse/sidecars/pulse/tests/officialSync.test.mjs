@@ -521,7 +521,7 @@ describe("macOS official-to-preview lossless config sync", () => {
 
     const ctx = vm.createContext({
       window: { __agyUpdateState: null },
-      AGY_KIT_META: { version: "1.5.0" },
+      AGY_KIT_META: { version: "1.6.0" },
       UPDATE_DISMISS_STORE: "agy-kit-update-dismissed:v1",
       localStorage: { removeItem: (k) => removedKeys.push(k) },
       ccState: { isOpen: true },
@@ -531,7 +531,7 @@ describe("macOS official-to-preview lossless config sync", () => {
       openUpdatePopover: (el) => { popoverAnchor = el; },
       callUpdaterApi: async (ep, method) => {
         apiCalls.push({ ep, method });
-        return { available: true, currentVersion: "1.4.3", latestVersion: "1.5.0", canHotApply: true };
+        return { available: true, currentVersion: "1.5.0", latestVersion: "1.6.0", canHotApply: true };
       }
     });
     vm.runInContext(actionSrc, ctx);
@@ -543,15 +543,31 @@ describe("macOS official-to-preview lossless config sync", () => {
     assert.equal(pillSynced, true);
     assert.equal(popoverAnchor, fakeBtn);
     assert.deepEqual(removedKeys, ["agy-kit-update-dismissed:v1"]);
-    assert.ok(toasts.some((t) => t.includes("1.5.0")));
+    assert.ok(toasts.some((t) => t.includes("1.6.0")));
   });
 
-  it("v1.5.0 bundles Gemini Helium tones, glowing liquid-trail Control Center UI, and sidecar sync markers", () => {
+  it("v1.6.0 bundles auto-sync hooks, quiet-luxury comet-trail Pulse + Control Center UI, and Gemini Helium tones", () => {
     const distJs = readFileSync(RENDERER_DIST_PATH, "utf8");
     const distCss = readFileSync(THEME_DIST_CSS_PATH, "utf8");
-    for (const marker of ["agy-cc-ring-grad", "agy-cc-bar-skeleton", "agy-cc-comet-sweep", "helium", "自动化任务 ×"]) {
-      assert.ok(distJs.includes(marker), `dist/renderer.js missing v1.5.0 marker: ${marker}`);
+    const pulseUiHtml = readFileSync(resolve(REPO_ROOT, "plugins/gemini-pulse/sidecars/pulse/ui.html"), "utf8");
+    const serverMjs = readFileSync(resolve(REPO_ROOT, "plugins/gemini-pulse/sidecars/pulse/server.mjs"), "utf8");
+    const installPy = readFileSync(resolve(REPO_ROOT, "install.py"), "utf8");
+
+    for (const marker of [
+      "agy-cc-ring-grad",
+      "agy-cc-bar-skeleton",
+      "maybeAutoSyncOfficialToPreview",
+      "#agy-pulse-drawer::before",
+      "helium",
+      "自动化任务 ×"
+    ]) {
+      assert.ok(distJs.includes(marker), `dist/renderer.js missing v1.6.0 marker: ${marker}`);
     }
+    assert.equal(distJs.includes("agy-cc-comet-sweep"), false, "v1.6.0 quiet luxury removes noisy rainbow sweep on ticker");
+    assert.ok(pulseUiHtml.includes(".meter-fill::after"), "Pulse ui.html missing glowing pinpoint trail tip");
+    assert.ok(pulseUiHtml.includes(".topbar::after"), "Pulse ui.html missing fading comet topbar hairline");
+    assert.ok(serverMjs.includes("runStartupOfficialAutoSync"), "server.mjs missing startup auto-sync");
+    assert.ok(installPy.includes("--no-sync-official"), "install.py should auto-sync by default with --no-sync-official opt-out");
     assert.ok(distCss.includes('[data-agy-model-tone="helium"]'), "dist/theme.css missing helium model tone");
     const strippedCss = distCss.replace(/\/\*[\s\S]*?\*\//g, "");
     assert.equal(strippedCss.includes(":has("), false, "120Hz CSS must never introduce :has(");

@@ -2,6 +2,23 @@
 
 本项目遵循 [语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/) 规范。
 
+## [v1.6.0] - 2026-12-22
+
+响应实测反馈，全面上线 **macOS 原版→预览版全自动无损同步（含自动化任务 `sidecars`）**，并将 **额度看板（Gemini Pulse `ui.html` + 抽屉壳）** 与 **Token 体检与控制中心** 统一重构为 **极简高定毛玻璃 × 纤细流光彗尾（Quiet Luxury）** 设计语言。
+
+### ✨ 新增与重构（Added & Redesigned）
+- **全自动无损同步原版配置（零手动操作）**：
+  - `gemini-pulse` Sidecar 启动时（仅限 macOS 隔离预览版）自动在后台非阻塞执行一次无损增量同步（包含 `plugins/`、`plugin_bin/`、`skills/`、附属资产补齐、`rules/`、`mcp_config.json`、`hooks.json`、非 Sidecar 项目配置以及 `sidecars/` 自动化任务）；可通过 `AGY_DISABLE_AUTO_SYNC_OFFICIAL=1` 关闭。
+  - `install.py` 在 macOS 安装/更新时**默认自动同步原版缺失配置**（保留 `--no-sync-official` 跳过选项）。
+  - 控制中心打开后检测到待同步项会自动静默触发一次同步并弹出精简提示（`autoAttemptedSig` 防重复循环）；安全边界保持不变：**迁移的 `sidecars` 默认 `"enabled": false` 且不复制 `projectId`，绝不复制钥匙串或 OAuth 凭据**。
+- **额度看板 + 控制中心统一「极简高定 × 纤细流光拖尾」UI**：
+  - 彻底重构 **Gemini 额度与上下文看板**（`#agy-pulse-drawer` 与 `plugins/gemini-pulse/sidecars/pulse/ui.html`）以及 **Token 体检与控制中心**（`#agy-cc-drawer`）：
+  - **90% 克制建筑感毛玻璃 + 10% 精准彗尾光效**：去除嘈杂彩虹渐变按钮与厚重色块，改用通透深邃黑曜/瓷白磨砂玻璃（`blur(32px)`）、极细 `1px` 边框、留白更舒适的 `14px` 圆角卡片与无框编辑风图例；
+  - 仅在核心能量处保留思考深度滑块同源的纤细绯红→紫藤→冰蓝流光：**顶部 `1.5px` 渐隐光轨**、**`5.5px` 精密液态配额进度条（带末端发光亮点珠）**、**`4.5px` 纤细渐层健康圆环**、**Tab 底部 `1.5px` 微光指示线** 与黑白高定主按钮悬停微光边。
+
+### 🛡️ 测试保障（Tests）
+- 扩展 `officialSync.test.mjs` 验证 `server.mjs` 启动自动同步挂钩、`install.py` 默认自动同步开关、`ui.html` 额度彗尾进度条、控制中心静默自动同步函数与 120Hz CSS 约束。
+
 ## [v1.5.0] - 2026-12-22
 
 修复 B 站用户反馈的 **macOS 原版「自动化任务（`sidecars`）」未随配置同步** 问题，全面适配官方 **Antigravity App `v2.42.0` / CLI `1.5.30` / 新模型 `Gemini Helium`**，并将 **Token 体检与控制中心** 升级为与思考深度滑块同源的 **「绯红液态 × 幽蓝紫藤拖尾」** 120Hz 流光质感界面。

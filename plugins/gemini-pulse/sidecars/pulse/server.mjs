@@ -1482,7 +1482,7 @@ async function handleControlCenterRoute(req, res, url) {
     }
     try {
       const plan = adapter.getOfficialSyncPlan();
-      sendJson(res, 200, plan);
+      sendJson(res, 200, { ...plan, lastAutoSync: lastAutoOfficialSync });
     } catch (err) {
       sendJson(res, 500, { ok: false, error: String(err?.message || err) });
     }
@@ -1723,9 +1723,47 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
 }
 process.on("exit", cleanupRuntime);
 
+let lastAutoOfficialSync = null;
+
+async function runStartupOfficialAutoSync() {
+  if (process.platform !== "darwin") return null;
+  if (process.env.AGY_DISABLE_AUTO_SYNC_OFFICIAL === "1") return null;
+  try {
+    const mods = await loadControlCenterModules();
+    const adapter = createAdapterInstance(mods.platformAdapter);
+    if (!adapter || typeof adapter.getOfficialSyncPlan !== "function" || typeof adapter.syncOfficialToPreview !== "function") {
+      return null;
+    }
+    const plan = adapter.getOfficialSyncPlan();
+    if (!plan || !plan.supported || !(Number(plan.totalPending) > 0)) {
+      return null;
+    }
+    const result = adapter.syncOfficialToPreview({ dryRun: false });
+    lastAutoOfficialSync = {
+      at: new Date().toISOString(),
+      totalSynced: Number(result?.totalSynced || 0),
+      sidecars: Array.isArray(result?.synced?.sidecars) ? result.synced.sidecars : [],
+      ok: Boolean(result?.ok),
+      errors: Array.isArray(result?.errors) ? result.errors : []
+    };
+    if (lastAutoOfficialSync.totalSynced > 0) {
+      invalidateControlCenterCache();
+      const scNote = lastAutoOfficialSync.sidecars.length > 0
+        ? ` (incl. ${lastAutoOfficialSync.sidecars.length} automation(s), kept disabled for permission review)`
+        : "";
+      console.log(`[gemini-pulse] auto-synced ${lastAutoOfficialSync.totalSynced} official item(s) into Preview${scNote}`);
+    }
+    return lastAutoOfficialSync;
+  } catch (err) {
+    console.warn(`[gemini-pulse] auto-sync skipped: ${err?.message || err}`);
+    return null;
+  }
+}
+
 server.listen(PORT, "127.0.0.1", () => {
   const addr = server.address();
   const actualPort = typeof addr === "object" && addr ? addr.port : PORT;
   publishRuntime(actualPort);
   console.log(`[gemini-pulse] listening on http://127.0.0.1:${actualPort} (token auth enabled)`);
+  setImmediate(() => { void runStartupOfficialAutoSync(); });
 });

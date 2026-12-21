@@ -252,27 +252,15 @@ def install_macos(args):
     except Exception:
         sync_mod = None
 
-    if args.sync_official and sync_mod is not None:
-        print("[step] syncing official ~/.gemini/config extensions into Preview (additive, no credentials)...")
-        sync_res = sync_mod.sync_official_to_preview(user_home, preview_home, dry_run=args.dry_run)
-        print(sync_mod.format_human_report(sync_res))
-    elif not args.sync_official and sync_mod is not None:
+    if not args.no_sync_official and sync_mod is not None:
+        print("[step] auto-syncing official ~/.gemini/config (incl. automations disabled by default; no credentials)...")
         try:
-            plan = sync_mod.compute_sync_plan(user_home, preview_home)
-            pending = int(plan.get("total_pending", 0))
-            if pending > 0:
-                print(
-                    f"[tip] Detected {pending} item(s) in official ~/.gemini/config not yet in Preview "
-                    f"(plugins={len(plan.get('plugins', []))}, skills={len(plan.get('skills', []))}, "
-                    f"rules={len(plan.get('rules', []))}, mcp={len(plan.get('mcp_servers', []))}, "
-                    f"sidecars={len(plan.get('sidecars', []))})."
-                )
-                print(
-                    '      Run `python3 install.py --skip-asar --sync-official` (or click "同步原版配置" inside '
-                    "Control Center) to migrate them losslessly without copying Keychain or OAuth credentials."
-                )
-        except Exception:
-            pass
+            sync_res = sync_mod.sync_official_to_preview(user_home, preview_home, dry_run=args.dry_run)
+            print(sync_mod.format_human_report(sync_res))
+        except Exception as exc:
+            print(f"[warn] official config auto-sync skipped: {exc}")
+    elif args.no_sync_official:
+        print("[skip] official config auto-sync disabled (--no-sync-official).")
 
     if args.skip_asar:
         print("[skip] macOS preview bundle build/sign skipped (--skip-asar). Press Cmd+R in Preview to hot-reload.")
@@ -388,7 +376,8 @@ def main():
     ap.add_argument("--skip-asar", action="store_true", help="Deploy assets & plugins only; skip patching/rebuilding app bundle")
     ap.add_argument("--rebuild", action="store_true", help="(macOS) Force-rebuild existing isolated preview app bundle")
     ap.add_argument("--stage", action="store_true", help="(macOS) Build & sign into .app.staged while preview is running")
-    ap.add_argument("--sync-official", action="store_true", help="(macOS) Losslessly merge official ~/.gemini/config plugins/skills/rules/MCP/hooks into Preview (never copies Keychain or credentials)")
+    ap.add_argument("--sync-official", action="store_true", help="(macOS, now default) Losslessly merge official ~/.gemini/config plugins/skills/rules/MCP/hooks/sidecars into Preview")
+    ap.add_argument("--no-sync-official", action="store_true", help="(macOS) Skip automatic official ~/.gemini/config sync during install/update")
     ap.add_argument("--no-pulse", action="store_true", help="Skip installing/enabling the gemini-pulse quota sidecar")
     ap.add_argument("--dry-run", action="store_true", help="Print planned actions without modifying any files")
     args = ap.parse_args()

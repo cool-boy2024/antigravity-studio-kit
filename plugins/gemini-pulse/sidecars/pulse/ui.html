@@ -194,7 +194,7 @@
       outline-offset: 1px;
     }
 
-    /* Sticky Top Control Strip */
+    /* Sticky Top Control Strip — Quiet Luxury Hairline + Fading Comet Edge */
     .topbar {
       position: sticky;
       top: 0;
@@ -203,9 +203,21 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 10px 14px;
-      background: var(--bg);
-      border-bottom: 1px solid var(--line);
+      padding: 11px 16px;
+      background: color-mix(in srgb, var(--bg) 84%, transparent);
+      backdrop-filter: blur(24px) saturate(145%);
+      -webkit-backdrop-filter: blur(24px) saturate(145%);
+      border-bottom: 1px solid var(--line-subtle);
+    }
+    .topbar::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 1.5px;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent 0%, rgba(225, 29, 72, 0.38) 28%, rgba(147, 51, 234, 0.52) 56%, rgba(56, 189, 248, 0.62) 82%, transparent 100%);
     }
 
     .session-picker {
@@ -279,9 +291,20 @@
     }
     .seg-tab:hover { color: var(--ink); }
     .seg-tab.active {
+      position: relative;
       background: var(--surface);
       color: var(--ink);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+    .seg-tab.active::after {
+      content: "";
+      position: absolute;
+      left: 24%;
+      right: 24%;
+      bottom: 1px;
+      height: 1.5px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #e11d48 0%, #9333ea 52%, #38bdf8 100%);
     }
 
     .icon-btn {
@@ -310,17 +333,17 @@
     .wrap {
       max-width: 680px;
       margin: 0 auto;
-      padding: 14px 14px 28px;
+      padding: 16px 16px 32px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 14px;
     }
 
     .panel-block {
       background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 14px 15px;
+      border: 1px solid var(--line-subtle);
+      border-radius: 14px;
+      padding: 16px 17px;
       box-shadow: var(--shadow-sm);
       contain: layout style;
     }
@@ -410,14 +433,14 @@
     .ctx-rem-badge.danger { color: var(--danger); }
 
     .seg-bar-track {
-      height: 9px;
+      height: 6px;
       width: 100%;
       background: var(--seg-track);
       border-radius: 99px;
       overflow: hidden;
       display: flex;
-      gap: 1.5px;
-      margin-bottom: 12px;
+      gap: 2px;
+      margin-bottom: 14px;
     }
 
     .seg-piece {
@@ -569,21 +592,51 @@
     .bucket-stat span { color: var(--ink-muted); font-weight: 400; margin-left: 6px; font-size: 11px; }
 
     .meter-track {
+      position: relative;
       height: 5.5px;
       width: 100%;
       background: var(--seg-track);
       border-radius: 99px;
-      overflow: hidden;
+      overflow: visible;
     }
 
     .meter-fill {
+      position: relative;
       height: 100%;
       border-radius: 99px;
-      background: var(--accent);
-      transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+      background: linear-gradient(90deg, #5b1025 0%, #9f1239 28%, #e11d48 54%, #9333ea 78%, #38bdf8 95%, #e0f2fe 100%);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.28), 0 0 12px rgba(225, 29, 72, 0.18);
+      transition: width 0.34s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease;
     }
-    .meter-fill.warn { background: var(--warn); }
-    .meter-fill.danger { background: var(--danger); }
+    .meter-fill::after {
+      content: "";
+      position: absolute;
+      right: -1px;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      margin-top: -3.5px;
+      border-radius: 50%;
+      background: #f0f9ff;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28), 0 0 10px rgba(56, 189, 248, 0.90), 0 0 16px rgba(168, 85, 247, 0.55);
+      pointer-events: none;
+    }
+    .meter-fill.warn {
+      background: linear-gradient(90deg, #78350f 0%, #d97706 58%, #fbbf24 100%);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.26);
+    }
+    .meter-fill.warn::after {
+      background: #fef3c7;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.32), 0 0 10px rgba(251, 191, 36, 0.85);
+    }
+    .meter-fill.danger {
+      background: linear-gradient(90deg, #4c0b1a 0%, #991b1b 45%, #ef4444 84%, #fda4af 100%);
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.32);
+    }
+    .meter-fill.danger::after {
+      background: #ffe4e6;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.36), 0 0 10px rgba(244, 63, 94, 0.92);
+    }
 
     .quota-empty {
       padding: 10px 12px;
